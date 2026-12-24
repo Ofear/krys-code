@@ -1,0 +1,17 @@
+name: probe
+on:
+  push: { branches: [main], paths: ['probe/**'] }
+permissions: { contents: write }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          rm -rf android pc ci; tar xzf probe/source.tgz; mkdir -p results; bash ci/deskdive.sh | tail -3; (cd pc; npm ci 2>&1 | tail -2)
+          OUT="$(cygpath -w "$PWD/results")" timeout 330 pc/node_modules/.bin/electron ci/winprobe 2>&1 | tail -80 || true
+          D=$(mktemp -d); cp -r results/. "$D"; cd "$D"; git init -q -b results-probe; git config user.name krys; git config user.email krys@users.noreply.github.com; git add -A; git commit -qm Results
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" results-probe
