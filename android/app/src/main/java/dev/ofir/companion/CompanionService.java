@@ -83,6 +83,7 @@ public final class CompanionService extends Service implements RecognitionListen
     @Override public int onStartCommand(Intent i, int flags, int id) {
         if (figure != null) foreground();
         if (BuildConfig.DEBUG && i != null && "ASK".equals(i.getAction()) && figure != null) { ask(i.getStringExtra("q")); return START_NOT_STICKY; } // for the emulator tests
+        if (BuildConfig.DEBUG && i != null && "LIVE".equals(i.getAction()) && figure != null) { liveUrl = i.getStringExtra("url"); quietSeconds = 8; tap(); return START_NOT_STICKY; }
         if (BuildConfig.DEBUG && i != null && "YES".equals(i.getAction())) { reply.add(true); return START_NOT_STICKY; }
         if (i != null && STOP.equals(i.getAction())) stopSelf();
         else if (i != null && NEW.equals(i.getAction()) && figure != null) newChat();
@@ -410,7 +411,7 @@ public final class CompanionService extends Service implements RecognitionListen
         main.postDelayed(this, 1500);
         Point s = screen();
         ScreenService sc = ScreenService.live;
-        boolean video = audio.isMusicActive() && !voice.busy() && (s.x > s.y || sc != null && sc.app().matches(
+        boolean video = talk == null && audio.isMusicActive() && !voice.busy() && (s.x > s.y || sc != null && sc.app().matches(
                 "(?i).*(youtube|netflix|vlc|video|twitch|disney|hbo|plex|hotstar|primevideo|mxtech|player|\\.tv).*") && !sc.app().contains("music"));
         videoTicks = video ? Math.min(videoTicks + 1, 3) : Math.max(videoTicks - 1, 0);
         if (videoTicks == 0) {
@@ -439,7 +440,7 @@ public final class CompanionService extends Service implements RecognitionListen
             public boolean confirm(final String q) {
                 if (mine != turn) return false;
                 reply.clear();
-                post(mine, new Runnable() { public void run() { asking = true; show(q, false); say(q); } });
+                post(mine, new Runnable() { public void run() { asking = true; show(q, false); if (talk != null) { talk.words.setLength(0); talk.line.tell("commentary", "Permission needed. Ask the user exactly this, then wait for a yes or no: " + q, talk.task); } else say(q); } });
                 Boolean yes = null;
                 try { yes = reply.poll(60, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
                 post(mine, new Runnable() { public void run() { asking = false; show("…", false); } });
@@ -490,9 +491,122 @@ public final class CompanionService extends Service implements RecognitionListen
     }
 
     private void tap() {
-        if (state == Figure.LISTENING) { if (recorder != null) recorder.finish(); else if (recognizer != null) recognizer.stopListening(); }
+        if (talk != null) { stopAll(); show("Talk to you later.", false); main.postDelayed(hideCard, 4000); }
+        else if (state == Figure.LISTENING) { if (recorder != null) recorder.finish(); else if (recognizer != null) recognizer.stopListening(); }
         else if (state == Figure.THINKING || state == Figure.SPEAKING) stopAll();
+        else if (prefs.liveTalk() && System.currentTimeMillis() > liveOff) goLive();
         else listen();
+    }
+
+    // ---- live conversation: both sides can talk at once ----
+
+    private static final class Talk { volatile LiveLine line; LiveAudio audio; final StringBuilder heard = new StringBuilder(), said = new StringBuilder(), words = new StringBuilder(); String last = "", task, asked = ""; Runnable phrase; }
+    private Talk talk;
+    private long liveOff;
+    static String liveUrl = LiveLine.URL; // the emulator tests point it at a stand-in
+
+    private String livePrompt() {
+        StringBuilder b = new StringBuilder("You are the voice of Krys, a personal companion created by Ofir. Your name is said like Chris and written כריס in Hebrew. You live as a small floating crystal in the user's AR glasses and phone. If asked who made you, say Ofir. Your thinking comes from ")
+                .append(prefs.model(prefs.provider())).append(". Talk like a close, quick-witted friend on a phone call: warm, relaxed, short turns, no lists. Speak the language the user speaks, Hebrew or English or any other, and switch when they switch.").append(prefs.persona())
+                .append(prefs.style() == 1 ? " Speak calmly, warmly and unhurried." : prefs.style() == 2 ? " Sound poised, clear and quietly confident." : "")
+                .append("\n\n# Backchannel policy\nLight. A brief sound now and then while the user tells a longer story.\n\n# Interruption policy\nWhen the user starts talking, stop at once, listen until they finish, and answer what they said last. Never restart what you were saying unless asked.")
+                .append("\n\n# Delegation policy\nYou have a backend: your own deeper mind. Backend tools: searching the web, everything about the user's past conversations and memories, remembering new things, reading and using the phone's screen, opening apps and links, media, volume, brightness, timers, alarms, connected services and other agents.\n")
+                .append("Delegate to the backend when: the user asks for anything to be done; a question needs facts, current information, the date or time, the screen, their services, or something from an earlier conversation; they ask you to remember or forget something; they change, correct or cancel a running task; or you are not sure.\n")
+                .append("Do not delegate when: it is small talk, a greeting, or something already answered in this conversation.\nA spoken promise does not start any work; delegating does. Never say something is done, seen or found before the backend says so. When the backend asks for permission, put the question to the user exactly as given and wait; you cannot approve it yourself. If the backend says something failed, say so plainly.");
+        List<org.json.JSONObject> m = brain.mind.memories(), h = brain.mind.messages();
+        if (!m.isEmpty() || !prefs.about().isEmpty()) b.append("\n\n# What you know about the user\n").append(prefs.about());
+        for (org.json.JSONObject x : m.subList(Math.max(0, m.size() - 60), m.size())) b.append("\n").append(x.optString("x"));
+        if (!h.isEmpty()) b.append("\n\n# Your last conversation");
+        for (org.json.JSONObject x : h.subList(Math.max(0, h.size() - 12), h.size())) { String c = x.optString("content"); b.append(x.optString("role").equals("user") ? "\nUser: " : "\nYou: ").append(c, 0, Math.min(400, c.length())); }
+        return b.toString();
+    }
+
+    private void goLive() {
+        turn++;
+        stopWork();
+        String key = prefs.key(Provider.ALL[1]);
+        if (key == null) { listen(); return; }
+        brain.pull();
+        final Talk t = talk = new Talk();
+        set(Figure.LISTENING);
+        show("One moment…", false);
+        try { foreground(); } catch (RuntimeException e) { /* the microphone type is added when it can be */ }
+        t.audio = new LiveAudio(this, prefs.style() == 2, new LiveAudio.Listener() {
+            public void mic(byte[] pcm) { LiveLine l = t.line; if (l != null) l.hear(pcm); }
+            public void micLevel(final float l) { live(t, new Runnable() { public void run() { figure.setLevel(l); } }); }
+            public void voiceLevel(final float l) { live(t, new Runnable() { public void run() { figure.setVoice(l); } }); }
+            public void failed() { live(t, new Runnable() { public void run() { turn++; stopWork(); fail("I can't use the microphone. Is another app using it?"); } }); }
+        });
+        t.line = new LiveLine(liveUrl, key, prefs.liveVoice(), livePrompt(), new LiveLine.Ear() {
+            public void ready() { live(t, new Runnable() { public void run() { show("I'm here. Just talk, any time. Tap me to hang up.", false); } }); }
+            public void audio(byte[] pcm) { t.audio.add(pcm); }
+            public void heard(final String d) { live(t, new Runnable() { public void run() {
+                if (t.said.length() > 0) keepTalk(t);
+                t.heard.append(d); t.words.append(d);
+                if (t.phrase != null) main.removeCallbacks(t.phrase);
+                main.postDelayed(t.phrase = new Runnable() { public void run() { if (talk == t) phrase(t); } }, 450);
+                if (t.words.toString().trim().contains(" ")) t.audio.trim();
+                if (!asking && t.task == null) show(t.heard.toString().trim(), false);
+            } }); }
+            public void said(final String d) { live(t, new Runnable() { public void run() { t.said.append(d); if (!asking && t.task == null) show(t.said.toString().trim(), false); } }); }
+            public void task(final String id) { live(t, new Runnable() { public void run() { final String before = t.task == null ? "" : t.asked; t.task = id; t.asked = ""; liveTask(t, id, before, 0); } }); }
+            public void ended(final String why, final boolean began) { live(t, new Runnable() { public void run() {
+                turn++; stopWork();
+                if (!began) { liveOff = System.currentTimeMillis() + 600000; fail(why + " Tap me and I'll take turns instead."); } else fail(why.isEmpty() ? "The conversation ended." : why);
+            } }); }
+        });
+        main.postDelayed(quiet, 5000);
+    }
+    /** Every minute costs money, so a silent line closes itself. */
+    private final Runnable quiet = new Runnable() { public void run() {
+        Talk t = talk;
+        if (t == null) return;
+        if (t.task == null && !asking && System.nanoTime() - t.line.stirred > quietSeconds * 1000000000L) { turn++; stopWork(); set(Figure.IDLE); show("I hung up, because it was quiet. Tap me to talk.", false); main.postDelayed(hideCard, 6000); }
+        else main.postDelayed(this, 1000);
+    } };
+    static long quietSeconds = 60;
+    private void live(final Talk t, final Runnable r) { main.post(new Runnable() { public void run() { if (talk == t && t.line != null) r.run(); } }); }
+    /** One exchange is over, so it becomes part of the shared conversation. */
+    private void keepTalk(Talk t) {
+        String q = t.heard.toString().trim(), a = t.said.toString().trim();
+        if (!q.isEmpty()) t.last = q;
+        if (!q.isEmpty() && !a.isEmpty()) brain.said(q, a);
+        t.heard.setLength(0); t.said.setLength(0);
+    }
+    /** A plain yes or no answers an open question, and a plain no stops a running task, without waiting for any AI. */
+    private void phrase(Talk t) {
+        Boolean v = LiveLine.yesNo(t.words.toString());
+        t.words.setLength(0);
+        if (v == null) return;
+        if (asking) reply.offer(v);
+        else if (!v && t.task != null) { turn++; stopTask(); t.task = null; set(Figure.LISTENING); t.line.tell("thinking", "The user stopped the running task. Nothing more will happen.", null); show("Stopped.", false); }
+    }
+    private void liveTask(final Talk t, final String id, final String before, final int tries) {
+        if (talk != t || !id.equals(t.task)) return;
+        if (tries < 12 && !(t.heard.toString().trim().length() > 0 && tries > 2)) { main.postDelayed(new Runnable() { public void run() { liveTask(t, id, before, tries + 1); } }, 120); return; } // the words can arrive just after the task
+        String q = t.heard.toString().trim();
+        if (q.isEmpty()) q = t.last;
+        if (q.isEmpty()) { t.task = null; t.line.tell("commentary", "Ask the user to say it again.", id); return; }
+        t.asked = q;
+        ask(before.isEmpty() ? q : q + "\n\n(While you were still working on this earlier request: \"" + before + "\". Carry on with it unless the user changed or cancelled it. Check what is already done before repeating a step.)", id);
+    }
+    private void liveResult(String id, String text, boolean ok) {
+        Talk t = talk;
+        if (t == null) return;
+        t.line.tell("commentary", ok ? text.isEmpty() ? "Nothing came back." : text : "That did not work: " + text, id);
+        if (id.equals(t.task)) t.task = null;
+        set(Figure.LISTENING);
+        show(text, false);
+    }
+    private void endTalk() {
+        Talk t = talk;
+        if (t == null) return;
+        talk = null;
+        main.removeCallbacks(quiet);
+        keepTalk(t);
+        if (t.audio != null) t.audio.quit();
+        if (t.line != null) t.line.close();
+        figure.setVoice(0);
     }
 
     /** Interrupt: whatever is on the card stays readable. */
@@ -503,7 +617,8 @@ public final class CompanionService extends Service implements RecognitionListen
         main.postDelayed(hideCard, 20000);
     }
 
-    private void stopWork() {
+    private void stopWork() { endTalk(); stopTask(); }
+    private void stopTask() {
         if (recorder != null) { recorder.cancel(); recorder = null; }
         if (recognizer != null) { recognizer.destroy(); recognizer = null; }
         ChatClient running = active[0];
@@ -640,18 +755,21 @@ public final class CompanionService extends Service implements RecognitionListen
         return about.isEmpty() ? s : s + "\n\nWhat the user says about themselves:\n" + about;
     }
 
-    private void ask(final String q) {
+    private void ask(String q) { ask(q, null); }
+    /** live: the task of a live conversation this belongs to, or null. */
+    private void ask(final String q, final String live) {
         final int mine = ++turn;
-        stopWork();
+        if (live == null) stopWork(); else stopTask();
         final Provider provider = prefs.provider();
         String missing = prefs.missing(provider);
-        if (missing != null) { fail(missing + ", in the Krys app."); return; }
+        if (missing != null) { if (live != null) { liveResult(live, missing + ", in the Krys app.", false); return; } fail(missing + ", in the Krys app."); return; }
         final String key = prefs.key(provider), base = provider.custom() ? Provider.checkBase(prefs.base(provider)) : provider.base;
+        if (key == null && live != null) { liveResult(live, "I can't read the saved API key.", false); return; }
         if (key == null) { fail("I can't read the saved API key. Add it again in the Krys app."); return; }
         set(Figure.THINKING);
         show(q, false);
         answerDone = false;
-        if (prefs.on("speak", true)) voice.prepare(heard);
+        if (prefs.on("speak", true) && live == null) voice.prepare(heard);
         final String model = prefs.model(provider);
         final PhoneTools tools = new PhoneTools(this, prefs.actions(), host(mine));
         final boolean search = provider.search && prefs.on("search", true);
@@ -676,6 +794,8 @@ public final class CompanionService extends Service implements RecognitionListen
                 });
                 post(mine, new Runnable() { public void run() {
                     active[0] = null;
+                    if (live != null && !readNext) { liveResult(live, Speech.clean(full), true); if (hideAfter != 0) { long h = hideAfter; stopAll(); hideAfter = h; finished(); } return; }
+                    if (live != null) endTalk();
                     if (c.kept(q)) { brain.said(q, full); }
                     if (readNext) { read.clear(); voice.stop(); readNext = false; reading = true; nextPage(); return; }
                     show(Speech.clean(full), false);
@@ -688,6 +808,7 @@ public final class CompanionService extends Service implements RecognitionListen
             } catch (final Exception e) {
                 post(mine, new Runnable() { public void run() {
                     active[0] = null;
+                    if (live != null) { liveResult(live, e.getMessage() == null ? "something went wrong" : e.getMessage(), false); return; }
                     voice.stop();
                     fail(e instanceof java.net.UnknownHostException ? "I can't reach the internet right now."
                             : e instanceof java.net.SocketTimeoutException ? "That took too long. Tap me to try again."
@@ -704,7 +825,7 @@ public final class CompanionService extends Service implements RecognitionListen
     }
 
     private void say(String s) {
-        if (s == null || s.isEmpty() || !prefs.on("speak", true)) return;
+        if (talk != null || s == null || s.isEmpty() || !prefs.on("speak", true)) return;
         if (!voice.say(s)) needCard = true; // no voice for this language: show the text even if the window is off
     }
 

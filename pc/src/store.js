@@ -2,7 +2,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { PROVIDERS, checkBase, byId } = require('./providers');
 const FEMALE = ['marin', 'coral', 'sage', 'shimmer', 'alloy'], MALE = ['cedar', 'ash', 'ballad', 'echo', 'verse'];
-const DEFAULTS = { provider: 'openai', about: '', gender: 0, voice: 'system', style: 0, size: 150, captions: true, speak: true, follow: false,
+const DEFAULTS = { provider: 'openai', about: '', gender: 0, voice: 'system', style: 0, size: 150, captions: true, speak: true, follow: false, talk: 'live', liveVoice: '',
   search: true, actions: true, control: true, ask: 'task', cli: 'read', learn: true, door: false, doorLan: false, doorKnows: false, screenToken: '', checked: null, shortcut: 'Control+Alt+Space', startup: false };
 /** Settings in one JSON file; keys go through the system keychain. */
 class Store {
@@ -36,6 +36,8 @@ class Store {
     this.d.keys = { ...this.d.keys, [id]: this.safe.encryptString(key).toString('base64') }; (this.d.times ||= {})['key_' + id] = Date.now(); this.save();
   }
   dropKey(id) { if (this.d.keys?.[id]) { delete this.d.keys[id]; (this.d.times ||= {})['key_' + id] = Date.now(); this.save(); } }
+  liveVoices() { const g = this.get('gender'), f = ['marin', 'gleam', 'halo', 'willow', 'pearl'], m = ['meridian', 'vesper', 'ripple', 'stone']; return g === 1 ? f : g === 2 ? m : [...f, ...m]; }
+  liveVoice() { const v = this.get('liveVoice'), l = this.liveVoices(); return l.includes(v) ? v : l[0]; }
   voices() { const g = this.get('gender'); return ['system', ...(g !== 2 ? FEMALE : []), ...(g !== 1 ? MALE : [])]; }
   voice() { const v = this.get('voice'); return this.hasKey('openai') && this.voices().includes(v) ? v : 'system'; }
   provider() { return byId(this.get('provider')); }

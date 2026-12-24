@@ -61,6 +61,12 @@ final class Prefs {
         return hasKey(Provider.ALL[1]) && java.util.Arrays.asList(voiceChoices()).contains(v) ? v : PHONE;
     }
 
+    private static final String[] LIVE_F = {"marin", "gleam", "halo", "willow", "pearl"}, LIVE_M = {"meridian", "vesper", "ripple", "stone"};
+    String[] liveVoices() { java.util.List<String> v = new java.util.ArrayList<>(); if (gender() != 2) v.addAll(java.util.Arrays.asList(LIVE_F)); if (gender() != 1) v.addAll(java.util.Arrays.asList(LIVE_M)); return v.toArray(new String[0]); }
+    String liveVoice() { String v = sp.getString("liveVoice", ""), l[] = liveVoices(); return java.util.Arrays.asList(l).contains(v) ? v : l[0]; }
+    String talk() { return sp.getString("talk", "live"); }
+    boolean liveTalk() { return talk().equals("live") && hasKey(Provider.ALL[1]); }
+
     void setGender(int g) {
         boolean phone = voice().equals(PHONE);
         sp.edit().putInt("gender", g).apply();

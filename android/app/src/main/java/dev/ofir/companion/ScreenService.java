@@ -215,6 +215,8 @@ public final class ScreenService extends AccessibilityService {
         return sideways ? touch(p.x * a, p.y * 0.5f, p.x * b, p.y * 0.5f, 260) : touch(p.x * 0.5f, p.y * a, p.x * 0.5f, p.y * b, 320);
     }
 
+    /** The field with the cursor. */
+    AccessibilityNodeInfo focused() { for (AccessibilityNodeInfo r : roots()) { AccessibilityNodeInfo f = r.findFocus(AccessibilityNodeInfo.FOCUS_INPUT); if (f != null) return f; } return null; }
     boolean fill(AccessibilityNodeInfo n, String text) {
         Bundle b = new Bundle();
         b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);

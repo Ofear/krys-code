@@ -69,6 +69,31 @@ function wav(s) {
   return new Uint8Array(b.buffer);
 }
 
+// ---- live: the microphone stays open; the browser takes Krys' own voice out of it ----
+async function micOpen() {
+  stopMic();
+  const me = mic = {};
+  try {
+    const stream = me.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    if (mic !== me) return stream.getTracks().forEach(t => t.stop());
+    const ctx = me.ctx = new AudioContext({ sampleRate: 24000 });
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
+    if (mic !== me) return ctx.close();
+    const node = new AudioWorkletNode(ctx, 'tap'); let buf = [];
+    node.port.onmessage = e => {
+      if (mic !== me) return;
+      buf.push(...e.data); if (buf.length < 960) return; // 40 ms
+      const f = buf; buf = []; const b = new Int16Array(f.length); let sum = 0;
+      for (let i = 0; i < f.length; i++) { sum += f[i] * f[i]; b[i] = Math.max(-1, Math.min(1, f[i])) * 32767; }
+      crystal.level = Math.max(0, Math.min(1, (20 * Math.log10(Math.max(Math.sqrt(sum / f.length), 1e-5)) + 52) / 36));
+      host.send('mic', new Uint8Array(b.buffer));
+    };
+    ctx.createMediaStreamSource(stream).connect(node);
+  } catch (e) { if (mic === me) { stopMic(); host.send('micFailed', e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it for desktop apps in the system settings.' : "I can't use the microphone. Is one connected?"); } }
+}
+/** The user cut in: sound that is queued but not yet heard is dropped. */
+function trim() { const o = out; if (!o || o.at - o.ctx.currentTime < 1) return; for (const [s, at] of o.queue) if (at > o.ctx.currentTime + .2) try { s.stop(); } catch { /* over */ } o.queue = []; o.at = o.ctx.currentTime + .2; }
+
 // ---- speaking ----
 let out = null;
 function resetVoice(o) {
@@ -79,7 +104,7 @@ function resetVoice(o) {
     const d = ctx.createDelay(1), f = ctx.createGain(), m = ctx.createGain(); d.delayTime.value = t; f.gain.value = fb; m.gain.value = mix;
     bus.connect(d); d.connect(f); f.connect(d); d.connect(m); m.connect(meter);
   }
-  const me = out = { ctx, bus, at: 0, started: false, odd: null, data: new Float32Array(512) };
+  const me = out = { ctx, bus, at: 0, started: false, odd: null, queue: [], data: new Float32Array(512) };
   const tick = () => { if (out !== me) return; meter.getFloatTimeDomainData(me.data); const r = Math.sqrt(me.data.reduce((s, v) => s + v * v, 0) / 512);
     if (me.started && ctx.currentTime < me.at + .1) crystal.voice = Math.min(1, r * 5.5); requestAnimationFrame(tick); };
   tick();
@@ -92,7 +117,7 @@ function pcm(d) {
   const v = new DataView(d.buffer, d.byteOffset, d.length), b = out.ctx.createBuffer(1, d.length / 2, 24000), c = b.getChannelData(0);
   for (let i = 0; i < c.length; i++) c[i] = v.getInt16(i * 2, true) / 32768;
   const s = out.ctx.createBufferSource(); s.buffer = b; s.connect(out.bus);
-  out.at = Math.max(out.at, out.ctx.currentTime + .06); s.start(out.at); out.at += b.duration;
+  out.at = Math.max(out.at, out.ctx.currentTime + .06); s.start(out.at); out.queue.push([s, out.at]); if (out.queue.length > 400) out.queue.splice(0, 200); out.at += b.duration;
   if (!out.started) { out.started = true; host.send('sound'); }
 }
 function mark() { const me = out; if (me) setTimeout(() => { if (out === me) host.send('spoken'); }, Math.max(0, (me.at - me.ctx.currentTime) * 1000 + 40)); }
@@ -111,4 +136,4 @@ async function speak({ text, lang, gender }) {
   u.onend = u.onerror = () => g === gen && host.send('spoken');
   speechSynthesis.speak(u);
 }
-host.on((n, ...a) => ({ state: s => crystal.set(s), listen, 'listen-finish': finishMic, 'listen-cancel': stopMic, 'voice-reset': resetVoice, 'voice-stop': stopVoice, pcm, mark, speak })[n]?.(...a));
+host.on((n, ...a) => ({ state: s => crystal.set(s), listen, 'listen-finish': finishMic, 'listen-cancel': stopMic, 'mic-open': micOpen, 'mic-close': stopMic, 'pcm-trim': trim, 'voice-reset': resetVoice, 'voice-stop': stopVoice, pcm, mark, speak })[n]?.(...a));

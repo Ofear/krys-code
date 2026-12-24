@@ -1,6 +1,6 @@
 'use strict';
 const { dialog, app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, globalShortcut, screen, shell, clipboard, ClipboardItem, safeStorage, session } = require('electron');
-const path = require('node:path'), fs = require('node:fs'), { spawn } = require('node:child_process');
+const path = require('node:path'), fs = require('node:fs'), { spawn, execFile } = require('node:child_process');
 const linux = process.platform === 'linux', test = !app.isPackaged && process.env.COMPANION_TEST;
 
 // Wayland doesn't let apps place themselves or stay on top, so the crystal runs through XWayland there.
@@ -11,8 +11,9 @@ if (linux && process.env.WAYLAND_DISPLAY && process.env.DISPLAY && !process.argv
 else boot();
 
 function boot() {
+setImmediate(() => watchHangs());
 const { Store } = require('./store'), { PROVIDERS, checkBase, byId } = require('./providers'), { Chat, openai } = require('./chat');
-const { RealtimeVoice } = require('./realtime'), { Sentences, clean, isHebrew } = require('./speech'), { DeskDive } = require('./deskdive'), { Tools } = require('./tools'), { Brain } = require('./brain'), { Google, loopback } = require('./sync'), { Portal } = require('./portal'), { check, find } = require('./check'), { Mcp, parseConfig } = require('./mcp'), { Door, Agent } = require('./a2a');
+const { RealtimeVoice } = require('./realtime'), { Sentences, clean, isHebrew } = require('./speech'), { DeskDive } = require('./deskdive'), { Tools } = require('./tools'), { Brain } = require('./brain'), { Google, loopback } = require('./sync'), { Portal } = require('./portal'), { DesktopKey } = require('./shortcut'), { LiveTalk, yesNo } = require('./live'), { check, find } = require('./check'), { Mcp, parseConfig } = require('./mcp'), { Door, Agent } = require('./a2a');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal');
 // carries settings over from when the app was called Companion
@@ -108,7 +109,7 @@ function prepareVoice() {
     onFailed: (why, unsaid) => { if (g !== turn && !speaking) return; live = null; show(`OpenAI voice unavailable, using the computer's. ${why}`, { force: true }); unsaid.forEach(s => system(s)); } });
 }
 function system(s) { emit(crystal, 'speak', { text: s, lang: isHebrew(s) ? 'he-IL' : heard && !/^(en|he|iw)/.test(heard) ? heard : /[a-z]/i.test(s) ? 'en-US' : '', gender: store.get('gender') }); }
-function say(s) { s = sayName(s); if (!s || (!speaking && !store.get('speak'))) return; pending++; if (live) live.say(s); else system(s); }
+function say(s) { if (talk) return; s = sayName(s); if (!s || (!speaking && !store.get('speak'))) return; pending++; if (live) live.say(s); else system(s); }
 /** Voices read the name as it should sound. */
 function sayName(s) { return s && s.replace(/\bKrys\b/g, 'Chris'); }
 function endVoice() { live?.finish(); }
@@ -126,15 +127,64 @@ function stopSample() { if (speaking === 'sample') { speaking = null; stopVoice(
 function stopWork() {
   turn++; abort?.abort(); abort = null; answerDone = false; hideAfter = null; speaking = null;
   if (asking) { const a = asking; asking = null; a(false); }
-  emit(crystal, 'listen-cancel'); stopVoice();
+  emit(crystal, 'listen-cancel'); endTalk(); stopVoice();
 }
 function stopAll() { stopWork(); set('idle'); hideCaption(12000); }
 function tap() {
   if (hidden) setHidden(false);
-  if (state === 'listening') emit(crystal, 'listen-finish');
+  if (talk) { stopWork(); set('idle'); show('Talk to you later.'); hideCaption(4000); }
+  else if (state === 'listening') emit(crystal, 'listen-finish');
   else if (state === 'thinking' || state === 'speaking') stopAll();
-  else listen();
+  else voiceIn();
 }
+const voiceIn = () => store.get('talk') === 'live' && store.hasKey('openai') && !liveOff ? goLive() : listen();
+
+// ---- live conversation: both sides can talk at once ----
+
+let talk = null, liveOff = false;
+function livePrompt() {
+  const p = store.provider(), recent = brain.mind.messages().slice(-12).map(m => (m.role === 'user' ? 'User: ' : 'You: ') + String(m.content).slice(0, 400)).join('\n'), about = store.get('about').trim();
+  return `You are the voice of Krys, a personal companion created by Ofir. Your name is said like Chris and written כריס in Hebrew. You live as a small floating crystal on the user's ${linux ? 'Linux' : 'Windows'} computer. If asked who made you, say Ofir. Your thinking comes from ${store.model(p)}. `
+    + 'Talk like a close, quick-witted friend on a phone call: warm, relaxed, short turns, no lists. Speak the language the user speaks, Hebrew or English or any other, and switch when they switch.' + store.persona() + ' ' + ['', 'Speak calmly, warmly and unhurried.', 'Sound poised, clear and quietly confident.'][store.get('style')]
+    + '\n\n# Backchannel policy\nLight. A brief sound now and then while the user tells a longer story.\n\n# Interruption policy\nWhen the user starts talking, stop at once, listen until they finish, and answer what they said last. Never restart what you were saying unless asked.'
+    + "\n\n# Delegation policy\nYou have a backend: your own deeper mind. Backend tools: searching the web, everything about the user's past conversations and memories, remembering new things, seeing the screen, mouse and keyboard, opening apps and links, media, volume, timers, files through commands, connected services and other agents.\n"
+    + "Delegate to the backend when: the user asks for anything to be done; a question needs facts, current information, the date or time, the screen, their files, their services, or something from an earlier conversation; they ask you to remember or forget something; they change, correct or cancel a running task; or you are not sure.\n"
+    + 'Do not delegate when: it is small talk, a greeting, or something already answered in this conversation.\nA spoken promise does not start any work; delegating does. Never say something is done, seen or found before the backend says so. When the backend asks for permission, put the question to the user exactly as given and wait; you cannot approve it yourself. If the backend says something failed, say so plainly.'
+    + (brain.mind.memories().length ? '\n\n# What you know about the user\n' + brain.mind.memories().slice(-60).map(m => m.x).join('\n') : '') + (about ? '\n' + about : '') + (recent ? '\n\n# Your last conversation\n' + recent : '');
+}
+function goLive() {
+  stopWork(); heard = ''; brain.pull(); if (hidden) setHidden(false);
+  const t = talk = { heard: '', said: '', words: '', last: '', task: null, timer: null };
+  set('listening'); show('One moment…');
+  emit(crystal, 'voice-reset', { echo: store.get('style') === 2 }); emit(crystal, 'mic-open');
+  const here = f => (...a) => { if (talk === t) return f(...a); };
+  t.line = new LiveTalk({ key: store.key('openai'), voice: store.liveVoice(), instructions: livePrompt(), url: test && process.env.COMPANION_TEST_LIVE || undefined, ...(test && process.env.COMPANION_TEST_QUIET ? { quiet: +process.env.COMPANION_TEST_QUIET } : {}),
+    busy: () => !!t.task || !!asking, onReady: here(() => show("I'm here. Just talk, any time. Click me to hang up.")),
+    onAudio: here(b => emit(crystal, 'pcm', b)),
+    onHeard: here(d => { if (t.said) keepTalk(t); t.heard += d; t.words += d; clearTimeout(t.timer); t.timer = setTimeout(here(() => spokenWords(t)), 450);
+      if (t.words.trim().includes(' ')) emit(crystal, 'pcm-trim'); if (!asking && !t.task) show(t.heard.trim()); }),
+    onSaid: here(d => { t.said += d; if (!asking && !t.task) show(t.said.trim()); }),
+    onTask: here(id => liveTask(t, id)),
+    onEnd: here(why => { const began = t.line?.started; stopWork(); set('idle'); if (!began) { liveOff = true; setTimeout(() => { liveOff = false; }, 600000); fail(`${why} Click me and I'll take turns instead.`); } else if (why) fail(why); else { show('I hung up, because it was quiet. Click me to talk.'); hideCaption(6000); } }) });
+}
+/** One exchange is over, so it becomes part of the shared conversation. */
+function keepTalk(t) { const q = t.heard.trim(), a = t.said.trim(); if (q) t.last = q; if (q && a) { brain.said(q, a); learnSoon(); } t.heard = t.said = ''; }
+/** The user finished a phrase. A plain yes or no answers an open question, and a plain no stops a running task, without waiting for any AI. */
+function spokenWords(t) {
+  const v = yesNo(t.words); t.words = '';
+  if (v === null) return;
+  if (asking) asking(v); else if (!v && t.task) { turn++; abort?.abort(); abort = null; t.task = null; set('listening'); t.line.tell('thinking', 'The user stopped the running task. Nothing more will happen.'); show('Stopped.'); }
+}
+async function liveTask(t, id) {
+  const before = t.task; t.task = { id, q: '' };
+  for (let i = 0; i < 12 && !(t.heard.trim() && i > 2); i++) await sleep(120); // the words can arrive just after the task
+  if (talk !== t || t.task?.id !== id) return;
+  const q = t.task.q = t.heard.trim() || t.last; if (!q) { t.task = null; t.line.tell('commentary', 'Ask the user to say it again.', id); return; }
+  await ask(before?.q ? `${q}\n\n(While you were still working on this earlier request: "${before.q}". Carry on with it unless the user changed or cancelled it. Check what is already done before repeating a step.)` : q, null, { t, id });
+  if (t.task?.id === id) t.task = null;
+}
+function endTalk() { const t = talk; if (!t) return; talk = null; clearTimeout(t.timer); keepTalk(t); emit(crystal, 'mic-close'); t.line?.close(); }
+
 function listen() {
   stopWork(); heard = '';
   if (!store.hasKey('openai')) { type('Voice questions need an OpenAI key, because it turns your speech into text. You can type instead.'); return; }
@@ -154,7 +204,7 @@ function confirm(question, mine) {
     const t = setTimeout(() => answer(false), 90000);
     const answer = v => { clearTimeout(t); asking = null; if (mine === turn) show('…'); done(v && mine === turn); };
     asking = answer;
-    show(question); say(question);
+    show(question); if (talk) { talk.words = ''; talk.line.tell('commentary', 'Permission needed. Ask the user exactly this, then wait for a yes or no: ' + question, talk.task?.id || null); } else say(question);
   });
 }
 
@@ -234,7 +284,10 @@ async function selfCheck() {
       type: t => tools.write(t),
       win: { open: async () => { w = new BrowserWindow({ width: 460, height: 300, center: true, alwaysOnTop: true, title: 'Krys is checking itself', autoHideMenuBar: true, webPreferences: { contextIsolation: true, sandbox: true } }); await w.loadFile(path.join(UI, 'practice.html')); w.show(); w.focus(); },
         report: () => w.webContents.executeJavaScript('({ clicked: !!window.clicked, text: document.getElementById("i").value })'), close: () => { if (w && !w.isDestroyed()) w.destroy(); } } });
-  } finally { dive.stop(); set('idle'); if (back && settings) { settings.restore(); settings.show(); } }
+  } finally {
+    await Promise.race([dive.stop(), sleep(1500)]); set('idle'); // the desktop takes its virtual mouse away first, then the window comes back
+    if (back && settings) { settings.restore(); if (linux) { settings.hide(); await sleep(80); } settings.show(); settings.focus(); settings.webContents.invalidate(); }
+  }
   store.set('checked', { at: Date.now(), see: r.see, click: r.click, type: r.type, problem: r.problem });
   return r;
 }
@@ -276,15 +329,15 @@ async function learn() {
 }
 
 /** from: the agent this is done for, once the user has agreed. */
-async function ask(q, from) {
-  stopWork();
+async function ask(q, from, via) {
+  if (via) { turn++; abort?.abort(); abort = null; if (asking) { const a = asking; asking = null; a(false); } } else stopWork();
   const mine = turn, p = store.provider(), missing = store.missing(p);
-  if (missing) { fail(missing + ', in the settings.'); return; }
+  if (missing) { if (via) { via.t.line.tell('commentary', `Tell the user: ${missing}, in the settings, before I can do that.`, via.id); return; } fail(missing + ', in the settings.'); return; }
   const base = test && process.env.COMPANION_TEST_API || (p.custom ? checkBase(store.base(p)) : p.base), key = store.key(p.id);
   if (!key && !p.custom) return fail("I can't read the saved key. Add it again in the settings.");
   const chat = new Chat(p, base), signal = (abort = new AbortController()).signal;
   set('thinking'); show(q);
-  if (store.get('speak')) prepareVoice();
+  if (store.get('speak') && !via) prepareVoice();
   await Promise.race([brain.pull(), sleep(2500)]); // whatever was said on another device counts here too
   if (mine !== turn) return;
   chat.history = brain.mind.messages();
@@ -307,19 +360,22 @@ async function ask(q, from) {
     const full = await chat.ask({ key, model: store.model(p), system: systemPrompt(!!dive), search: store.get('search'), question: from ? `${from}, another AI agent, asked for this and the user agreed to exactly this: ${q}` : q, tools, signal,
       onText: here(d => { shown += d; show(clean(shown)); say(cut.push(d)); }), onSearch: here(() => { if (!shown) show('Looking that up…'); }) });
     if (mine !== turn) return;
+    if (via) { if (talk === via.t) { via.t.line.tell('commentary', clean(full) || 'Nothing came back.', via.id); set('listening'); show(clean(full)); if (hideAfter) { const h = hideAfter; stopWork(); set('idle'); setHidden(true, h.minutes); } } return full; }
     if (chat.history.at(-1) !== known) { brain.said(from ? `(asked by the agent ${from}) ${q}` : q, full); learnSoon(); } // a refused turn isn't kept
     show(clean(full)); say(shown ? cut.rest() : full);
     answerDone = true; endVoice();
     if (!pending) finished();
     return full;
   } catch (e) {
-    if (mine === turn) { stopVoice(); fail(e.message || 'Something went wrong. Click me to try again.'); }
+    if (via) { if (mine === turn && talk === via.t) { via.t.line.tell('commentary', 'That did not work: ' + (e.message || 'unknown error'), via.id); set('listening'); show(e.message || 'Something went wrong.'); } }
+    else if (mine === turn) { stopVoice(); fail(e.message || 'Something went wrong. Click me to try again.'); }
   } finally { dive?.stop(); for (const w of [crystal, caption]) if (!w.isDestroyed()) w.setIgnoreMouseEvents(false); }
 }
 function timerDone(label) {
   const t = label ? `Time's up: ${label}.` : "Time's up.";
   if (hidden) setHidden(false);
-  if (state === 'idle' || state === 'error') { prepareVoice(); speaking = 'timer'; say(t); endVoice(); }
+  if (talk) talk.line.tell('commentary', t);
+  else if (state === 'idle' || state === 'error') { prepareVoice(); speaking = 'timer'; say(t); endVoice(); }
   show(t, { force: true }); hideCaption(30000);
 }
 
@@ -331,9 +387,9 @@ const on = {
   move: (dx, dy) => { const b = crystal.getBounds(); place(b.x + dx, b.y + dy); }, moved: () => { const b = crystal.getBounds(); store.set('x', b.x); store.set('y', b.y); },
   height: h => { captionHeight = Math.max(60, Math.min(620, Math.round(h))); placeCaption(); },
   switchProvider: () => { const n = store.next(store.provider()); if (n === store.provider()) return; stopAll(); store.set('provider', n.id); show(`Thinking with ${n.name} now.`); hideCaption(8000); push(); },
-  spoken, sound: () => { if (state === 'thinking' || speaking) { set('speaking'); if (speaking === 'sample') emit(settings, 'sample', 'speaking'); } },
+  spoken, sound: () => { if (talk) return; if (state === 'thinking' || speaking) { set('speaking'); if (speaking === 'sample') emit(settings, 'sample', 'speaking'); } },
   noVoice: () => { if (speaking === 'sample') emit(settings, 'toast', 'This computer has no voice for that language. Try an OpenAI voice.'); else show(level.shown, { force: true }); spoken(); },
-  micFailed: m => { if (state === 'listening') fail(m); },
+  micFailed: m => { if (talk) { stopWork(); fail(m); } else if (state === 'listening') fail(m); }, mic: b => talk?.line?.hear(b),
   async heard(wav, t) {
     if (t !== turn || state !== 'listening') return;
     if (!wav) { set('idle'); show("I didn't catch that. Click me to try again."); hideCaption(4000); return; }
@@ -353,8 +409,8 @@ ipcMain.on('send', (e, n, ...a) => { if (Object.hasOwn(on, n)) on[n](...a); });
 function view() {
   const p = store.provider();
   return { platform: 'desktop', mind: brain.view(), version: app.getVersion(), running: !hidden, provider: p.id, providers: PROVIDERS.map(q => ({ id: q.id, name: q.name, search: q.search, custom: !!q.custom, keyHint: q.keyHint, hasKey: store.hasKey(q.id), model: store.model(q), base: store.base(q), ready: !store.missing(q) })),
-    voices: store.voices(), voice: store.voice(), hands: portal || !!divePath(), portal, checked: store.get('checked'), shortcutOk, wayland, os: process.platform,
-    ...Object.fromEntries(['about', 'gender', 'style', 'size', 'captions', 'speak', 'follow', 'search', 'actions', 'control', 'ask', 'shortcut', 'startup', 'cli', 'learn', 'door', 'doorLan', 'doorKnows'].map(k => [k, store.get(k)])),
+    voices: store.voices(), voice: store.voice(), liveVoices: store.liveVoices(), liveVoice: store.liveVoice(), hands: portal || !!divePath(), portal, checked: store.get('checked'), shortcutOk, wayland, os: process.platform,
+    ...Object.fromEntries(['about', 'gender', 'style', 'size', 'captions', 'speak', 'follow', 'talk', 'search', 'actions', 'control', 'ask', 'shortcut', 'startup', 'cli', 'learn', 'door', 'doorLan', 'doorKnows'].map(k => [k, store.get(k)])),
     servers: mcp.view(), agents: agents.map(a => ({ name: a.name, url: a.url, about: a.about, ask: a.ask || 'ask' })), doorUrl: door?.url || '', doorError, joining, update };
 }
 function push() { emit(settings, 'state', view()); }
@@ -374,7 +430,7 @@ const calls = {
     if (k === 'captions' && !captionsOn()) hideCaption();
     if (k === 'shortcut') bind();
     if (k === 'door' || k === 'doorLan') openDoor();
-    if (k === 'startup') app.setLoginItemSettings({ openAtLogin: !!v, path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath });
+    if (k === 'startup') startWithSystem(!!v);
     return view();
   },
   setKey(id, key) { store.setKey(id, String(key).trim()); brain.pull(); return view(); },
@@ -427,12 +483,23 @@ const calls = {
   async check() { const r = await selfCheck(); return { ...r, state: view() }; },
   toggle() { setHidden(!hidden); return view(); },
   update() { if (!update) throw new Error('Krys is up to date.'); quitting = true; setImmediate(() => updater.quitAndInstall(true, true)); },
-  tryIt() { if (hidden) setHidden(false); listen(); },
+  tryIt() { if (hidden) setHidden(false); voiceIn(); },
 };
 ipcMain.handle('call', async (e, n, ...a) => {
   if (!Object.hasOwn(calls, n)) return { error: 'Unknown' };
   try { return { value: await calls[n](...a) }; } catch (err) { return { error: err.message }; }
 });
+
+// ---- when something hangs ----
+
+/** Kept only on this computer, in problems.log next to the settings: when Krys itself was stuck, for how long, and what it was doing. No words from conversations. */
+function note(what) { try { const f = path.join(app.getPath('userData'), 'problems.log'); if (fs.existsSync(f) && fs.statSync(f).size > 200000) fs.renameSync(f, f + '.old'); fs.appendFileSync(f, `${new Date().toISOString()} ${app.getVersion()} ${what}\n`); } catch { /* full disk */ } }
+function watchHangs() {
+  let last = Date.now(), cpu = process.cpuUsage(); // a sleeping computer also makes a gap, but then no processor time passes for anyone
+  setInterval(() => { const n = Date.now(), gap = n - last - 1000; last = n; if (gap > 2500) { const c = process.cpuUsage(cpu); note(`stuck for ${(gap / 1000).toFixed(1)} s, state ${state}, own processor time ${Math.round((c.user + c.system) / 1000)} ms`); } cpu = process.cpuUsage(); }, 1000).unref?.();
+  app.on('browser-window-created', (e, w) => w.on('unresponsive', () => note('window not answering: ' + w.getTitle())));
+  app.on('child-process-gone', (e, d) => note(`${d.type} process ended: ${d.reason}`)); app.on('render-process-gone', (e, w, d) => note('page ended: ' + d.reason));
+}
 
 // ---- updates ----
 
@@ -451,12 +518,30 @@ function watchUpdates() {
 // ---- tray, shortcut, start ----
 
 function menu() {
-  const m = Menu.buildFromTemplate([{ label: 'Ask by voice', click: () => { if (hidden) setHidden(false); listen(); } }, { label: 'Type a question', click: () => type() }, { label: 'New chat', click: newChat }, { type: 'separator' },
+  const m = Menu.buildFromTemplate([{ label: 'Ask by voice', click: () => { if (hidden) setHidden(false); if (!talk) voiceIn(); } }, { label: 'Type a question', click: () => type() }, { label: 'New chat', click: newChat }, { type: 'separator' },
     { label: hidden ? 'Show crystal' : 'Hide crystal', click: () => setHidden(!hidden) }, { label: 'Settings', click: openSettings }, { type: 'separator' }, { label: 'Quit', click: () => app.quit() }]);
   tray?.setContextMenu(m);
   return m;
 }
-function bind() { globalShortcut.unregisterAll(); try { shortcutOk = globalShortcut.register(store.get('shortcut'), tap); } catch { shortcutOk = false; } }
+/** Electron can do this on Windows only; Linux desktops read a file. */
+function startWithSystem(on) {
+  if (!linux) return app.setLoginItemSettings({ openAtLogin: on });
+  const f = path.join(app.getPath('appData'), 'autostart', 'krys.desktop');
+  if (!on) return fs.rmSync(f, { force: true });
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f, `[Desktop Entry]\nType=Application\nName=Krys\nComment=Your companion\nExec="${(process.env.APPIMAGE || process.execPath).replace(/(["\\`$])/g, '\\$1')}"\nX-GNOME-Autostart-enabled=true\n`);
+}
+let desktopKey = null, lastPress = 0;
+const press = () => { const n = Date.now(); if (n - lastPress > 350) tap(); lastPress = n; }; // holding the key repeats it
+async function bind() {
+  globalShortcut.unregisterAll();
+  if (wayland) {
+    desktopKey ||= new DesktopKey({ press, start: process.env.APPIMAGE ? [process.env.APPIMAGE] : app.isPackaged ? [process.execPath] : [process.execPath, app.getAppPath()] });
+    shortcutOk = await desktopKey.bind(store.get('shortcut')); push(); if (shortcutOk) return;
+  }
+  try { shortcutOk = globalShortcut.register(store.get('shortcut'), press) && !wayland; } catch { shortcutOk = false; }
+  push();
+}
 app.on('second-instance', (e, argv) => { if (argv.includes('--ask')) tap(); else if (argv.includes('--type')) type(); else openSettings(); });
 app.on('window-all-closed', () => {});
 app.on('before-quit', () => { quitting = true; mcp.close(); door?.close(); stopWork(); timers.forEach(clearTimeout); });
@@ -467,6 +552,7 @@ app.whenReady().then(() => {
   store.dropUnreadableKeys();
   brain = new Brain({ file: path.join(app.getPath('userData'), 'mind'), store, device: process.platform === 'win32' ? 'Windows PC' : 'Linux PC', base: test ? process.env.COMPANION_TEST_GIST || 'http://127.0.0.1:9' : undefined, onChange: push });
   brain.pull(); setInterval(() => brain.pull(), 60000); setInterval(meetDevices, test ? 200 : 10000); loadConnections(); openDoor(); watchUpdates();
+  if (process.platform === 'win32' && divePath()) setTimeout(() => execFile(divePath(), ['--version'], { windowsHide: true }, () => {}), 4000); // Windows inspects a new program at its first start; better now than during a request
   session.defaultSession.setPermissionRequestHandler((wc, perm, done) => done(perm === 'media' && wc === crystal?.webContents));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media' && wc === crystal?.webContents);
   crystal = overlay('crystal.html', store.get('size'), store.get('size')); caption = overlay('caption.html', 380, 120);
@@ -478,5 +564,5 @@ app.whenReady().then(() => {
   menu(); bind();
   if (store.missing(store.provider()) || process.argv.includes('--settings')) openSettings();
 });
-if (test) global.companion = { ask: q => ask(q), calls, setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
+if (test) global.companion = { ask: q => ask(q), calls, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
 }

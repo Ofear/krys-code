@@ -42,7 +42,10 @@ async function models(p, b) {
 function voice() {
   const own = phone() ? 'phone' : 'system', sys = S.voice === own, openai = S.providers.find(p => p.id === 'openai').hasKey, need = t => toast(t + ' needs an OpenAI key. Add one under Thinking.');
   return [group('Character', 'Sets which voices you can pick, and how Krys speaks about itself in languages like Hebrew.', picks([[0, 'Neutral'], [1, 'Female'], [2, 'Male']], S.gender, v => set('gender', v))),
-    group('Voice', null,
+    S.liveVoices && group('How you talk', S.talk === 'live' ? 'Like a phone call: you can both talk at once, and cut in whenever you like. OpenAI charges about 5 cents a minute for the call, plus the thinking. Krys hangs up after a quiet minute.' : 'You speak, then Krys answers. Click it to interrupt.',
+      picks([['live', 'Live conversation'], ['turns', 'Take turns']], S.talk, v => v === 'live' && !openai ? need('Live conversation') : set('talk', v)),
+      S.talk === 'live' && openai && lab('Voice in live conversation'), S.talk === 'live' && openai && picks(S.liveVoices.map(v => [v, cap(v)]), S.liveVoice, v => set('liveVoice', v))),
+    group(S.liveVoices ? 'Voice when taking turns' : 'Voice', null,
       picks(S.voices.map(v => [v, v === own ? (phone() ? "Phone's voice" : "Computer's voice") : cap(v)]), S.voice, v => v !== own && !openai ? need('That voice') : set('voice', v)),
       !sys && lab('Speaking style'), !sys && picks([[0, 'Natural'], [1, 'Calm and warm'], [2, 'Futuristic']], S.style, v => set('style', v)),
       el('div', { className: 'btns' }, button('Hear it', () => call('hear', 'en')), button('Hear it in Hebrew', () => call('hear', 'he')),
@@ -110,9 +113,22 @@ function reach() {
     S.actions && S.hands && S.control && el('p', { style: 'color:var(--fog);margin-bottom:12px' }, 'Steps that look like sending, paying, deleting or running commands always ask. It recognises them by name, so watch it on anything that matters.'),
     toggle('search', 'Search the web'));
 }
+const keyName = s => s.replace('Control', 'Ctrl').split('+').join(' ');
+/** Waits for the next key combination and uses it. Plain letters are refused, because they would stop working everywhere else. */
+function recordKeys(b) {
+  const was = b.textContent; b.textContent = 'Press the keys now'; b.focus();
+  const end = () => { removeEventListener('keydown', key, true); b.removeEventListener('blur', end); b.textContent = was; };
+  const key = e => { e.preventDefault(); e.stopPropagation(); if (e.key === 'Escape') return end(); if (/^(Control|Shift|Alt|Meta|AltGraph|Fn|OS)$/.test(e.key)) return;
+    const c = e.code, k = /^Key[A-Z]$/.test(c) ? c[3] : /^Digit\d$/.test(c) ? c[5] : /^F\d+$/.test(c) ? c : { Space: 'Space', Insert: 'Insert', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Backquote: '`' }[c];
+    const m = [e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Super'].filter(Boolean);
+    if (!k) return toast("Krys can't use that key"); if (!/^F\d/.test(k) && !m.some(x => x !== 'Shift')) return toast('Add Ctrl, Alt or Super to that key');
+    end(); set('shortcut', [...m, k].join('+')); };
+  addEventListener('keydown', key, true); b.addEventListener('blur', end);
+}
 function shortcut() {
-  return group(null, null, lab('Keyboard shortcut'), picks([['Control+Alt+Space', 'Ctrl Alt Space'], ['Control+Shift+Space', 'Ctrl Shift Space'], ['F9', 'F9']], S.shortcut, v => set('shortcut', v)),
-    !S.shortcutOk && row('This shortcut is not active', S.wayland ? 'On Wayland, add a shortcut in your desktop settings that runs Krys with --ask' : 'Another app may be using it. Pick a different one'),
+  return group(null, null, lab('Keyboard shortcut'), picks([['Control+Alt+Space', 'Ctrl Alt Space'], ['Control+Shift+Space', 'Ctrl Shift Space'], ['F9', 'F9'], ...(['Control+Alt+Space', 'Control+Shift+Space', 'F9'].includes(S.shortcut) ? [] : [[S.shortcut, keyName(S.shortcut)]])], S.shortcut, v => set('shortcut', v)),
+    button('Use other keys', e => recordKeys(e.currentTarget)),
+    !S.shortcutOk && row('This shortcut is not active', S.wayland ? 'Your desktop would not take it. Add a shortcut in its keyboard settings that runs Krys with --ask' : 'Another app may be using it. Pick a different one'),
     S.os === 'win32' && toggle('startup', 'Start with Windows'));
 }
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); return !t ? 'Not yet' : m < 1 ? 'Just now' : m < 60 ? `${m} min ago` : new Date(t).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }); };
@@ -172,7 +188,7 @@ const PAGES = {
   links: { title: 'Connections', view: links, now: () => { const n = S.servers.length, a = S.agents.length; return n || a ? [n && `${n} service${n === 1 ? '' : 's'}`, a && `${a} agent${a === 1 ? '' : 's'}`].filter(Boolean).join(', ') : phone() ? 'Services and agents' : 'Services, commands and agents'; }, icon: 'M9 7V3M15 7V3M6.500 7h11v4.500a5.500 5.500 0 0 1-11 0zM12 17v4' },
   memory: { title: 'Memory', view: () => [about(), memory()], now: () => S.mind.memories.length ? `${S.mind.memories.length} thing${S.mind.memories.length === 1 ? '' : 's'} remembered` : 'About you, and what Krys remembers', icon: 'M6 4h12v16l-6-4-6 4z' },
   devices: { title: 'Your devices', view: together, now: () => S.mind.on ? (S.mind.error ? 'Not in sync' : 'In sync') : 'Only this one', icon: 'M3 5h12v9H3zM7 18h4M16 9h5v10h-5z' },
-  keys: { title: 'Shortcut and startup', view: shortcut, now: () => S.shortcutOk ? S.shortcut.replace('Control', 'Ctrl').replaceAll('+', ' ') : 'Not active', icon: 'M3 7h18v10H3zM7 14h10M7 10.500h.01M12 10.500h.01M17 10.500h.01', pc: true },
+  keys: { title: 'Shortcut and startup', view: shortcut, now: () => S.shortcutOk ? keyName(S.shortcut) : 'Not active', icon: 'M3 7h18v10H3zM7 14h10M7 10.500h.01M12 10.500h.01M17 10.500h.01', pc: true },
 };
 const icon = d => { const t = document.createElement('template'); t.innerHTML = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; return t.content.firstChild; };
 

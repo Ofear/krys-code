@@ -122,7 +122,7 @@ class Portal {
 
   stop() {
     const bus = this.bus, s = this.session; this.bus = this.session = null; this.awake = false; if (!bus) return;
-    (async () => { try { if (s && s !== 'none') { const { Message } = require('dbus-next'); await bus.call(new Message({ destination: DEST, path: s, interface: 'org.freedesktop.portal.Session', member: 'Close' })); } } catch { /* already closed */ } bus.disconnect(); })();
+    return (async () => { try { if (s && s !== 'none') { const { Message } = require('dbus-next'); await bus.call(new Message({ destination: DEST, path: s, interface: 'org.freedesktop.portal.Session', member: 'Close' })); } } catch { /* already closed */ } bus.disconnect(); })();
   }
 }
 module.exports = { Portal };

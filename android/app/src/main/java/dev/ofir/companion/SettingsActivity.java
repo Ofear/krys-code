@@ -114,7 +114,9 @@ public final class SettingsActivity extends Activity {
                     if (name.equals("checkTap")) { reply(id, s.tapShot(x, y), null); return; }
                     android.view.accessibility.AccessibilityNodeInfo n = s.at(s.px(x), s.px(y));
                     for (int i = 0; i < 12 && (n == null || !n.isEditable()); i++) { Thread.sleep(300); n = s.at(s.px(x), s.px(y)); } // a web page takes a moment to describe itself
-                    reply(id, n == null || !n.isEditable() ? "It can see the field but can't get hold of it." : s.fill(n, a.getString(2)) ? "" : "The field didn't accept the text.", null);
+                    String found = n == null ? "nothing" : n.getClassName() + " " + n.getViewIdResourceName();
+                    if (n == null || !n.isEditable()) { s.tapShot(x, y); Thread.sleep(900); android.view.accessibility.AccessibilityNodeInfo f = s.focused(); if (f != null) { found += ", focus " + f.getClassName(); if (f.isEditable()) n = f; } }
+                    reply(id, n == null || !n.isEditable() ? "It can see the field but can't get hold of it. (" + found + ")" : s.fill(n, a.getString(2)) ? "" : "The field didn't accept the text.", null);
                 } catch (Exception e) { reply(id, null, String.valueOf(e.getMessage())); }
             } }).start(); return;
             case "google": {
@@ -280,7 +282,7 @@ public final class SettingsActivity extends Activity {
         if (BOOLS.contains(k)) e.putBoolean(k, (Boolean) v).apply();
         else if (INTS.contains(k)) e.putInt(k, ((Number) v).intValue()).apply();
         else if (k.equals("gender")) prefs.setGender(((Number) v).intValue());
-        else if (k.equals("provider") || k.equals("voice") || k.equals("about") || k.matches("(model|base)_[a-z]+")) { e.putString(k, ((String) v).trim()).apply(); if (k.startsWith("model_")) prefs.touch(k, System.currentTimeMillis()); }
+        else if (k.equals("provider") || k.equals("voice") || k.equals("talk") || k.equals("liveVoice") || k.equals("about") || k.matches("(model|base)_[a-z]+")) { e.putString(k, ((String) v).trim()).apply(); if (k.startsWith("model_")) prefs.touch(k, System.currentTimeMillis()); }
     }
 
     private JSONObject state() throws JSONException {
@@ -288,7 +290,7 @@ public final class SettingsActivity extends Activity {
         for (Provider p : Provider.ALL) ps.put(new JSONObject().put("id", p.id).put("name", p.name).put("search", p.search).put("custom", p.custom()).put("keyHint", p.keyHint)
                 .put("hasKey", prefs.hasKey(p)).put("model", prefs.model(p)).put("base", prefs.base(p)).put("ready", prefs.missing(p) == null));
         JSONObject s = new JSONObject().put("platform", "android").put("pictures", PhoneTools.pictures()).put("mind", brain.view()).put("running", CompanionService.running).put("provider", prefs.provider().id).put("providers", ps)
-                .put("voices", new JSONArray(Arrays.asList(prefs.voiceChoices()))).put("voice", prefs.voice()).put("gender", prefs.gender()).put("style", prefs.style())
+                .put("voices", new JSONArray(Arrays.asList(prefs.voiceChoices()))).put("voice", prefs.voice()).put("talk", prefs.talk()).put("liveVoice", prefs.liveVoice()).put("liveVoices", new JSONArray(Arrays.asList(prefs.liveVoices()))).put("gender", prefs.gender()).put("style", prefs.style())
                 .put("size", prefs.size()).put("video", prefs.video()).put("about", prefs.about()).put("lang", prefs.auto() || prefs.sp.getInt("lang", 0) != 3 ? prefs.sp.getInt("lang", 0) : 0)
                 .put("perms", new JSONObject().put("mic", checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
                         .put("overlay", Settings.canDrawOverlays(this)).put("screen", ScreenService.live != null).put("brightness", Settings.System.canWrite(this)));

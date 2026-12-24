@@ -7,30 +7,36 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 class DeskDive {
   constructor(path, { env = {}, onStatus = () => {} } = {}) { this.path = path; this.env = env; this.onStatus = onStatus; this.id = 0; this.waiting = new Map(); this.n = 0; }
 
+  /** It sometimes starts without ever answering, most often the first time on Windows. Starting and looking change nothing, so they are simply tried again with a fresh copy. */
   async start() {
     if (this.p) return;
+    for (let n = 0; ; n++) try { return await this.open(); } catch (e) { this.kill(); if (n || !/did not answer|stopped/.test(e.message)) throw e; }
+  }
+  kill() { const p = this.p; this.p = null; for (const w of this.waiting.values()) w.reject(new Error('DeskDive stopped.')); this.waiting.clear(); try { p?.kill(); } catch { /* gone */ } }
+
+  async open() {
     const p = this.p = spawn(this.path, ['mcp', '--hud-anchor', 'bottom-right'], { stdio: ['pipe', 'pipe', 'ignore'], env: { ...process.env, ...this.env }, windowsHide: true });
-    const gone = e => { this.p = null; for (const w of this.waiting.values()) w.reject(new Error(e || 'DeskDive stopped.')); this.waiting.clear(); };
+    const gone = e => { if (this.p !== p) return; this.p = null; for (const w of this.waiting.values()) w.reject(new Error(e || 'DeskDive stopped.')); this.waiting.clear(); };
     p.on('error', e => gone('DeskDive could not start: ' + e.message));
     p.on('exit', () => gone());
     p.stdin.on('error', () => {});
     readline.createInterface({ input: p.stdout }).on('line', l => { let m; try { m = JSON.parse(l); } catch { return; }
       const w = this.waiting.get(m.id); if (w) { this.waiting.delete(m.id); w.resolve(m); } });
-    await this.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'companion', version: '1.0' } });
+    await this.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'companion', version: '1.0' } }, 12000);
     p.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
   }
 
-  rpc(method, params) {
+  rpc(method, params, ms = 30000) {
     return new Promise((resolve, reject) => {
       if (!this.p) return reject(new Error('DeskDive is not running.'));
-      const id = ++this.id, timer = setTimeout(() => { this.waiting.delete(id); reject(new Error('DeskDive did not answer.')); }, 30000);
+      const id = ++this.id, timer = setTimeout(() => { this.waiting.delete(id); reject(new Error('DeskDive did not answer.')); }, ms);
       this.waiting.set(id, { resolve: m => { clearTimeout(timer); resolve(m); }, reject: e => { clearTimeout(timer); reject(e); } });
       this.p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
     });
   }
 
-  async call(name, args = {}) {
-    const m = await this.rpc('tools/call', { name, arguments: args });
+  async call(name, args = {}, ms) {
+    const m = await this.rpc('tools/call', { name, arguments: args }, ms);
     if (m.error) return { error: m.error.message, state: m.error.data?.state };
     const c = m.result.content || [], t = c.find(x => x.type === 'text'), i = c.find(x => x.type === 'image');
     let data = m.result.structuredContent; if (!data && t) try { data = JSON.parse(t.text); } catch { data = { reason: t.text }; }
@@ -39,13 +45,16 @@ class DeskDive {
 
   /** A fresh picture. Its envelope is what lets the next action through, so an action never lands on a screen the model hasn't seen. */
   async see() {
+    try { return await this.look(); } catch (e) { if (!/did not answer|stopped/.test(e.message)) throw e; this.kill(); return this.look(); }
+  }
+  async look() {
     await this.start();
     const args = { max_size: [1280, 1280] };
     if (this.monitor) args.monitor_id = this.monitor;
-    let o = await this.call('desktop_observe', args);
+    let o = await this.call('desktop_observe', args, 10000);
     if (!this.monitor && o.monitors?.length > 1) { // one screen at a time stays readable
       this.monitor = (o.monitors.find(m => m.primary) || o.monitors[0]).id;
-      o = await this.call('desktop_observe', { ...args, monitor_id: this.monitor });
+      o = await this.call('desktop_observe', { ...args, monitor_id: this.monitor }, 10000);
     }
     if (!o.envelope) throw new Error(o.error || o.reason || "The screen can't be captured.");
     this.view = o;
