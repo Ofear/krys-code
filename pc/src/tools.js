@@ -222,7 +222,7 @@ class Tools {
     if (paste) return this.host.paste(text, () => this.dive.act({ key: { chord: ['ctrl', 'v'] } }, this.signal));
     if (process.platform !== 'darwin') return this.dive.act({ text }, this.signal);
     // On a Mac nothing is typed until the field is known not to be a password. The helper loses track of that halfway through a word, so the app itself is asked once, and the text goes in as a whole.
-    const kind = await system.field(); if (kind === 'text') return this.host.paste(text, () => this.dive.act({ key: { chord: ['cmd', 'v'] } }, this.signal));
+    const kind = await system.field(); if (kind === 'text') return this.host.paste(text, async () => await system.pasteKey() ? '' : 'The cursor left the text field, so nothing was typed. Look again.');
     return kind ? 'That is a password field. The user has to fill it in.' : 'macOS would not say what kind of field this is, so nothing was typed. Click the field and try once more; if it stays like this, the user has to type there.';
   }
 

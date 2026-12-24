@@ -6,6 +6,7 @@ let bottom = true;
 $('text').addEventListener('scroll', () => { const t = $('text'); bottom = t.scrollTop + t.clientHeight > t.scrollHeight - 30; });
 host.on((n, o) => {
   if (n === 'hidden') { $('in').hidden = true; $('in').value = ''; return; }
+  if (n === 'files') { list(o); return; }
   if (n !== 'show') return;
   $('text').textContent = o.text; $('text').hidden = !o.text;
   if (bottom) $('text').scrollTop = 1e6;
@@ -18,4 +19,21 @@ host.on((n, o) => {
 });
 $('in').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); host.send('ask', $('in').value); } });
 addEventListener('keydown', e => { if (e.key === 'Escape') host.send('stop'); });
-for (const [id, n, ...a] of [['yes', 'answer', true], ['no', 'answer', false], ['always', 'answer', 'always'], ['who', 'switchProvider'], ['talk', 'tap'], ['type', 'type'], ['new', 'newChat'], ['close', 'stop']]) $(id).onclick = () => host.send(n, ...a);
+for (const [id, n, ...a] of [['yes', 'answer', true], ['no', 'answer', false], ['always', 'answer', 'always'], ['who', 'switchProvider'], ['talk', 'tap'], ['type', 'type'], ['attach', 'attach'], ['new', 'newChat'], ['close', 'stop']]) $(id).onclick = () => host.send(n, ...a);
+
+// files: the names under the box; a press takes one off. They can also be dropped here or pasted.
+function list(names) {
+  $('files').hidden = !names.length;
+  $('files').replaceChildren(...names.map((n, i) => { const b = document.createElement('button'), t = document.createElement('span'); t.textContent = n; t.dir = 'auto'; b.title = b.ariaLabel = 'Remove ' + n; b.append(t, $('close').firstElementChild.cloneNode(true)); b.onclick = () => host.send('dropFile', i); return b; }));
+  if (!$('in').hidden) $('in').focus();
+}
+const hand = async l => { const a = [...l]; if (a.length) host.send('files', await Promise.all(a.slice(0, 9).map(async (f, i) => ({ name: f.name || `picture ${i + 1}.png`, size: f.size, data: f.size > 25 * 2 ** 20 ? new Uint8Array() : new Uint8Array(await f.arrayBuffer()) })))); };
+addEventListener('dragover', e => { e.preventDefault(); $('m').classList.add('over'); }); addEventListener('dragleave', () => $('m').classList.remove('over'));
+addEventListener('drop', e => { e.preventDefault(); $('m').classList.remove('over'); hand(e.dataTransfer.files); });
+addEventListener('paste', e => { if (e.clipboardData.files.length) { e.preventDefault(); hand(e.clipboardData.files); } });
+/** Any picture this browser knows, as a JPEG no larger than an AI needs. Called by the app. */
+window.toJpeg = async b64 => {
+  const p = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))])), k = Math.min(1, 1600 / Math.max(p.width, p.height)), c = new OffscreenCanvas(Math.max(1, Math.round(p.width * k)), Math.max(1, Math.round(p.height * k))), g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(p, 0, 0, c.width, c.height); const a = new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: .85 })).arrayBuffer());
+  let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode(...a.subarray(i, i + 32768)); return btoa(s);
+};

@@ -19,7 +19,7 @@ setImmediate(() => watchHangs());
 // A slip in one place must not put an error box on the screen and leave the rest half alive.
 process.on('uncaughtException', e => { console.error(e); try { note('error: ' + (e.stack || e.message)); stopWork(); fail('Something went wrong in Krys. Try again; if it comes back, tell Ofir: ' + String(e.message).slice(0, 120)); } catch { /* too early to show anything */ } });
 const { Store } = require('./store'), { PROVIDERS, checkBase, byId } = require('./providers'), { Chat, openai } = require('./chat');
-const { RealtimeVoice } = require('./realtime'), { Sentences, clean, isHebrew } = require('./speech'), { DeskDive } = require('./deskdive'), { Tools } = require('./tools'), { Brain } = require('./brain'), { Google, loopback } = require('./sync'), { Portal } = require('./portal'), { DesktopKey } = require('./shortcut'), { LiveTalk, yesNo } = require('./live'), { words } = require('./history'), permit = require('./permit'), { Permits } = permit, { Reach } = require('./reach'), life = require('./life'), { Keeper, Judge } = require('./keeper'), { Receipts } = require('./receipts'), system_ = require('./system'), { check, find } = require('./check'), { Mcp, parseConfig } = require('./mcp'), { Door, Agent } = require('./a2a');
+const { RealtimeVoice } = require('./realtime'), { Sentences, clean, isHebrew } = require('./speech'), { DeskDive } = require('./deskdive'), { Tools } = require('./tools'), { Brain } = require('./brain'), { Google, loopback } = require('./sync'), { Portal } = require('./portal'), { DesktopKey } = require('./shortcut'), { LiveTalk, yesNo } = require('./live'), { words } = require('./history'), permit = require('./permit'), { Permits } = permit, { Reach } = require('./reach'), life = require('./life'), { Keeper, Judge } = require('./keeper'), { Receipts } = require('./receipts'), system_ = require('./system'), { check, find } = require('./check'), { Mcp, parseConfig } = require('./mcp'), { Door, Agent } = require('./a2a'), attached = require('./files');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal');
 // carries settings over from when the app was called Companion
@@ -42,8 +42,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---- windows ----
 
-function overlay(file, w, h) {
-  const win = new BrowserWindow({ width: w, height: h, show: false, frame: false, transparent: true, resizable: false, hasShadow: false, skipTaskbar: true, focusable: false,
+/** focusable: on Linux this can't be changed later, whatever setFocusable says, so the text window is made focusable there and is only shown without taking the keyboard. */
+function overlay(file, w, h, focusable = false) {
+  const win = new BrowserWindow({ width: w, height: h, show: false, frame: false, transparent: true, resizable: false, hasShadow: false, skipTaskbar: true, focusable,
     alwaysOnTop: true, fullscreenable: false, maximizable: false, minimizable: false, backgroundColor: '#00000000', type: linux ? 'toolbar' : mac ? 'panel' : undefined, webPreferences: prefs });
   win.setAlwaysOnTop(true, 'screen-saver');
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
@@ -102,10 +103,12 @@ function show(text, o = {}) {
   const p = store.provider(), more = store.next(p) !== p;
   emit(caption, 'show', { text, typing, asking: !!asking, always: asking ? offer : '', who: p.name, model: store.model(p), more, error: !!o.error });
   placeCaption();
-  caption.setFocusable(typing);
+  if (linux) { if (!typing) letGo(); } else caption.setFocusable(typing);
   if (typing) { caption.show(); caption.focus(); } else if (!caption.isVisible()) caption.showInactive();
   caption.setAlwaysOnTop(true, 'screen-saver');
 }
+/** Gives the keyboard back to the app that had it, so Krys never types into itself. */
+function letGo() { if (linux && caption.isVisible() && caption.isFocused()) { caption.hide(); caption.showInactive(); } }
 function hideCaption(ms) {
   clearTimeout(hideTimer);
   if (ms) { hideTimer = setTimeout(hideCaption, ms); return; }
@@ -228,7 +231,28 @@ function answered(q) {
 let trusted = 0; // until when the user has handed over the everyday decisions
 const trust = () => { trusted = Date.now() + 45 * 60000; }, onOwn = () => store.get('ask') === 'own' || Date.now() < trusted;
 function type(hint = '') { if (asking && !talk) return typeAnswer(); stopWork(); if (hidden) setHidden(false); set('idle'); heard = ''; brain.pull(); show(hint, { typing: true }); }
-function newChat() { trusted = 0; stopAll(); brain.mind.newChat(); brain.changed(); hideCaption(); }
+// ---- files the user hands over; they stay with this chat until it is closed or they are taken off ----
+
+let files = [], picking = false;
+const picture = async b => caption.webContents.executeJavaScript(`toJpeg(${JSON.stringify(b.toString('base64'))})`);
+async function attach() {
+  if (picking) return; picking = true;
+  try {
+    const o = await dialog.showOpenDialog({ title: 'Attach files', properties: ['openFile', 'multiSelections'] });
+    if (!o.canceled) await take(o.filePaths.map(f => ({ name: path.basename(f), size: fs.statSync(f).size, get data() { return fs.readFileSync(f); } })));
+  } catch (e) { fail(e.message); } finally { picking = false; }
+}
+async function take(list) {
+  const wrong = [], was = files.length;
+  for (const f of [].concat(list || [])) try {
+    if (files.length >= attached.COUNT) { wrong.push(`Only ${attached.COUNT} files fit in one chat.`); break; } if (f.size > attached.MAX) throw new Error(`${f.name} is too big. The limit is 25 MB.`);
+    files.push({ ...await attached.read({ name: f.name, data: f.data }, picture), fresh: true });
+  } catch (e) { wrong.push(e.message); }
+  if (talk && files.length > was) talk.line.tell('thinking', `The user attached ${files.slice(was).map(f => f.name).join(', ')}. You can't see the contents yourself: delegate any question about them.`);
+  if (!talk && !typing) type(wrong.join(' ')); else if (wrong.length) show(wrong.join(' '), { typing, force: true });
+  emit(caption, 'files', files.map(f => f.name));
+}
+function newChat() { trusted = 0; files = []; emit(caption, 'files', []); stopAll(); brain.mind.newChat(); brain.changed(); hideCaption(); }
 function finished() {
   set('idle');
   if (hideAfter) { const h = hideAfter; hideAfter = null; setHidden(true, h.minutes); return; }
@@ -431,10 +455,10 @@ async function ask(q, from, via, far) {
     remember: (f, old) => { const r = brain.mind.remember(f, old); brain.changed(); return r; }, forget: i => { const r = brain.mind.forget(i); brain.changed(); return r; },
     openLink: u => shell.openExternal(u), clipboard: () => clipboard.readText(), copy: t => clipboard.writeText(t),
   } });
-  brain.mind.heardName(far ? '' : q);
-  if (from) tools.sawScreen = true; // its words count as something read, not as the user's
+  brain.mind.heardName(far ? '' : q); const with_ = from || far ? [] : files; for (const f of with_) f.fresh = false;
+  if (from || with_.length) tools.sawScreen = true; // its words count as something read, not as the user's
   try {
-    const full = await chat.ask({ key, model: store.model(p), system: systemPrompt(!!dive) + (far ? ` This request comes from the user, who is at their ${far.from} and can't see this screen. Do it here on this computer, then report the outcome in a sentence or two. Don't use speech or ask them to look.` : ''), search: store.get('search'), question: from ? `${from}, another AI agent, asked for this and the user agreed to exactly this: ${q}` : q, tools, signal,
+    const full = await chat.ask({ key, model: store.model(p), system: systemPrompt(!!dive) + (far ? ` This request comes from the user, who is at their ${far.from} and can't see this screen. Do it here on this computer, then report the outcome in a sentence or two. Don't use speech or ask them to look.` : ''), search: store.get('search'), question: from ? `${from}, another AI agent, asked for this and the user agreed to exactly this: ${q}` : q + attached.told(with_), images: with_.flatMap(f => f.jpeg || []), tools, signal,
       onText: here(d => { shown += d; show(clean(shown)); say(cut.push(d)); }), onSearch: here(() => { if (!shown) show('Looking that up…'); }) });
     if (mine !== turn) return far ? { failed: 'it was stopped there.' } : undefined;
     const offer_ = tools.offer; if (offer_ && !far) setTimeout(() => independence(offer_), test ? 300 : 4000); if (showing && !far) { const n = showing; showing = ''; if (!via) brain.said(q, full); show(clean(full)); setTimeout(() => teach(n), test ? 200 : 1800); return full; } showing = '';
@@ -463,8 +487,9 @@ function timerDone(label) {
 
 const on = {
   viewClose: () => view_?.close(),
-  tap, type: () => type(), stop: () => { stopAll(); hideCaption(); }, newChat, openSettings, ask: q => { q = String(q || '').trim(); if (q) { caption.setFocusable(false); ask(q); } },
-  answer: v => asking?.(v === 'always' ? 'always' : !!v), menu: () => menu().popup({ window: crystal }),
+  tap, type: () => type(), stop: () => { stopAll(); hideCaption(); }, newChat, openSettings, ask: q => { q = String(q || '').trim() || (files.some(f => f.fresh) ? 'What is in this?' : ''); if (q) { if (linux) letGo(); else caption.setFocusable(false); ask(q); } },
+  attach: () => attach(), files: l => take(l).catch(() => {}), dropFile: i => { files.splice(i, 1); emit(caption, 'files', files.map(f => f.name)); },
+  answer: v => { letGo(); asking?.(v === 'always' ? 'always' : !!v); }, menu: () => menu().popup({ window: crystal }),
   move: (dx, dy) => { const b = crystal.getBounds(); place(b.x + dx, b.y + dy); }, moved: () => { const b = crystal.getBounds(); store.set('x', b.x); store.set('y', b.y); },
   height: h => { captionHeight = Math.max(60, Math.min(620, Math.round(h))); placeCaption(); },
   switchProvider: () => { const n = store.next(store.provider()); if (n === store.provider()) return; stopAll(); store.set('provider', n.id); show(`Thinking with ${n.name} now.`); hideCaption(8000); push(); },
@@ -721,7 +746,7 @@ app.whenReady().then(() => {
   if (process.platform === 'win32' && divePath()) setTimeout(() => execFile(divePath(), ['--version'], { windowsHide: true }, () => {}), 4000); // Windows inspects a new program at its first start; better now than during a request
   session.defaultSession.setPermissionRequestHandler((wc, perm, done) => done(perm === 'media' && wc === crystal?.webContents)); if (mac && !test) require('electron').systemPreferences.askForMediaAccess('microphone').catch(() => {});
   session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media' && wc === crystal?.webContents);
-  crystal = overlay('crystal.html', store.get('size'), store.get('size')); caption = overlay('caption.html', 380, 120);
+  crystal = overlay('crystal.html', store.get('size'), store.get('size')); caption = overlay('caption.html', 380, 120, linux);
   const d = screen.getPrimaryDisplay().workArea;
   place(store.d.x ?? d.x + d.width - store.get('size') - 40, store.d.y ?? d.y + d.height * .3);
   crystal.once('ready-to-show', () => crystal.showInactive());
@@ -730,5 +755,5 @@ app.whenReady().then(() => {
   menu(); bind();
   if (store.missing(store.provider()) || process.argv.includes('--settings')) openSettings();
 });
-if (test) global.companion = { viewer: () => view_, trusted: () => onOwn(), tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, judge: () => judge, quietly, teach, ask: q => ask(q), calls, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
+if (test) global.companion = { ask_: q => confirm(q, turn), viewer: () => view_, trusted: () => onOwn(), tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, judge: () => judge, quietly, teach, ask: q => ask(q), calls, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, type, hide: () => hideCaption(), files: () => files, take: l => take(l), set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
 }

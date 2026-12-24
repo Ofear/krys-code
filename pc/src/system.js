@@ -17,6 +17,10 @@ const app = $.AXUIElementCreateApplication($.NSWorkspace.sharedWorkspace.frontmo
 ['AXManualAccessibility', 'AXEnhancedUserInterface'].forEach(k => $.AXUIElementSetAttributeValue(app, $(k), $(true)));
 let out = ''; for (let i = 0; i < 12 && !out; i++) { const f = get(app, 'AXFocusedUIElement'); if (f) { const role = String(ObjC.unwrap(get(f, 'AXRole')) || ''), sub = String(ObjC.unwrap(get(f, 'AXSubrole')) || ''); if (sub === 'AXSecureTextField' || $.IsSecureEventInputEnabled()) out = 'password'; else if (/^AX(TextField|TextArea|ComboBox|SearchField)$/.test(role)) out = 'text'; } if (!out) delay(.4); } out`;
 async function field() { const { ok, out } = await run('osascript', ['-l', 'JavaScript', '-e', FIELD]); return ok && /^(text|password)$/.test(out) ? out : ''; }
+/** Presses Cmd+V, but only if the cursor is still in an ordinary text field at that very moment. The helper refuses this in some apps where it can't read the field; here the field was read. */
+const PASTE = FIELD.replace(/ out$/, `
+if (out === 'text') { ObjC.import('CoreGraphics'); [true, false].forEach(down => { const e = $.CGEventCreateKeyboardEvent($(), 9, down); $.CGEventSetFlags(e, $.kCGEventFlagMaskCommand); $.CGEventPost($.kCGHIDEventTap, e); delay(.05); }); } out`);
+async function pasteKey() { const { ok, out } = await run('osascript', ['-l', 'JavaScript', '-e', PASTE]); return ok && out === 'text'; }
 
 async function players() {
   const { out } = await run('busctl', ['--user', '--no-legend', 'list']);
@@ -118,4 +122,4 @@ async function openApp(want) {
   p.unref();
   return ok ? { text: `Opened ${a.name}.`, opened: true } : { text: 'This system has no way to start apps by name (gtk-launch is missing). Use the screen instead.' };
 }
-module.exports = { media, volume, brightness, openApp, match, apps, level, light, field };
+module.exports = { media, volume, brightness, openApp, match, apps, level, light, field, pasteKey, PASTE };

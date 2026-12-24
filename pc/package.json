@@ -1,7 +1,7 @@
 {
   "name": "krys",
   "productName": "Krys",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "A floating crystal that answers and helps you use your computer",
   "author": "Ofir <krys@localhost>",
   "license": "UNLICENSED",
@@ -19,6 +19,8 @@
     "@noble/curves": "2.5.2",
     "dbus-next": "0.10.2",
     "electron-updater": "6.8.11",
+    "mammoth": "^1.13.1",
+    "unpdf": "^3.1.0",
     "ws": "8.23.4"
   },
   "devDependencies": {
