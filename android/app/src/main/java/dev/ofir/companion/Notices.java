@@ -17,6 +17,8 @@ public final class Notices extends NotificationListenerService {
     private static final Set<String> ALWAYS = new HashSet<>(Arrays.asList(Notification.CATEGORY_CALL, Notification.CATEGORY_ALARM, Notification.CATEGORY_NAVIGATION, "missed_call", "stopwatch"));
 
     static boolean on(Context c) { String s = android.provider.Settings.Secure.getString(c.getContentResolver(), "enabled_notification_listeners"); return s != null && s.contains(c.getPackageName() + "/"); }
+    /** Android sometimes forgets to reconnect after an update; this asks it to. */
+    static void wake(Context c) { if (on(c) && live == null) try { requestRebind(new ComponentName(c, Notices.class)); } catch (RuntimeException e) { /* next time */ } }
     @Override public void onListenerConnected() { live = this; }
     @Override public void onListenerDisconnected() { live = null; }
 

@@ -11,7 +11,7 @@ test('the two tools agree on a time, and the other side is asked first', async (
   await two.run({ step: 'answer', code: one.clip(), times: ['2027-01-05T14:30', '2027-01-05T16:00'] }); const r = await one.run({ step: 'finish', code: two.clip() }); A.match(r.text, /14:30/); A.doesNotMatch(r.text, /10:00|16:00/);
 });
 test('receipts undo once, and survive a restart', async () => {
-  const file = '/tmp/rc-' + process.pid; let v = 5; const r = new Receipts({ file, safe, ways: { v: async x => { v = x; } } }); r.add('Set it to 5', { back: { way: 'v', value: 2 } }); r.add('Sent a letter'); const q = new Receipts({ file, safe, ways: { v: async x => { v = x; } } });
+  const file = require('node:path').join(require('node:os').tmpdir(), 'rc-' + process.pid); let v = 5; const r = new Receipts({ file, safe, ways: { v: async x => { v = x; } } }); r.add('Set it to 5', { back: { way: 'v', value: 2 } }); r.add('Sent a letter'); const q = new Receipts({ file, safe, ways: { v: async x => { v = x; } } });
   A.match(await q.undo(), /Undone: Set it/); A.equal(v, 2); A.match(await q.undo(), /can be undone/); A.match(await q.undo(q.list()[0].id), /can't be undone/); require('node:fs').rmSync(file);
 });
 test('trust is offered only after a long good run, and a no is respected', async () => {

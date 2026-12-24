@@ -572,6 +572,7 @@ public final class CompanionService extends Service implements RecognitionListen
             PowerManager.WakeLock w = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "krys:tick");
             w.acquire(15 * 60000);
             try {
+                Notices.wake(CompanionService.this);
                 String over = Notices.over(CompanionService.this, now());
                 if (over != null) news("While it was quiet", over, "", true);
                 meetings();

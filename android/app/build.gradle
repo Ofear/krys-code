@@ -6,6 +6,7 @@ android {
     buildFeatures { buildConfig true }
     buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'rules.pro' } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    packaging { resources { excludes += ['org/bouncycastle/**', 'META-INF/versions/**', 'META-INF/BC*', 'META-INF/*.kotlin_module'] } }
     lint { abortOnError false }
 }
 configurations { desk }
