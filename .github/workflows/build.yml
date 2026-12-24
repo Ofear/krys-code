@@ -30,3 +30,41 @@ jobs:
         run: |
           mkdir -p /tmp/r && cp -r results/. /tmp/r/; git checkout -q --orphan results; git rm -rqf . ; git clean -fdq; cp -r /tmp/r/. .
           git config user.name krys; git config user.email krys@users.noreply.github.com; git add -A; git commit -qm "Results"; git push -qf origin results
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack
+        shell: bash
+        run: if [ -f inbox/source.tgz ]; then rm -rf android pc ci; tar xzf inbox/source.tgz; fi
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - shell: bash
+        env: { GH_TOKEN: '${{ github.token }}', KRYS_GOOGLE: '${{ secrets.KRYS_GOOGLE }}' }
+        run: bash ci/pc.sh
+      - name: Keep the results
+        if: always()
+        shell: bash
+        run: |
+          D=$(mktemp -d); cp -r results/. "$D"; cd "$D"; git init -q -b results-windows; git config user.name krys; git config user.email krys@users.noreply.github.com; git add -A; git commit -qm Results
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" results-windows
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack
+        shell: bash
+        run: if [ -f inbox/source.tgz ]; then rm -rf android pc ci; tar xzf inbox/source.tgz; fi
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - shell: bash
+        env: { GH_TOKEN: '${{ github.token }}', KRYS_GOOGLE: '${{ secrets.KRYS_GOOGLE }}' }
+        run: bash ci/pc.sh
+      - name: Keep the results
+        if: always()
+        shell: bash
+        run: |
+          D=$(mktemp -d); cp -r results/. "$D"; cd "$D"; git init -q -b results-linux; git config user.name krys; git config user.email krys@users.noreply.github.com; git add -A; git commit -qm Results
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" results-linux
