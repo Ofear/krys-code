@@ -1,0 +1,38 @@
+name: release
+on:
+  push: { branches: [main], paths: ['release/**'] }
+permissions: { contents: write }
+jobs:
+  build:
+    strategy: { fail-fast: true, matrix: { os: [windows-latest, ubuntu-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env: { KRYS_GOOGLE: "${{ secrets.KRYS_GOOGLE }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: '[ -n "$KRYS_GOOGLE" ] || { echo "::error::The secret KRYS_GOOGLE is missing."; exit 1; }'
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: bash ci/pc.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.os }}
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            pc/dist/Krys-*
+            pc/dist/latest*.yml
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - run: |
+          V=v$(node -p "require('./pc/package.json').version"); cp release/Krys.apk files/; ls -la files
+          gh release create "$V" files/* -R "$GITHUB_REPOSITORY" --title "Krys ${V#v}" --notes-file ci/notes.md
