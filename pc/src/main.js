@@ -305,7 +305,7 @@ async function selfCheck() {
     r = await check({ pixels, ready: () => dive.start(), hands: () => !dive.lookOnly, look: async () => { await hideForLook(true); try { return await dive.see(); } finally { await hideForLook(false); } },
       act: async a => { a.click.target = dive.point(a.click.target.x, a.click.target.y); await letThrough(true); try { return await dive.act(a, noOne); } finally { await letThrough(false); } },
       type: t => tools.write(t),
-      win: { open: async () => { w = new BrowserWindow({ width: 460, height: 300, center: true, alwaysOnTop: true, title: 'Krys is checking itself', autoHideMenuBar: true, webPreferences: { contextIsolation: true, sandbox: true } }); await w.loadFile(path.join(UI, 'practice.html')); if (mac) app.focus({ steal: true }); w.show(); w.focus(); },
+      win: { open: async () => { if (mac) app.setAccessibilitySupportEnabled(true); w = new BrowserWindow({ width: 460, height: 300, center: true, alwaysOnTop: true, title: 'Krys is checking itself', autoHideMenuBar: true, webPreferences: { contextIsolation: true, sandbox: true } }); await w.loadFile(path.join(UI, 'practice.html')); if (mac) app.focus({ steal: true }); w.show(); w.focus(); },
         report: () => w.webContents.executeJavaScript('({ clicked: !!window.clicked, text: document.getElementById("i").value })'), close: () => { if (w && !w.isDestroyed()) w.destroy(); } } });
   } finally {
     await Promise.race([dive.stop(), sleep(1500)]); set('idle'); // the desktop takes its virtual mouse away first, then the window comes back

@@ -205,7 +205,10 @@ class Tools {
   /** Types into whatever has the cursor. Key-by-key typing can lose a letter outside the keyboard's own layout on Linux, so such text is pasted. */
   async write(text) {
     const paste = process.platform === 'linux' && /[^\x00-\x7f]/.test(text) && !guard.terminal(this.dive.title());
-    return paste ? this.host.paste(text, () => this.dive.act({ key: { chord: ['ctrl', 'v'] } }, this.signal)) : this.dive.act({ text }, this.signal);
+    if (paste) return this.host.paste(text, () => this.dive.act({ key: { chord: ['ctrl', 'v'] } }, this.signal));
+    const no = await this.dive.act({ text }, this.signal); if (process.platform !== 'darwin' || !/^Text entry blocked/.test(no || '')) return no;
+    // On a Mac nothing is typed until the field is known not to be a password. Some apps describe their fields only when asked to, so ask once and let the same check decide again.
+    await system.describe(); await sleep(900); const again = await this.dive.act({ text }, this.signal); return /^Text entry blocked/.test(again || '') ? 'macOS would not say what kind of field this is, so nothing was typed. It may be a password field; the user has to type there.' : again;
   }
 
   keys(a) { return [].concat(a.keys || []).map(k => String(k).toLowerCase().trim()).filter(Boolean).slice(0, 5); }

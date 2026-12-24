@@ -11,6 +11,9 @@ const pct = v => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
 /** Fixed scripts only; anything from the model goes in as an argument, never as script. */
 const osa = (script, ...args) => run('osascript', ['-e', script, ...args]);
 
+/** Asks the app in front to describe its window to assistive tools, which some leave off until then. */
+const describe = () => osa('tell application "System Events" to set value of attribute "AXManualAccessibility" of (first process whose frontmost is true) to true');
+
 async function players() {
   const { out } = await run('busctl', ['--user', '--no-legend', 'list']);
   return out.split('\n').map(l => l.split(/\s+/)[0]).filter(n => n.startsWith('org.mpris.MediaPlayer2.'));
@@ -111,4 +114,4 @@ async function openApp(want) {
   p.unref();
   return ok ? { text: `Opened ${a.name}.`, opened: true } : { text: 'This system has no way to start apps by name (gtk-launch is missing). Use the screen instead.' };
 }
-module.exports = { media, volume, brightness, openApp, match, apps, level, light };
+module.exports = { media, volume, brightness, openApp, match, apps, level, light, describe };
