@@ -327,7 +327,7 @@ public final class CompanionService extends Service implements RecognitionListen
         }
     };
 
-    private void show(String text, boolean typing) {
+    private void show(final String text, final boolean typing) {
         if (!typing && !needCard && !asking && !prefs.captions()) { hideCard(); return; }
         main.removeCallbacks(hideCard);
         Provider p = prefs.provider();
@@ -354,15 +354,18 @@ public final class CompanionService extends Service implements RecognitionListen
             placeCard();
             cardHost = s;
             cp.type = s != null ? WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY : TYPE_OVERLAY;
-            try { cardWm().addView(card, cp); }
-            catch (RuntimeException e) { cardHost = null; cp.type = TYPE_OVERLAY; wm.addView(card, cp); }
-            cardShown = true;
+            try { cardWm().addView(card, cp); cardShown = true; }
+            catch (RuntimeException e) { // the service went away with the card, which can leave the card registered with a window that no longer exists
+                cardHost = null; cp.type = TYPE_OVERLAY;
+                dropCard();
+                try { wm.addView(card, cp); cardShown = true; } catch (RuntimeException again) { buildCard(); if (figure != null) placeCard(); main.post(new Runnable() { public void run() { show(text, typing); } }); return; }
+            }
         } else if (changed) moveCard();
     }
     private ScreenService cardHost;
     private WindowManager cardWm() { return cardHost != null ? (WindowManager) cardHost.getSystemService(WINDOW_SERVICE) : wm; }
-    private void moveCard() { try { cardWm().updateViewLayout(card, cp); } catch (RuntimeException e) { cardShown = false; /* its window went away with the service */ } }
-    private void dropCard() { try { cardWm().removeViewImmediate(card); } catch (RuntimeException e) { /* already gone with the service */ } cardShown = false; }
+    private void moveCard() { try { cardWm().updateViewLayout(card, cp); } catch (RuntimeException e) { dropCard(); /* its window went away with the service */ } }
+    private void dropCard() { try { cardWm().removeViewImmediate(card); } catch (RuntimeException e) { try { wm.removeViewImmediate(card); } catch (RuntimeException gone) { /* already gone with the service */ } } cardShown = false; }
 
     private void hideCard() {
         main.removeCallbacks(hideCard);
