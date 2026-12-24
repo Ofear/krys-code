@@ -32,7 +32,7 @@ public class PickActivity extends Activity {
             ClipData c = i.getClipData();
             if (c != null) for (int n = 0; n < c.getItemCount(); n++) l.add(c.getItemAt(n).getUri()); else if (i.getData() != null) l.add(i.getData());
         }
-        if (l.isEmpty()) { finish(); return; }
+        if (l.isEmpty()) { done(new ArrayList<Files.Item>(), ""); return; }
         new Thread(new Runnable() { public void run() {
             final List<Files.Item> got = new ArrayList<>(); final StringBuilder bad = new StringBuilder();
             for (Uri u : l) {

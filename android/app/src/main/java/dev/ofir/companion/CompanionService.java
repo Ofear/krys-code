@@ -338,12 +338,18 @@ public final class CompanionService extends Service implements RecognitionListen
 
     private final List<Files.Item> files = new ArrayList<>();
     private LinearLayout names;
+    /** While the picker is open the crystal is away: Android can refuse touches in it as long as another app floats above. */
+    private boolean picking;
+    private final Runnable picked = new Runnable() { public void run() { picking = false; if (figure != null) visibility(); } };
     private void attach() {
         PickActivity.taker = new PickActivity.Taker() { public void take(List<Files.Item> l, String problem) { if (figure != null) CompanionService.this.take(l, problem); } };
         hideCard();
+        picking = true; visibility(); main.removeCallbacks(picked); main.postDelayed(picked, 90000);
         startActivity(new Intent(this, PickActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
     private void take(List<Files.Item> l, String problem) {
+        main.removeCallbacks(picked); picked.run();
+        if (l.isEmpty() && problem.isEmpty()) { if (talk == null && !files.isEmpty()) type(); return; }
         StringBuilder b = new StringBuilder();
         for (Files.Item f : l) if (files.size() < Files.COUNT) { files.add(f); b.append(b.length() > 0 ? ", " : "").append(f.name); } else problem = "Only " + Files.COUNT + " files fit in one chat.";
         list();
@@ -459,7 +465,7 @@ public final class CompanionService extends Service implements RecognitionListen
     }
 
     private void visibility() {
-        boolean gone = clear || away || android.os.SystemClock.elapsedRealtime() < hiddenUntil;
+        boolean gone = clear || away || picking || android.os.SystemClock.elapsedRealtime() < hiddenUntil;
         figure.setVisibility(gone ? View.GONE : View.VISIBLE);
         figure.paused = gone;
         card.setVisibility(clear ? View.GONE : View.VISIBLE);
@@ -467,7 +473,7 @@ public final class CompanionService extends Service implements RecognitionListen
 
     private void comeBack() {
         hiddenUntil = 0;
-        away = small = hideForVideo = false;
+        away = small = hideForVideo = picking = false;
         keepShown = true; // until this video ends
         resize();
         visibility();

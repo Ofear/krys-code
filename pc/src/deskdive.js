@@ -10,11 +10,11 @@ class DeskDive {
   /** It sometimes starts without ever answering, most often the first time on Windows. Starting and looking change nothing, so they are simply tried again with a fresh copy. */
   async start() {
     if (this.p) return;
-    for (let n = 0; ; n++) try { return await this.open(); } catch (e) { this.kill(); if (n || !/did not answer|stopped/.test(e.message)) throw e; }
+    for (let n = 0; ; n++) try { return await this.open(12000 + n * 8000); } catch (e) { this.kill(); if (n > 1 || !/did not answer|stopped/.test(e.message)) throw e; }
   }
   kill() { const p = this.p; this.p = null; for (const w of this.waiting.values()) w.reject(new Error('DeskDive stopped.')); this.waiting.clear(); try { p?.kill(); } catch { /* gone */ } }
 
-  async open() {
+  async open(ms) {
     const p = this.p = spawn(this.path, ['mcp', '--hud-anchor', 'bottom-right'], { stdio: ['pipe', 'pipe', 'ignore'], env: { ...process.env, ...this.env }, windowsHide: true });
     const gone = e => { if (this.p !== p) return; this.p = null; for (const w of this.waiting.values()) w.reject(new Error(e || 'DeskDive stopped.')); this.waiting.clear(); };
     p.on('error', e => gone('DeskDive could not start: ' + e.message));
@@ -22,7 +22,7 @@ class DeskDive {
     p.stdin.on('error', () => {});
     readline.createInterface({ input: p.stdout }).on('line', l => { let m; try { m = JSON.parse(l); } catch { return; }
       const w = this.waiting.get(m.id); if (w) { this.waiting.delete(m.id); w.resolve(m); } });
-    await this.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'companion', version: '1.0' } }, 12000);
+    await this.rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'companion', version: '1.0' } }, ms);
     p.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
   }
 
