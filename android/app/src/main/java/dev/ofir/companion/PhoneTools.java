@@ -245,7 +245,7 @@ final class PhoneTools implements ChatClient.Tools {
             case "watch_for": return "Started watching for: " + what;
             case "do_tonight": return "Put on tonight's list: " + first(a.optString("task"), 140);
             case "done_with": return "Took something off your lists";
-            case "hold_notifications": return a.optInt("minutes") > 0 ? "Held your notifications for " + a.optInt("minutes") + " minutes" : "Stopped holding notifications";
+            case "hold_notifications": return a.optInt("minutes") > 0 ? "Held your notifications for " + a.optInt("minutes") + (a.optInt("minutes") == 1 ? " minute" : " minutes") : "Stopped holding notifications";
             case "use_device": return "Asked your " + a.optString("device") + ": " + first(a.optString("task"), 140);
             case "ask_agent": return "Wrote to " + a.optString("agent") + ": " + first(a.optString("message"), 140);
             case "always_allow": return "Was allowed to act without asking: " + a.optString("action") + " in " + a.optString("app");
