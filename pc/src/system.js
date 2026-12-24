@@ -2,11 +2,14 @@
 /** Things the computer can do without touching the mouse: media, volume, brightness, apps. No shell strings are ever built from model text. */
 const { execFile, spawn } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
-const win = process.platform === 'win32';
+const win = process.platform === 'win32', mac = process.platform === 'darwin';
 const run = (cmd, args, env) => new Promise(r => execFile(cmd, args, { timeout: 12000, windowsHide: true, maxBuffer: 4 << 20, env: { ...process.env, ...env } },
   (e, out) => r({ ok: !e, out: String(out || '').trim() })));
 const ps = (script, env) => run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], env);
 const pct = v => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+
+/** Fixed scripts only; anything from the model goes in as an argument, never as script. */
+const osa = (script, ...args) => run('osascript', ['-e', script, ...args]);
 
 async function players() {
   const { out } = await run('busctl', ['--user', '--no-legend', 'list']);
@@ -20,6 +23,11 @@ async function media(action) {
     if (!code) return 'That needs the player\'s own controls on the screen.';
     await ps(`(New-Object -ComObject WScript.Shell).SendKeys([char]${code})`);
     return 'Sent. On Windows play and pause are the same key, so check the screen if it matters.';
+  }
+  if (mac) {
+    const verb = { play: 'play', pause: 'pause', next: 'next track', previous: 'previous track' }[action]; if (!verb) return "That needs the player's own controls on the screen.";
+    for (const a of ['Spotify', 'Music']) if ((await osa(`application "${a}" is running`)).out === 'true') return (await osa(`tell application "${a}" to ${verb}`)).ok ? 'Done.' : `macOS did not let Krys control ${a}. It can be allowed under Privacy and Security, Automation.`;
+    return 'No music player is open. For a video in the browser, use the screen: click it and press space.';
   }
   const list = await players();
   if (!list.length) return 'No media player is open.';
@@ -38,6 +46,7 @@ async function volume({ level, change }) {
     await ps(`$s=New-Object -ComObject WScript.Shell; for($i=0;$i -lt ${down};$i++){$s.SendKeys([char]174)}; for($i=0;$i -lt ${up};$i++){$s.SendKeys([char]175)}`);
     return 'Volume set.';
   }
+  if (mac) { const now = await level_(), to = has ? pct(level) : now === null ? null : pct(now + c); return to !== null && (await osa(`set volume output volume ${to}`)).ok ? 'Volume set.' : 'I could not change the volume. A screen or speaker with its own volume has to be changed there.'; }
   const v = has ? pct(level) + '%' : Math.abs(c) + '%' + (c < 0 ? '-' : '+');
   if ((await run('wpctl', ['set-volume', '-l', '1', '@DEFAULT_AUDIO_SINK@', v])).ok) return 'Volume set.';
   if ((await run('pactl', ['set-sink-volume', '@DEFAULT_SINK@', has ? v : (c < 0 ? '-' : '+') + Math.abs(c) + '%'])).ok) return 'Volume set.';
@@ -48,6 +57,7 @@ async function brightness(level) {
   const v = Math.max(1, pct(level));
   if (win) return (await ps(`$m=Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -ErrorAction Stop; Invoke-CimMethod -InputObject $m -MethodName WmiSetBrightness -Arguments @{Timeout=1;Brightness=${v}} -ErrorAction Stop`)).ok
     ? 'Brightness set.' : 'This screen does not allow it. External monitors usually have to be changed with their own buttons.';
+  if (mac) return 'macOS does not let apps set the brightness. The brightness keys or Control Centre do it.';
   try {
     const dir = '/sys/class/backlight', dev = fs.readdirSync(dir)[0], max = Number(fs.readFileSync(path.join(dir, dev, 'max_brightness'), 'utf8'));
     if ((await run('busctl', ['call', 'org.freedesktop.login1', '/org/freedesktop/login1/session/auto', 'org.freedesktop.login1.Session', 'SetBrightness', 'ssu', 'backlight', dev, String(Math.max(1, Math.round(max * v / 100)))])).ok) return 'Brightness set.';
@@ -56,8 +66,9 @@ async function brightness(level) {
 }
 
 /** What they are now, so a change can be undone. Null where the system doesn't tell. */
-async function level() { if (win) return null; const { ok, out } = await run('wpctl', ['get-volume', '@DEFAULT_AUDIO_SINK@']), m = ok && /Volume: ([\d.]+)/.exec(out); return m ? Math.round(+m[1] * 100) : null; }
-async function light() { if (win) return null; try { const d = '/sys/class/backlight', x = path.join(d, fs.readdirSync(d)[0]); return Math.round(100 * fs.readFileSync(path.join(x, 'brightness'), 'utf8') / fs.readFileSync(path.join(x, 'max_brightness'), 'utf8')); } catch { return null; } }
+const level_ = async () => { const { ok, out } = await osa('output volume of (get volume settings)'); return ok && /^\d+$/.test(out) ? +out : null; };
+async function level() { if (win) return null; if (mac) return level_(); const { ok, out } = await run('wpctl', ['get-volume', '@DEFAULT_AUDIO_SINK@']), m = ok && /Volume: ([\d.]+)/.exec(out); return m ? Math.round(+m[1] * 100) : null; }
+async function light() { if (win || mac) return null; try { const d = '/sys/class/backlight', x = path.join(d, fs.readdirSync(d)[0]); return Math.round(100 * fs.readFileSync(path.join(x, 'brightness'), 'utf8') / fs.readFileSync(path.join(x, 'max_brightness'), 'utf8')); } catch { return null; } }
 
 let cache = null;
 async function apps() {
@@ -66,6 +77,9 @@ async function apps() {
   if (win) {
     const { out } = await ps('[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | ConvertTo-Json -Compress');
     try { list = [].concat(JSON.parse(out)).map(a => ({ name: a.Name, id: a.AppID })); } catch { /* none */ }
+  } else if (mac) {
+    for (const d of ['/Applications', '/Applications/Utilities', '/System/Applications', '/System/Applications/Utilities', path.join(os.homedir(), 'Applications')]) { let f = []; try { f = fs.readdirSync(d); } catch { continue; } for (const a of f) if (a.endsWith('.app')) list.push({ name: a.slice(0, -4), id: path.join(d, a) }); }
+    list.push({ name: 'Finder', id: '/System/Library/CoreServices/Finder.app' });
   } else {
     const dirs = [path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local/share'), 'applications'),
       ...(process.env.XDG_DATA_DIRS || '/usr/local/share:/usr/share').split(':').map(d => path.join(d, 'applications')),
@@ -91,7 +105,7 @@ function match(list, want) {
 async function openApp(want) {
   const list = await apps(), a = match(list, want);
   if (!a) return { text: 'No app by that name. Installed: ' + list.map(x => x.name).slice(0, 150).join(', ') };
-  const p = win ? spawn('explorer.exe', ['shell:AppsFolder\\' + a.id], { detached: true, stdio: 'ignore' })
+  const p = mac ? spawn('open', [a.id], { detached: true, stdio: 'ignore' }) : win ? spawn('explorer.exe', ['shell:AppsFolder\\' + a.id], { detached: true, stdio: 'ignore' })
     : spawn('gtk-launch', [a.id.replace(/\.desktop$/, '')], { detached: true, stdio: 'ignore' });
   const ok = await new Promise(r => { p.on('error', () => r(false)); setTimeout(() => r(true), 400); });
   p.unref();

@@ -96,6 +96,7 @@ function checked() {
     r && el('div', { className: 'proofs' }, line(r.see, 'Seeing the screen'), line(r.click, phone() ? 'Tapping' : 'Clicking'), line(r.type, 'Typing, English and Hebrew')), r?.problem && el('p', { role: 'status' }, r.problem),
     r?.jpeg && el('figure', { className: 'seen' }, el('img', { src: 'data:image/jpeg;base64,' + r.jpeg, alt: 'What Krys saw' }), el('figcaption', {}, 'What Krys saw just now'))];
 }
+const macSwitch = (which, title, note) => row(title, note, S.macNeeds === null || which === 'screen' && S.macNeeds === 'hands' ? el('span', { className: 'good' }, 'On') : button('Allow', async () => { S = await call('macAllow', which); render(); }, true));
 function reach() {
   if (S.platform === 'android') return group(null, 'It looks at the screen only when a request needs it, never fills in passwords, and asks before sending, paying or deleting.',
     toggle('actions', 'Use the phone', 'Media, volume, apps, timers and more'),
@@ -107,6 +108,7 @@ function reach() {
     toggle('actions', 'Use the computer', 'Media, volume, apps, links and timers'),
     S.actions && S.hands && toggle('control', 'See the screen and use mouse and keyboard', S.portal ? 'Your desktop asks for permission the first time: turn on "Allow Remote Interaction", then press Share. Click the crystal to stop' : 'Works through DeskDive. Move the mouse at any time to take over'),
     S.actions && !S.hands && row('Screen control is missing', 'This build has no DeskDive for your type of processor'),
+    S.mac && S.actions && S.hands && S.control && macSwitch('screen', 'Screen Recording', 'Turn on Krys in the list that opens, then open Krys again'), S.mac && S.actions && S.hands && S.control && macSwitch('hands', 'Accessibility', 'Lets it use the mouse and keyboard'),
     S.actions && S.hands && S.control && checked(),
     S.actions && S.hands && S.control && lab('Ask me first'),
     S.actions && S.hands && S.control && picks([['every', 'Before every step'], ['task', 'Once per request'], ['risky', 'Only for risky steps']], S.ask, v => set('ask', v)),
