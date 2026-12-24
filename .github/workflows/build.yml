@@ -1,0 +1,32 @@
+name: build
+on:
+  push: { branches: [main], paths: ['inbox/**'] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack
+        run: |
+          if [ -f inbox/source.tgz ]; then rm -rf android pc ci; tar xzf inbox/source.tgz; git rm -q --cached inbox/source.tgz; rm -rf inbox
+          git config user.name krys; git config user.email krys@users.noreply.github.com; git add -A; git commit -qm "Update source" && git push -q; fi
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '9.6.0' }
+      - run: bash ci/build.sh
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; npm i --no-save ws
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 30, target: google_apis, arch: x86_64, script: bash ci/emulator.sh 30 }
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 36, target: google_apis, arch: x86_64, script: bash ci/emulator.sh 36 }
+      - name: Keep the results
+        if: always()
+        run: |
+          mkdir -p /tmp/r && cp -r results/. /tmp/r/; git checkout -q --orphan results; git rm -rqf . ; git clean -fdq; cp -r /tmp/r/. .
+          git config user.name krys; git config user.email krys@users.noreply.github.com; git add -A; git commit -qm "Results"; git push -qf origin results
