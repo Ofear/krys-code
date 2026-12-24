@@ -1,0 +1,356 @@
+package dev.ofir.companion;
+
+import android.Manifest;
+import com.google.android.gms.auth.api.identity.Identity;
+import android.app.Activity;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.*;
+import android.provider.Settings;
+import android.webkit.*;
+import java.util.*;
+import org.json.*;
+
+/** Shows the settings page (assets/ui, shared with the PC app) and answers its requests. The page is local; nothing is loaded from the web. */
+public final class SettingsActivity extends Activity {
+    private Prefs prefs;
+    private WebView web;
+    private Voice voice;
+    private Brain brain;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        prefs = new Prefs(this);
+        brain = Brain.get(this);
+        brain.watch(new Runnable() { public void run() { push(); } });
+        voice = new Voice(this, prefs, new Voice.Listener() {
+            public void onStart() { event("sample", "speaking"); }
+            public void onLevel(float l) { event("level", l); }
+            public void onIdle() { event("sample", "idle"); }
+            public void onNotice(String m) { event("toast", m); }
+        });
+        web = new WebView(this);
+        web.setBackgroundColor(0xFF000000);
+        web.getSettings().setJavaScriptEnabled(true);
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return true; } // never leaves the page
+        });
+        web.addJavascriptInterface(new Bridge(), "AndroidHost");
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true); // the emulator tests drive this page
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.setBackgroundColor(0xFF000000);
+        root.addView(web);
+        root.setOnApplyWindowInsetsListener((v, in) -> {
+            if (Build.VERSION.SDK_INT >= 30) { android.graphics.Insets i = in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout() | android.view.WindowInsets.Type.ime()); v.setPadding(i.left, i.top, i.right, i.bottom); return android.view.WindowInsets.CONSUMED; }
+            v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
+            return in.consumeSystemWindowInsets();
+        });
+        setContentView(root);
+        web.loadUrl("file:///android_asset/ui/index.html");
+    }
+
+    @Override public void onBackPressed() {
+        web.evaluateJavascript("!!(window.__back&&__back())", new ValueCallback<String>() {
+            public void onReceiveValue(String handled) { if (!"true".equals(handled)) finish(); }
+        });
+    }
+    @Override protected void onResume() { super.onResume(); web.onResume(); Brain.front = this; push(); brain.pull(); Updates.look(() -> runOnUiThread(this::push)); }
+    @Override protected void onPause() { super.onPause(); if (Brain.front == this) Brain.front = null; voice.stop(); event("sample", "idle"); web.onPause(); }
+    @Override protected void onDestroy() { brain.watch(null); voice.shutdown(); web.destroy(); super.onDestroy(); }
+    @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { push(); }
+
+    private void event(String name, Object value) { web.evaluateJavascript("window.__event&&__event(" + JSONObject.quote(name) + "," + json(value) + ")", null); }
+    private static String json(Object v) { return v instanceof String ? JSONObject.quote((String) v) : String.valueOf(v); }
+    private void push() { try { event("state", state()); } catch (JSONException ignored) { } }
+
+    private final class Bridge {
+        @JavascriptInterface public void call(final int id, final String name, final String args) {
+            runOnUiThread(new Runnable() { public void run() {
+                try { handle(id, name, new JSONArray(args)); } catch (Exception e) { reply(id, null, e.getMessage()); }
+            } });
+        }
+    }
+
+    private void reply(final int id, final Object value, final String error) {
+        runOnUiThread(new Runnable() { public void run() {
+            if (isDestroyed()) return;
+            web.evaluateJavascript("__reply(" + id + (error != null ? ",{error:" + JSONObject.quote(error) + "})" : ",{value:" + json(value) + "})"), null);
+        } });
+    }
+
+    private void handle(final int id, final String name, final JSONArray a) throws Exception {
+        switch (name) {
+            case "state": reply(id, state(), null); return;
+            case "set": set(a.getString(0), a.get(1)); brain.setting(a.getString(0)); reply(id, state(), null); return;
+            case "setKey": {
+                prefs.setKey(provider(a.getString(0)), a.getString(1).trim());
+                brain.pull();
+                prefs = new Prefs(this); // a first OpenAI key turns on automatic language detection
+                reply(id, state(), null);
+                return;
+            }
+            case "models": {
+                final Provider p = provider(a.getString(0));
+                final String key = prefs.key(p), base = p.custom() ? Provider.checkBase(prefs.base(p)) : p.base;
+                if (key == null || key.isEmpty() && !p.custom()) { reply(id, null, "Add your " + p.name + " key first"); return; }
+                new Thread(new Runnable() { public void run() {
+                    try { reply(id, new JSONArray(new ChatClient(p, base).models(key)), null); }
+                    catch (Exception e) { reply(id, null, "Couldn't load models. " + e.getMessage()); }
+                } }).start();
+                return;
+            }
+            case "hear": hear(a.getString(0)); reply(id, null, null); return;
+            case "phoneVoices": phoneVoices(id, a.getString(0)); return;
+            case "pickPhoneVoice": prefs.sp.edit().putString("phoneVoice_" + a.getString(0), a.getString(1)).apply(); reply(id, null, null); return;
+            case "permission": permission(a.getString(0)); reply(id, null, null); return;
+            case "connect": later(id, new Job() { public void run() throws Exception { brain.connect(a.getString(0), a.getString(1)); } }); return;
+            case "checkLook": case "checkTap": case "checkType": new Thread(new Runnable() { public void run() {
+                try {
+                    ScreenService s = ScreenService.live;
+                    if (s == null) throw new Exception("Screen access is off.");
+                    if (name.equals("checkLook")) { reply(id, android.util.Base64.encodeToString(s.shot(), android.util.Base64.NO_WRAP), null); return; }
+                    int x = a.getInt(0), y = a.getInt(1);
+                    if (name.equals("checkTap")) { reply(id, s.tapShot(x, y), null); return; }
+                    android.view.accessibility.AccessibilityNodeInfo n = s.at(s.px(x), s.px(y));
+                    reply(id, n == null || !n.isEditable() ? "It can see the field but can't get hold of it." : s.fill(n, a.getString(2)) ? "" : "The field didn't accept the text.", null);
+                } catch (Exception e) { reply(id, null, String.valueOf(e.getMessage())); }
+            } }).start(); return;
+            case "google": {
+                Going g = new Going(id, a.length() > 0 && a.optBoolean(0));
+                boolean again = g.fresh && going != null && going.account != null;
+                if (again) g.account = going.account;
+                going = g;
+                joining = "browser";
+                push();
+                if (again) join(g); else authorize(g);
+                return;
+            }
+            case "update": later(id, new Job() { public void run() throws Exception { Updates.install(SettingsActivity.this); } }); return;
+            case "googleCancel": going = null; joining = ""; reply(id, state(), null); return;
+            case "openrouter": new Thread(new Runnable() { public void run() {
+                try { openRouter(); reply(id, state(), null); } catch (Exception e) { reply(id, null, e.getMessage()); }
+            } }).start(); return;
+            case "addServer": later(id, new Job() { public void run() throws Exception {
+                String u = a.getString(0).trim(), n = new java.net.URL(u).getHost().replaceAll("^(www|mcp|api)\\.", "").split("\\.")[0], k = n;
+                Links l = PhoneTools.links(SettingsActivity.this);
+                for (int i = 2; named(l, k) != null; i++) k = n + " " + i;
+                Links.Server s = new Links.Server(k, u, a.optString(1).trim(), "");
+                s.connect();
+                l.servers.add(s);
+                prefs.setSecret("links", l.json());
+            } }); return;
+            case "retryServers": later(id, new Job() { public void run() throws Exception { PhoneTools.links(SettingsActivity.this).warm(); } }); return;
+            case "addAgent": later(id, new Job() { public void run() throws Exception {
+                Links.Agent g = new Links.Agent(a.getString(0).trim(), a.optString(1).trim());
+                g.meet();
+                Links l = PhoneTools.links(SettingsActivity.this);
+                for (Links.Agent x : new ArrayList<>(l.agents)) if (x.name.equals(g.name)) l.agents.remove(x);
+                l.agents.add(g);
+                prefs.setSecret("links", l.json());
+            } }); return;
+            case "serverRule": case "removeServer": case "agentRule": case "removeAgent": {
+                Links l = PhoneTools.links(this);
+                Links.Server s = named(l, a.getString(0));
+                if (name.equals("serverRule") && s != null) s.ask = a.getString(1);
+                if (name.equals("removeServer") && s != null) l.servers.remove(s);
+                for (Links.Agent g : new ArrayList<>(l.agents)) if (g.name.equals(a.getString(0))) { if (name.equals("agentRule")) g.ask = a.getString(1); if (name.equals("removeAgent")) l.agents.remove(g); }
+                prefs.setSecret("links", l.json());
+                reply(id, state(), null);
+                return;
+            }
+            case "wipeHistory": brain.wipeHistory(); reply(id, state(), null); return;
+            case "syncNow": later(id, new Job() { public void run() throws Exception { brain.pull().get(); if (!brain.error.isEmpty()) throw new Exception(brain.error); } }); return;
+            case "erase": later(id, new Job() { public void run() throws Exception { brain.erase(); } }); return;
+            case "disconnect": brain.disconnect(); reply(id, state(), null); return;
+            case "remember": {
+                String r = brain.mind.remember(a.getString(0));
+                brain.changed();
+                reply(id, state(), r.startsWith("Remembered") ? null : r);
+                return;
+            }
+            case "forget": brain.mind.forget(a.getString(0)); brain.changed(); reply(id, state(), null); return;
+            case "newChat": brain.mind.newChat(); brain.changed(); reply(id, state(), null); return;
+            case "tokenPage": startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/settings/tokens/new?scopes=gist&description=Krys"))); reply(id, null, null); return;
+            case "toggle": {
+                if (CompanionService.running) stopService(new Intent(this, CompanionService.class));
+                else CompanionService.start(this);
+                CompanionService.running = !CompanionService.running;
+                reply(id, state(), null);
+                return;
+            }
+            default: reply(id, null, "Unknown request");
+        }
+    }
+
+    private static Links.Server named(Links l, String n) { for (Links.Server s : new ArrayList<>(l.servers)) if (s.name.equals(n)) return s; return null; }
+
+    /** One press of Continue with Google. */
+    private static final class Going { final int id; final boolean fresh; String account; Going(int id, boolean fresh) { this.id = id; this.fresh = fresh; } }
+    private volatile Going going;
+    private volatile String joining = "";
+    private void stopped(Going g, String why) { if (going == g) { going = null; joining = ""; } push(); reply(g.id, null, why); }
+
+    private void authorize(final Going g) {
+        Identity.getAuthorizationClient(this).authorize(GoogleAuth.request(null)).addOnSuccessListener(this, r -> {
+            if (!r.hasResolution()) { granted(g, r.getAccessToken()); return; }
+            try { startIntentSenderForResult(r.getPendingIntent().getIntentSender(), 7, null, 0, 0, 0); } catch (IntentSender.SendIntentException e) { stopped(g, "Google's window didn't open. Try again."); }
+        }).addOnFailureListener(this, e -> stopped(g, "Google said no: " + e.getMessage()));
+    }
+    @Override protected void onActivityResult(int code, int result, Intent d) {
+        super.onActivityResult(code, result, d);
+        Going g = going;
+        if (code != 7 || g == null) return;
+        if (result != RESULT_OK) { stopped(g, "You chose not to allow it."); return; }
+        try { granted(g, Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(d).getAccessToken()); }
+        catch (com.google.android.gms.common.api.ApiException e) { stopped(g, "Google said no: " + e.getMessage()); }
+    }
+    private void granted(final Going g, final String token) {
+        if (token == null) { stopped(g, "Google gave no permission."); return; }
+        new Thread(() -> {
+            try { g.account = Sync.owner(token); runOnUiThread(() -> join(g)); } catch (Exception e) { runOnUiThread(() -> stopped(g, e.getMessage())); }
+        }).start();
+    }
+    private void join(final Going g) {
+        joining = "checking";
+        push();
+        new Thread(new Runnable() { public void run() {
+            try {
+                brain.join(g.account, g.fresh, new Sync.Waiting() {
+                    public void code(String c) { joining = c; runOnUiThread(new Runnable() { public void run() { push(); } }); }
+                    public boolean stopped() { return going != g || isDestroyed(); }
+                });
+                going = null;
+                joining = "";
+                prefs = new Prefs(SettingsActivity.this);
+                reply(g.id, state(), null);
+            } catch (final Exception e) { runOnUiThread(new Runnable() { public void run() { stopped(g, e.getMessage()); } }); }
+        } }).start();
+    }
+
+    /** OpenRouter hands over a key after signing in, so nothing has to be pasted. The browser on this phone comes back to a door only it can reach. */
+    private void openRouter() throws Exception {
+        java.security.SecureRandom rnd = new java.security.SecureRandom();
+        byte[] b = new byte[48], st = new byte[16];
+        rnd.nextBytes(b);
+        rnd.nextBytes(st);
+        int u = android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING;
+        String verifier = android.util.Base64.encodeToString(b, u), state = android.util.Base64.encodeToString(st, u), code = null;
+        java.net.ServerSocket s = new java.net.ServerSocket(0, 4, java.net.InetAddress.getByName("127.0.0.1"));
+        try {
+            s.setSoTimeout(600000);
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://openrouter.ai/auth?callback_url=" + Uri.encode("http://localhost:" + s.getLocalPort() + "/callback") + "&code_challenge="
+                    + android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(verifier.getBytes("UTF-8")), u) + "&code_challenge_method=S256&key_label=Krys&state=" + state)));
+            while (code == null) {
+                java.net.Socket c = s.accept();
+                try {
+                    c.setSoTimeout(5000);
+                    String line = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(), "UTF-8")).readLine();
+                    Uri q = Uri.parse("http://localhost" + (line == null ? "/" : line.split(" ")[1]));
+                    boolean ours = "/callback".equals(q.getPath()) && (q.getQueryParameter("code") != null || q.getQueryParameter("error") != null);
+                    c.getOutputStream().write(((ours ? "HTTP/1.1 200 OK" : "HTTP/1.1 404 Not Found") + "\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n"
+                            + (ours ? "<meta name=viewport content='width=device-width'><body style='background:#000;color:#eef4ff;font:20px sans-serif;text-align:center;padding-top:35vh'>You can go back to Krys." : "")).getBytes("UTF-8"));
+                    if (ours) { if (q.getQueryParameter("code") == null || !state.equals(q.getQueryParameter("state"))) throw new Exception("OpenRouter sign-in was not finished."); code = q.getQueryParameter("code"); }
+                } catch (java.net.SocketTimeoutException e) { /* a browser keeping a line open */ }
+                finally { c.close(); }
+            }
+        } finally { s.close(); }
+        String key = Links.post("https://openrouter.ai/api/v1/auth/keys", new JSONObject().put("code", code).put("code_verifier", verifier).put("code_challenge_method", "S256")).optString("key");
+        if (key.isEmpty()) throw new Exception("OpenRouter did not hand over a key. Try again.");
+        Provider p = provider("openrouter");
+        prefs.setKey(p, key);
+        if (prefs.model(p).isEmpty()) { prefs.sp.edit().putString("model_openrouter", "openrouter/auto").apply(); prefs.touch("model_openrouter", System.currentTimeMillis()); }
+        prefs.sp.edit().putString("provider", "openrouter").apply();
+        brain.pull();
+        startActivity(new Intent(this, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+    }
+    private interface Job { void run() throws Exception; }
+    private void later(final int id, final Job j) {
+        new Thread(new Runnable() { public void run() {
+            try { j.run(); reply(id, state(), null); } catch (Exception e) { reply(id, null, e.getMessage()); }
+        } }).start();
+    }
+
+    private static Provider provider(String id) { for (Provider p : Provider.ALL) if (p.id.equals(id)) return p; return Provider.ALL[0]; }
+
+    private static final List<String> BOOLS = Arrays.asList("speak", "captions", "follow", "search", "actions"), INTS = Arrays.asList("style", "size", "video", "lang");
+    private void set(String k, Object v) {
+        SharedPreferences.Editor e = prefs.sp.edit();
+        if (BOOLS.contains(k)) e.putBoolean(k, (Boolean) v).apply();
+        else if (INTS.contains(k)) e.putInt(k, ((Number) v).intValue()).apply();
+        else if (k.equals("gender")) prefs.setGender(((Number) v).intValue());
+        else if (k.equals("provider") || k.equals("voice") || k.equals("about") || k.matches("(model|base)_[a-z]+")) { e.putString(k, ((String) v).trim()).apply(); if (k.startsWith("model_")) prefs.touch(k, System.currentTimeMillis()); }
+    }
+
+    private JSONObject state() throws JSONException {
+        JSONArray ps = new JSONArray();
+        for (Provider p : Provider.ALL) ps.put(new JSONObject().put("id", p.id).put("name", p.name).put("search", p.search).put("custom", p.custom()).put("keyHint", p.keyHint)
+                .put("hasKey", prefs.hasKey(p)).put("model", prefs.model(p)).put("base", prefs.base(p)).put("ready", prefs.missing(p) == null));
+        JSONObject s = new JSONObject().put("platform", "android").put("pictures", PhoneTools.pictures()).put("mind", brain.view()).put("running", CompanionService.running).put("provider", prefs.provider().id).put("providers", ps)
+                .put("voices", new JSONArray(Arrays.asList(prefs.voiceChoices()))).put("voice", prefs.voice()).put("gender", prefs.gender()).put("style", prefs.style())
+                .put("size", prefs.size()).put("video", prefs.video()).put("about", prefs.about()).put("lang", prefs.auto() || prefs.sp.getInt("lang", 0) != 3 ? prefs.sp.getInt("lang", 0) : 0)
+                .put("perms", new JSONObject().put("mic", checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+                        .put("overlay", Settings.canDrawOverlays(this)).put("screen", ScreenService.live != null).put("brightness", Settings.System.canWrite(this)));
+        JSONArray sv = new JSONArray(), ag = new JSONArray();
+        Links l = PhoneTools.links(this);
+        for (Links.Server x : new ArrayList<>(l.servers)) sv.put(new JSONObject().put("name", x.name).put("where", x.url).put("ask", x.ask).put("tools", x.tools.size()).put("error", x.error).put("on", x.ready));
+        for (Links.Agent x : new ArrayList<>(l.agents)) ag.put(new JSONObject().put("name", x.name).put("url", x.url).put("about", x.about).put("ask", x.ask));
+        s.put("servers", sv).put("agents", ag).put("joining", joining).put("update", Updates.ready == null ? "" : Updates.ready.optString("version")).put("version", BuildConfig.VERSION_NAME);
+        for (String k : BOOLS) s.put(k, prefs.on(k, !k.equals("follow")));
+        return s;
+    }
+
+    private void hear(final String language) {
+        voice.stop();
+        event("sample", "thinking");
+        voice.ready(new Runnable() { public void run() {
+            boolean he = language.equals("he");
+            voice.prepare(language);
+            if (!voice.say(!he ? "Hi, I'm Krys. Ask me anything."
+                    : prefs.gender() == 2 ? "היי, אני כריס. אני מוכן לכל שאלה." : prefs.gender() == 1 ? "היי, אני כריס. אני מוכנה לכל שאלה."
+                    : "היי, כאן כריס. אפשר לשאול אותי הכול.")) {
+                event("sample", "idle");
+                event("toast", "The phone has no " + (he ? "Hebrew" : "English") + " voice installed");
+            }
+            voice.end();
+        } });
+    }
+
+    private void phoneVoices(final int id, final String language) {
+        voice.ready(new Runnable() { public void run() {
+            try {
+                JSONArray list = new JSONArray();
+                List<android.speech.tts.Voice> v = voice.voices(language);
+                if (!v.isEmpty()) list.put(new JSONArray().put("").put("Default"));
+                for (int i = 0; i < v.size(); i++) list.put(new JSONArray().put(v.get(i).getName())
+                        .put("Voice " + (i + 1) + ", " + v.get(i).getLocale().getDisplayCountry() + (v.get(i).isNetworkConnectionRequired() ? ", online" : "")));
+                reply(id, new JSONObject().put("list", list).put("now", prefs.sp.getString("phoneVoice_" + language, "")), null);
+            } catch (JSONException e) { reply(id, null, e.getMessage()); }
+        } });
+    }
+
+    private void permission(String what) {
+        Uri me = Uri.parse("package:" + getPackageName());
+        if (what.equals("mic")) {
+            if (prefs.on("askedMic", false) && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, me));
+            else requestPermissions(Build.VERSION.SDK_INT >= 33 ? new String[]{Manifest.permission.RECORD_AUDIO, "android.permission.POST_NOTIFICATIONS"} : new String[]{Manifest.permission.RECORD_AUDIO}, 1);
+            prefs.sp.edit().putBoolean("askedMic", true).apply();
+        } else if (what.equals("overlay")) startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, me));
+        else if (what.equals("brightness")) startActivity(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, me));
+        else if (what.equals("app")) startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, me));
+        else if (what.equals("screen")) openAccessibility();
+    }
+
+    /** Goes as close to Krys's own switch as this phone allows: its page, then the installed services list, then the main page. */
+    private void openAccessibility() {
+        String c = new ComponentName(this, ScreenService.class).flattenToString();
+        Bundle b = new Bundle();
+        b.putString(":settings:fragment_args_key", c);
+        Intent[] tries = {
+            new Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").putExtra("android.intent.extra.COMPONENT_NAME", c),
+            new Intent("com.samsung.accessibility.installed_service"),
+            new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).putExtra(":settings:fragment_args_key", c).putExtra(":settings:show_fragment_args", b),
+        };
+        for (Intent i : tries) try { startActivity(i); return; } catch (ActivityNotFoundException | SecurityException e) { /* not on this phone */ }
+    }
+}

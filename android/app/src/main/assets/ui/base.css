@@ -1,0 +1,12 @@
+@font-face { font-family: 'Instrument Sans'; src: url(instrument-sans.woff2) format('woff2'); font-weight: 400 700; font-stretch: 75% 100%; }
+:root {
+  --void: #000; --deep: #0d1220; --lift: #182036; --line: #26304b;
+  --frost: #eef4ff; --fog: #9dabc6; --ice: #8ff0f2; --violet: #a08bff; --rose: #ffb0cc;
+  font: 400 16px/1.45 'Instrument Sans', 'Segoe UI', 'Noto Sans Hebrew', Heebo, system-ui, sans-serif; color: var(--frost);
+}
+* { box-sizing: border-box; margin: 0; }
+button, input, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+[hidden] { display: none !important; }
+svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; display: block; }

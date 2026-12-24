@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Krys</string>
+    <string name="screen_access">Lets the crystal read the screen and tap, scroll or type when you ask it to. What it reads is sent to the AI you chose, only for that request. It never reads or fills password fields, and asks before sending, paying or deleting.</string>
+    <style name="App" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#7FF0D2</item>
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/black</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
+    </style>
+</resources>

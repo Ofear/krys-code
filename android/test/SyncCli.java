@@ -1,0 +1,42 @@
+package dev.ofir.companion;
+import java.io.*; import org.json.*;
+/** Lets a test drive the phone's own Mind and Sync, one command per line. */
+public class SyncCli {
+    public static void main(String[] a) throws Exception {
+        Mind m = new Mind(null); Sync s = null; JSONObject g = null, seen = new JSONObject(); String t = null; History h = new History(); Links.Server sv = null; Links.Agent ag = null; java.util.List<Sync.Request> waiting = null;
+        BufferedReader in = new BufferedReader(new InputStreamReader(System.in, "UTF-8")); PrintStream out = new PrintStream(System.out, true, "UTF-8");
+        for (String l; (l = in.readLine()) != null; ) {
+            JSONArray c = new JSONArray(l); Object r = null;
+            try {
+                switch (c.getString(0)) {
+                    case "connect": s = new Sync(Sync.Link.from(Sync.connect(c.getString(1), c.getString(2), m, a[0]).json()), a[0]); break;
+                    case "connectGoogle": Sync.tokens = new Sync.Tokens() { public String get(String x) { return a.length > 1 ? a[1] : "phone-token"; } public void drop(String x) { } }; t = "{\"account\":\"me@gmail.com\"}"; s = new Sync(Sync.Link.from(Sync.connect(t, c.getString(1), m, a[0]).json()), a[0]); break;
+                    case "join": Sync.tokens = new Sync.Tokens() { public String get(String x) { return "phone-token"; } public void drop(String x) { } }; { final PrintStream o2 = out; final Object[] code = {null}; Sync.Link k = Sync.join("{\"account\":\"me@gmail.com\"}", "phone", m, a[0], c.optBoolean(1), 100, new Sync.Waiting() { public void code(String d) { System.err.println("CODE " + d); System.err.flush(); } public boolean stopped() { return false; } }); s = new Sync(Sync.Link.from(k.json()), a[0]); break; }
+                    case "joins": { JSONArray o = new JSONArray(); waiting = s.joins(); for (Sync.Request x : waiting) o.put(x.name + " " + x.code); r = o; break; }
+                    case "answer": s.answer(waiting.get(0), c.getBoolean(1)); break;
+                    case "secrets": r = s.secrets(c.getJSONObject(1)); break;
+                    case "run": r = s.run(m); break;
+                    case "hadd": h.add(java.util.Arrays.asList(new JSONObject().put("id", c.getString(1)).put("t", c.getLong(2)).put("d", "phone").put("q", c.getString(3)).put("a", c.getString(4))), 0); break;
+                    case "hsync": r = s.history(h, seen, c.getLong(1)); break;
+                    case "hwipe": h.wipe(c.getLong(1)); break;
+                    case "hsize": r = h.size(); break;
+                    case "hsearch": { java.util.List<String> q = new java.util.ArrayList<>(); JSONArray w = c.getJSONArray(1); for (int i = 0; i < w.length(); i++) q.add(w.getString(i)); JSONArray o = new JSONArray(); for (JSONObject x : h.search(q, 0, Long.MAX_VALUE, 6)) o.put(x.getString("id")); r = o; break; }
+                    case "server": { sv = new Links.Server("x", c.getString(1), c.optString(2), ""); sv.connect(); JSONArray o = new JSONArray(); for (Links.Tool x : sv.tools) o.put(x.raw + (x.reads ? "*" : "")); r = o; break; }
+                    case "call": for (Links.Tool x : sv.tools) if (x.raw.equals(c.getString(1))) r = sv.call(x, c.getJSONObject(2)); break;
+                    case "agent": ag = new Links.Agent(c.getString(1), c.optString(2)); r = ag.ask(c.getString(3)); break;
+                    case "revise": r = m.remember(c.getString(1), c.getString(2)); break;
+                    case "add": m.add(c.getString(1), c.getString(2), "phone"); break;
+                    case "remember": r = m.remember(c.getString(1)); break;
+                    case "forget": r = m.forget(c.getString(1)); break;
+                    case "new": m.newChat(); break;
+                    case "set": m.set(c.getString(1), c.get(2), 0); break;
+                    case "doc": r = new JSONObject(m.json()); break;
+                    case "merge": m.merge(c.getJSONObject(1)); break;
+                    case "reset": m = new Mind(null); break;
+                    case "prompt": r = m.prompt("phone"); break;
+                }
+                out.println(new JSONObject().put("r", r == null ? JSONObject.NULL : r));
+            } catch (Exception e) { out.println(new JSONObject().put("e", String.valueOf(e.getMessage()))); }
+        }
+    }
+}

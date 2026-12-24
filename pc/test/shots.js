@@ -1,0 +1,18 @@
+// Screenshots of the settings page with made-up state: node test/shots.js outdir
+const { chromium } = require('playwright-core'), path = require('node:path');
+(async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'] });
+  const P = (id, name, x) => ({ id, name, search: true, custom: false, keyHint: 'sk-…', hasKey: false, model: '', base: '', ready: false, ...x });
+  const base = { provider: 'openai', providers: [P('openai', 'OpenAI', { hasKey: true, model: 'gpt-6.1-terra', ready: true }), P('anthropic', 'Claude', { model: 'claude-opus-5-6' }), P('gemini', 'Gemini', { search: false }), P('openrouter', 'OpenRouter'), P('custom', 'Custom', { custom: true })],
+    jpg: require('node:fs').existsSync('/tmp/gn/proof.jpg') ? require('node:fs').readFileSync('/tmp/gn/proof.jpg').toString('base64') : '', portal: true, pictures: true, learn: true, cli: 'read', door: true, doorUrl: 'http://127.0.0.1:41240', doorError: '', doorLan: false, doorKnows: false, googleClient: 'x', servers: [{ name: 'notion', where: 'https://mcp.notion.com/mcp', ask: 'changes', tools: 14, error: '', on: true }], agents: [{ name: 'Weather', about: 'Forecasts', url: 'https://w.example', ask: 'ask' }], about: '', lang: 3, mind: { on: false, at: 0, error: '', turns: 6, memories: [{ id: 'a', text: 'Prefers short answers' }, { id: 'b', text: 'Works in Hebrew and English' }] }, gender: 1, style: 1, captions: true, speak: true, follow: false, search: true, actions: true, control: true, ask: 'task', shortcut: 'Control+Alt+Space', shortcutOk: true, os: 'win32', running: false, video: 2, hands: true };
+  for (const [name, w, h, s] of [['phone', 412, 900, { platform: 'android', learn: undefined, size: 150, voices: ['phone', 'marin', 'coral', 'sage', 'shimmer', 'alloy'], voice: 'marin', perms: { mic: true, overlay: true, screen: false, brightness: true } }],
+    ['pc', 1000, 760, { platform: 'desktop', size: 180, running: true, voices: ['system', 'marin', 'coral', 'sage', 'shimmer', 'alloy'], voice: 'marin' }]]) {
+    const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1.5 });
+    p.on('console', m => m.type() === 'error' && console.log(m.text())); p.on('pageerror', e => console.log('ERR', e.message));
+    await p.addInitScript(st => { window.host = { on() {}, call: async (n, k, v) => n === 'checkLook' ? { error: 'Screen access is off.' } : ({ value: n === 'check' ? { see: true, click: true, type: false, problem: 'It typed "v" instead of "Krys שלום 42".', jpeg: st.jpg } : n === 'set' ? Object.assign(st, { [k]: v }) : n === 'models' ? ['gpt-6.1-terra', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna'] : st }) }; }, { ...base, ...s });
+    await p.goto('file://' + path.resolve(__dirname, '../ui/index.html')); await p.waitForTimeout(2500);
+    const snap = n => p.screenshot({ path: `${process.argv[2]}/${name}-${n}.png` });
+    for (const pg of ['', 'think', 'look', 'voice', 'reach', 'links', 'memory', 'devices']) { await p.evaluate(x => goto(x), pg); await p.waitForTimeout(500); if (pg === 'look') { const r = p.getByRole('slider'); await r.fill(name === 'pc' ? '300' : '220'); await p.waitForTimeout(500); } await snap(pg || 'home'); if (pg === 'reach' && name === 'pc') { await p.getByRole('button', { name: 'Check', exact: true }).click(); await p.waitForTimeout(600); await snap('checked'); } if (pg === 'devices') { await p.evaluate(() => { S.joining = '481 206'; render(); }); await p.waitForTimeout(400); await snap('code'); } }
+  }
+  await b.close();
+})();

@@ -1,0 +1,68 @@
+'use strict';
+const fs = require('node:fs'), path = require('node:path');
+const { Mind, SHARED } = require('./mind'), { Sync } = require('./sync'), { History } = require('./history');
+/** The PC's copy of the mind: kept encrypted on disk, synced in the background when connected. */
+class Brain {
+  constructor({ file, store, device, base, onChange = () => {} }) {
+    Object.assign(this, { file, store, device, base, onChange, error: '', at: 0, running: null, again: false });
+    let d; try { d = JSON.parse(store.safe.decryptString(Buffer.from(fs.readFileSync(file, 'utf8'), 'base64'))); } catch { /* first run */ }
+    this.mind = new Mind(d);
+    // this device's own settings count only where nothing newer is known
+    for (const k of SHARED) if (this.mind.get(k) === undefined && store.d[k] !== undefined) this.mind.set(k, this.out(k), 1);
+    this.openHistory(); this.link();
+  }
+  openHistory() { // one encrypted file a month, next to the mind
+    this.dir = this.file + '-history'; this.old = new History(); this.seen = {};
+    try { for (const f of fs.readdirSync(this.dir)) { const j = JSON.parse(this.store.safe.decryptString(Buffer.from(fs.readFileSync(path.join(this.dir, f), 'utf8'), 'base64'))); if (f === 'state') { this.seen = j.seen; this.pendingDirty = j.dirty; } else this.old.add(j); } } catch { /* first run */ }
+    this.old.dirty = new Set(this.pendingDirty || []); this.unsaved = new Set(); this.gather();
+  }
+  /** Everything in the shared conversation belongs to the history too, whichever device it came from. */
+  gather() { const w = this.mind.get('wiped') || 0, was = new Set(this.old.dirty); this.old.wipe(w); this.old.add(this.mind.d.turns, w); for (const m of this.old.dirty) if (!was.has(m)) this.unsaved.add(m); this.saveHistory(); }
+  saveHistory(all) {
+    const put = (n, o) => fs.writeFileSync(path.join(this.dir, n), this.store.safe.encryptString(JSON.stringify(o)).toString('base64'), { mode: 0o600 });
+    try { fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 }); for (const m of all ? Object.keys(this.old.months) : this.unsaved) put(m, this.old.doc(m)); put('state', { seen: this.seen, dirty: [...this.old.dirty] }); this.unsaved.clear(); } catch { /* without a keychain it lives in memory only */ }
+  }
+  /** Keeps an exchange. */
+  said(q, a) { const t = this.mind.add(q, a, this.device); this.old.add([t]); this.unsaved.add(new Date(t.t).toISOString().slice(0, 7)); this.saveHistory(); this.changed(); }
+  wipeHistory() { this.mind.set('wiped', this.mind.now()); this.mind.newChat(); this.gather(); this.saveHistory(true); this.changed(); }
+
+  out(k) { const v = this.store.get(k); return k === 'voice' && v === 'system' ? 'own' : v; }
+  link() {
+    this.sync = null;
+    try { const l = JSON.parse(this.store.key('sync')); this.sync = new Sync({ ...l, key: Buffer.from(l.key, 'base64'), salt: Buffer.from(l.salt, 'base64') }, this.base); } catch { /* not connected */ }
+  }
+  save() { try { fs.writeFileSync(this.file, this.store.safe.encryptString(JSON.stringify(this.mind.d)).toString('base64'), { mode: 0o600 }); } catch { /* without a keychain it lives in memory only */ } }
+  /** Call after any change made here. */
+  changed() { this.save(); this.onChange(); clearTimeout(this.timer); this.timer = setTimeout(() => this.pull(), 400); }
+  setting(k) { if (SHARED.includes(k)) { this.mind.set(k, this.out(k)); if (k === 'gender') this.mind.set('voice', this.out('voice')); this.changed(); } }
+
+  /** Brings both sides level. Never throws; one run at a time. */
+  pull() {
+    if (!this.sync) return Promise.resolve();
+    if (this.running) { this.again = true; return this.running; }
+    this.running = (async () => {
+      do {
+        this.again = false;
+        try {
+          if (await this.sync.run(this.mind)) { for (const k of SHARED) { const v = this.mind.get(k); if (v !== undefined) this.store.d[k] = v === 'own' ? 'system' : v; } this.store.save(); this.save(); }
+          this.gather(); const late = await this.sync.history(this.old, this.seen, this.mind.get('wiped') || 0); this.saveHistory(late);
+          const news = await this.sync.secrets(this.store.shared()); if (Object.keys(news).length) this.store.takeShared(news);
+          this.error = ''; this.at = Date.now();
+        } catch (e) { this.error = e.message; if (e.status === 404) this.disconnect(); }
+      } while (this.again && this.sync);
+    })().finally(() => { this.running = null; this.onChange(); });
+    return this.running;
+  }
+  /** One button: joins the user's other devices, or is the first. */
+  async join(token, o) { await this.keep(await Sync.join(token, this.mind, { base: this.base, name: this.device, ...o })); }
+  async connect(token, pass) { await this.keep(await Sync.connect(token, pass, this.mind, this.base)); }
+  async keep(l) {
+    this.store.setKey('sync', JSON.stringify({ ...l, key: l.key.toString('base64'), salt: l.salt.toString('base64') }));
+    this.error = ''; this.link(); await this.pull();
+    if (this.error) throw new Error(this.error);
+  }
+  disconnect() { this.sync = null; this.seen = {}; for (const m of Object.keys(this.old.months)) this.old.dirty.add(m); this.saveHistory(); this.at = 0; this.store.dropKey('sync'); }
+  async erase() { if (this.sync) await this.sync.erase(); this.disconnect(); }
+  view() { return { on: !!this.sync, where: this.sync?.google ? 'Google' : 'GitHub', at: this.at, error: this.error, memories: this.mind.memories().map(m => ({ id: m.id, text: m.x, learned: !!m.l, before: m.w || '' })), turns: this.mind.d.turns.length, history: this.old.size }; }
+}
+module.exports = { Brain };

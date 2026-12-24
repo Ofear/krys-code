@@ -1,0 +1,214 @@
+'use strict';
+const app = document.getElementById('app'), stone = new Crystal(document.getElementById('c'));
+const phone = () => S.platform === 'android', wide = matchMedia('(min-width: 860px)');
+let S = null, page = '', drag = null; // page '' is the home screen, on narrow screens only
+const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) if (k.startsWith('aria') || k === 'role') e.setAttribute(k.replace('aria', 'aria-').toLowerCase(), v); else if (k === 'style') e.style.cssText = v; else e[k] = v; e.append(...kids.filter(k => k !== null && k !== undefined && k !== false)); return e; };
+let toastTimer; const toast = t => { const x = document.getElementById('toast'); x.textContent = t; x.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => x.hidden = true, 5000); };
+async function call(n, ...a) { const r = await host.call(n, ...a); if (r?.error) { toast(r.error); throw new Error(r.error); } return r?.value; }
+const set = async (k, v) => { S = await call('set', k, v); render(); };
+const cap = s => s[0].toUpperCase() + s.slice(1);
+
+const toggle = (k, title, note, o = {}) => el('button', { className: 'row' + (o.sub ? ' sub' : ''), role: 'switch', ariaChecked: !!S[k], onclick: () => set(k, !S[k]) }, el('div', {}, el('b', {}, title), note && el('small', {}, note)), el('span', { className: 'sw' }));
+const picks = (list, now, pick) => el('div', { className: 'picks', role: 'group' }, ...list.map(([v, name, dot]) => el('button', { className: 'pick cut', ariaPressed: v === now, onclick: () => pick(v) }, dot && el('i'), name)));
+const group = (title, note, ...kids) => el('section', {}, title && el('h2', {}, title), note && el('p', {}, note), ...kids.flat());
+const lab = t => el('div', { className: 'lab' }, t);
+const row = (title, note, side) => el('div', { className: 'row' }, el('div', {}, el('b', {}, title), note && el('small', {}, note)), side);
+const button = (t, f, need) => el('button', { className: 'btn' + (need ? ' need' : ''), onclick: f }, t);
+
+function sheet(title, items, now, pick, search) {
+  const ul = el('ul'), fill = q => ul.replaceChildren(...items.filter(i => i[1].toLowerCase().includes(q)).slice(0, 400).map(([v, t]) => el('li', {}, el('button', { ariaCurrent: v === now, onclick: () => { d.close(); pick(v); } }, t))));
+  const d = el('dialog', { onclose: () => d.remove(), onclick: e => e.target === d && d.close() }, el('header', {}, el('h2', {}, title), search && el('input', { placeholder: 'Search', ariaLabel: 'Search', oninput: e => fill(e.target.value.toLowerCase()) })), ul);
+  fill(''); document.body.append(d); d.showModal();
+}
+
+function who() {
+  const p = S.providers.find(x => x.id === S.provider), kids = [];
+  if (p.custom) kids.push(lab('Address'), el('div', { className: 'field' }, el('input', { value: p.base, placeholder: 'http://localhost:11434/v1', ariaLabel: 'Address', onchange: e => set('base_custom', e.target.value.trim()) })));
+  if (p.id === 'openrouter' || !S.providers.some(x => x.ready)) kids.push(el('div', { className: 'btns' }, el('button', { className: 'btn' + (S.providers.find(x => x.id === 'openrouter').hasKey ? '' : ' need'), onclick: e => busy(e.target, 'Finish in your browser…', () => call('openrouter')) }, S.providers.find(x => x.id === 'openrouter').hasKey ? 'Sign in again' : 'Continue with OpenRouter')), el('p', {}, 'One account for most AI models, with nothing to copy. You pay OpenRouter for what you use.' + (p.id === 'openrouter' ? '' : ' Or use a key you already have:')));
+  const key = el('input', { type: 'password', placeholder: p.hasKey ? 'Saved. Paste a new one to replace it' : p.keyHint, ariaLabel: 'API key', autocomplete: 'off', spellcheck: false });
+  const save = async () => { if (!key.value.trim()) return; S = await call('setKey', p.id, key.value); render(); toast(`${p.name} key saved`); if (!S.providers.find(x => x.id === p.id).model) models(p); };
+  key.onkeydown = e => { if (e.key === 'Enter') save(); };
+  kids.push(lab(p.custom ? 'API key, if it needs one' : `${p.name} API key`), el('div', { className: 'field' }, key, button('Save key', save, !p.hasKey && !p.custom)));
+  const m = button(p.model ? 'Change' : 'Choose', () => models(p, m), !p.model && (p.hasKey || p.custom));
+  kids.push(row(p.model || 'No model chosen', p.search ? 'Can search the web' : "Can't search the web", m));
+  return group(null, 'Krys stays the same whichever AI is thinking. A small gem marks the ones that are ready.', picks(S.providers.map(x => [x.id, x.name, x.ready]), S.provider, v => set('provider', v)), ...kids);
+}
+async function models(p, b) {
+  if (b) { b.disabled = true; b.textContent = 'Loading…'; }
+  try { const list = await call('models', p.id); if (!list.length) return toast('No models found'); sheet(`${p.name} models`, list.map(m => [m, m]), p.model, v => set('model_' + p.id, v), list.length > 9); }
+  catch { /* shown */ } finally { render(); }
+}
+
+function voice() {
+  const own = phone() ? 'phone' : 'system', sys = S.voice === own, openai = S.providers.find(p => p.id === 'openai').hasKey, need = t => toast(t + ' needs an OpenAI key. Add one under Thinking.');
+  return [group('Character', 'Sets which voices you can pick, and how Krys speaks about itself in languages like Hebrew.', picks([[0, 'Neutral'], [1, 'Female'], [2, 'Male']], S.gender, v => set('gender', v))),
+    group('Voice', null,
+      picks(S.voices.map(v => [v, v === own ? (phone() ? "Phone's voice" : "Computer's voice") : cap(v)]), S.voice, v => v !== own && !openai ? need('That voice') : set('voice', v)),
+      !sys && lab('Speaking style'), !sys && picks([[0, 'Natural'], [1, 'Calm and warm'], [2, 'Futuristic']], S.style, v => set('style', v)),
+      el('div', { className: 'btns' }, button('Hear it', () => call('hear', 'en')), button('Hear it in Hebrew', () => call('hear', 'he')),
+        phone() && sys && button('Change English voice', () => phoneVoice('en', 'English')), phone() && sys && button('Change Hebrew voice', () => phoneVoice('he', 'Hebrew')))),
+    group('Conversation', null,
+      phone() && lab('Language you speak'), phone() && picks([[3, 'Any, detected'], [1, 'English'], [2, 'Hebrew'], [0, 'Same as phone']], S.lang, v => v === 3 && !openai ? need('Detecting the language') : set('lang', v)),
+      toggle('speak', 'Read answers aloud'), toggle('follow', 'Keep listening after an answer', 'For back and forth without tapping'))];
+}
+async function phoneVoice(lang, name) { const v = await call('phoneVoices', lang); if (!v.list.length) return toast(`The phone doesn't list any ${name} voices`); sheet(`${name} voice`, v.list, v.now, async x => { await call('pickPhoneVoice', lang, x); call('hear', lang); }); }
+
+function look() {
+  const min = phone() ? 64 : 80, max = phone() ? 240 : 320, at = v => `--at:${(v - min) / (max - min) * 100}%`;
+  let sent = 0, last;
+  const live = v => { size(v); r.style.cssText = at(v); clearTimeout(last); const go = () => { sent = Date.now(); host.call('set', 'size', v); }; if (Date.now() - sent > 60) go(); else last = setTimeout(go, 60); }; // the real crystal follows along
+  const r = el('input', { type: 'range', min, max, value: S.size, ariaLabel: 'Crystal size', style: at(S.size), oninput: () => { drag = +r.value; live(drag); }, onchange: () => { clearTimeout(last); drag = null; set('size', +r.value); } });
+  return [group('Size', S.running ? 'Shown at its real size. The one on your screen changes too.' : 'Shown at its real size.', r),
+    group('On screen', null, toggle('captions', 'Show the text window', S.speak ? 'When off, answers are only spoken' : 'Stays on while answers are not read aloud'),
+      phone() && lab('While a video plays'), phone() && picks([[2, 'Hide'], [1, 'Shrink to a spark'], [0, 'Stay']], S.video, v => set('video', v)))];
+}
+const size = v => document.documentElement.style.setProperty('--size', v + 'px');
+
+function perm(ok, title, note, label, name) { return row(title, note, ok ? el('span', { className: 'good' }, 'On') : button(label || 'Allow', () => call('permission', name), true)); }
+/** The self-check: a practice target, found, pressed and typed into for real. Shows what Krys saw. */
+let proof = null, checking = false;
+const TRY = 'Krys שלום 42', wait = ms => new Promise(r => setTimeout(r, ms));
+async function phoneCheck() {
+  const r = { see: false, click: false, type: false, jpeg: '', problem: '' }; let hit = false;
+  const b = el('button', { ariaLabel: 'Practice button', style: 'background:#ff00c8;height:90px;width:100%;border:0;border-radius:0;display:block', onclick: () => hit = true });
+  const i = el('input', { ariaLabel: 'Practice field', autocomplete: 'off', style: 'background:#00e65a;height:90px;width:100%;border:0;border-radius:0;color:#000;margin-top:14px;padding:0 16px' });
+  const d = el('dialog', { className: 'practice' }, el('p', {}, 'Krys is pressing and typing here to check itself.'), b, i); document.body.append(d); d.showModal(); document.activeElement?.blur();
+  const look = async () => { r.jpeg = await call('checkLook'); const p = new Image(); p.src = 'data:image/jpeg;base64,' + r.jpeg; await p.decode(); const c = el('canvas', { width: p.width, height: p.height }), x = c.getContext('2d'); x.drawImage(p, 0, 0); return { w: p.width, h: p.height, d: x.getImageData(0, 0, p.width, p.height).data }; };
+  const find = (p, R, G, B) => { let n = 0, x = 0, y = 0; for (let k = 0; k < p.d.length; k += 4) if (Math.abs(p.d[k] - R) < 45 && Math.abs(p.d[k + 1] - G) < 45 && Math.abs(p.d[k + 2] - B) < 45) { n++; x += k / 4 % p.w; y += Math.floor(k / 4 / p.w); } return n > 300 ? [Math.round(x / n), Math.round(y / n)] : null; };
+  try {
+    await wait(900); let p = await look(), at = find(p, 255, 0, 200);
+    if (!at) { r.problem = 'A picture came back, but not of this screen.'; return r; }
+    r.see = true; await call('checkTap', ...at); await wait(900); r.click = hit;
+    if (!hit) { r.problem = 'The tap never reached the button. If the crystal is over it, move it and try again.'; return r; }
+    await wait(1100); p = await look(); at = find(p, 0, 230, 90);
+    if (at) { r.problem = await call('checkType', ...at, TRY) || ''; await wait(500); r.type = i.value === TRY; if (!r.type && !r.problem) r.problem = i.value ? `It typed "${i.value}" instead of "${TRY}".` : 'The typing never reached the field.'; }
+    await wait(1100); await look();
+  } catch (e) { r.problem = r.problem || e.message; } finally { d.close(); d.remove(); }
+  return r;
+}
+const runCheck = async () => { checking = true; proof = null; render(); try { proof = phone() ? await phoneCheck() : await call('check'); if (proof.state) S = proof.state; } catch { /* shown */ } checking = false; render(); };
+function checked() {
+  const r = proof, line = (ok, t) => el('div', { className: 'proof' + (ok ? ' ok' : '') }, el('b', {}, ok ? 'Works' : 'Failed'), t);
+  return [row('Check that it works', S.checked && !r ? `Last time: ${S.checked.see && S.checked.click && S.checked.type ? 'everything worked' : S.checked.problem || 'something failed'}` : 'Krys looks, clicks and types in a practice window, then shows you the proof', el('button', { className: 'btn', disabled: checking, onclick: runCheck }, checking ? 'Checking…' : 'Check')),
+    r && el('div', { className: 'proofs' }, line(r.see, 'Seeing the screen'), line(r.click, phone() ? 'Tapping' : 'Clicking'), line(r.type, 'Typing, English and Hebrew')), r?.problem && el('p', { role: 'status' }, r.problem),
+    r?.jpeg && el('figure', { className: 'seen' }, el('img', { src: 'data:image/jpeg;base64,' + r.jpeg, alt: 'What Krys saw' }), el('figcaption', {}, 'What Krys saw just now'))];
+}
+function reach() {
+  if (S.platform === 'android') return group(null, 'It looks at the screen only when a request needs it, never fills in passwords, and asks before sending, paying or deleting.',
+    toggle('actions', 'Use the phone', 'Media, volume, apps, timers and more'),
+    S.actions && perm(S.perms.screen, 'See and use the screen', S.perms.screen ? null : 'In the list that opens, look for Krys under Installed apps or Downloaded apps', 'Allow', 'screen'),
+    S.actions && !S.perms.screen && row('Greyed out in that list?', 'On its app page, tap the three dots and choose Allow restricted settings', button('App page', () => call('permission', 'app'))),
+    S.actions && S.perms.screen && S.pictures && checked(),
+    S.actions && perm(S.perms.brightness, 'Change brightness', null, 'Allow', 'brightness'), toggle('search', 'Search the web'));
+  return group(null, 'It looks at the screen only when a request needs it, and what it sees goes to the AI you chose. Passwords are always yours to type.',
+    toggle('actions', 'Use the computer', 'Media, volume, apps, links and timers'),
+    S.actions && S.hands && toggle('control', 'See the screen and use mouse and keyboard', S.portal ? 'Your desktop asks for permission the first time: turn on "Allow Remote Interaction", then press Share. Click the crystal to stop' : 'Works through DeskDive. Move the mouse at any time to take over'),
+    S.actions && !S.hands && row('Screen control is missing', 'This build has no DeskDive for your type of processor'),
+    S.actions && S.hands && S.control && checked(),
+    S.actions && S.hands && S.control && lab('Ask me first'),
+    S.actions && S.hands && S.control && picks([['every', 'Before every step'], ['task', 'Once per request'], ['risky', 'Only for risky steps']], S.ask, v => set('ask', v)),
+    S.actions && S.hands && S.control && el('p', { style: 'color:var(--fog);margin-bottom:12px' }, 'Steps that look like sending, paying, deleting or running commands always ask. It recognises them by name, so watch it on anything that matters.'),
+    toggle('search', 'Search the web'));
+}
+function shortcut() {
+  return group(null, null, lab('Keyboard shortcut'), picks([['Control+Alt+Space', 'Ctrl Alt Space'], ['Control+Shift+Space', 'Ctrl Shift Space'], ['F9', 'F9']], S.shortcut, v => set('shortcut', v)),
+    !S.shortcutOk && row('This shortcut is not active', S.wayland ? 'On Wayland, add a shortcut in your desktop settings that runs Krys with --ask' : 'Another app may be using it. Pick a different one'),
+    S.os === 'win32' && toggle('startup', 'Start with Windows'));
+}
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); return !t ? 'Not yet' : m < 1 ? 'Just now' : m < 60 ? `${m} min ago` : new Date(t).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }); };
+const busy = async (b, t, f) => { b.disabled = true; b.textContent = t; try { S = (await f()) || S; } catch { /* shown */ } render(); };
+function together() {
+  const m = S.mind, kids = [];
+  if (m.on) kids.push(row(m.error ? 'Not in sync' : 'In sync', m.error || `Last checked: ${ago(m.at)}`, el('button', { className: 'btn', onclick: e => busy(e.target, 'Syncing…', () => call('syncNow')) }, 'Sync now')),
+    el('div', { className: 'btns', style: 'margin-top:12px' }, button('Disconnect this device', async () => { S = await call('disconnect'); render(); }),
+      el('button', { className: 'btn', onclick: e => e.target.dataset.sure ? busy(e.target, 'Erasing…', () => call('erase')) : (e.target.dataset.sure = 1, e.target.textContent = `Erase from ${m.where} and disconnect all? Press again`) }, 'Erase the synced copy')));
+  else if (S.joining) kids.push(...(/\d/.test(S.joining)
+    ? [lab('Now say yes on a device that already has Krys'), el('div', { className: 'code' }, S.joining), el('p', {}, 'Open Krys there. It asks whether to let this one in, and should show the same number.'),
+      el('div', { className: 'btns' }, button('Cancel', stopGoogle), el('button', { className: 'btn', onclick: e => e.target.dataset.sure ? google(true) : (e.target.dataset.sure = 1, e.target.textContent = 'Erase the old memory for good? Press again') }, 'No other device? Start fresh'))]
+    : [row(S.joining === 'browser' ? (phone() ? 'Choose your Google account' : 'Finish in your browser') : 'Looking for your other devices…', 'This page notices by itself', button('Cancel', stopGoogle))]));
+  else kids.push(el('div', { className: 'btns' }, el('button', { className: 'btn need big', onclick: () => google() }, 'Continue with Google')));
+  return group(null, m.on ? `The same conversations, memories, voice and AI keys on every device you allow. They travel through ${m.where === 'Google' ? 'a hidden folder in your Google Drive' : 'a hidden page in your GitHub account'}, locked so that only your devices can read them.`
+    : 'One Krys on your phone and computers, with the same memory. It keeps a hidden folder in your Google Drive, locked so that only devices you allow can read it.', ...kids);
+}
+const google = async fresh => { try { S = await call('google', fresh); toast(S.mind.on ? 'Connected. Krys is the same here now.' : ''); } catch { /* shown */ } render(); }, stopGoogle = async () => { S = await call('googleCancel'); render(); };
+function memory() {
+  const add = el('input', { ariaLabel: 'Something to remember', dir: 'auto', placeholder: 'Something Krys should always know', onkeydown: e => e.key === 'Enter' && save() });
+  const save = async () => { if (add.value.trim()) { S = await call('remember', add.value.trim()); render(); } };
+  return group('What Krys remembers', S.mind.memories.length ? null : 'Nothing yet. Say "remember that…", or add something here.',
+    ...S.mind.memories.map(x => el('div', { className: 'row' }, el('div', { dir: 'auto' }, x.text, (x.learned || x.before) && el('small', {}, [x.learned && 'Worked out from what you said', x.before && 'Before: ' + x.before].filter(Boolean).join('. '))), el('button', { className: 'btn', ariaLabel: 'Forget: ' + x.text, onclick: async () => { S = await call('forget', x.id); render(); } }, 'Forget'))),
+    el('div', { className: 'field', style: 'margin-top:14px' }, add, button('Add', save)),
+    S.learn !== undefined && toggle('learn', 'Learn from conversations', 'After a few exchanges, your AI picks lasting facts from your own words. It uses one short extra request'),
+    S.mind.history !== undefined && row('Everything said', S.mind.history ? `${S.mind.history} exchange${S.mind.history === 1 ? '' : 's'} Krys can look back at` : 'Nothing yet', S.mind.history ? el('button', { className: 'btn', onclick: e => e.target.dataset.sure ? busy(e.target, 'Erasing…', () => call('wipeHistory')) : (e.target.dataset.sure = 1, e.target.textContent = 'Erase on all devices? Press again') }, 'Erase') : null),
+    row('Conversation', S.mind.turns ? `${S.mind.turns} recent exchange${S.mind.turns === 1 ? '' : 's'} in mind` : 'A fresh start', S.mind.turns ? button('New chat', async () => { S = await call('newChat'); render(); }) : null));
+}
+let add = { server: '', key: '', agent: '', token: '' };
+const RULES = [['changes', 'Before changes'], ['always', 'Every time'], ['never', 'Never']];
+function links() {
+  const box = (k, label, o = {}) => { const i = el(o.tag || 'input', { ariaLabel: label, value: add[k], autocomplete: 'off', spellcheck: false, oninput: () => add[k] = i.value, ...o }); return i; }, pc = !phone();
+  return [group('Tools from other services', (pc ? 'Paste an MCP server\'s JSON, its link, or the command that starts it. If it needs a browser sign-in, use: npx -y mcp-remote and its link. Only add ones you trust: they run with your access.' : 'MCP servers with a web address. Add ones that run as a program on your computer instead.'),
+    ...S.servers.map(s => el('div', { className: 'item' }, row(s.name, s.error || (s.on ? `${s.tools} tool${s.tools === 1 ? '' : 's'}. ${s.where}` : 'Connecting…'), el('button', { className: 'btn', ariaLabel: 'Remove ' + s.name, onclick: async () => { S = await call('removeServer', s.name); render(); } }, 'Remove')),
+      lab('Ask me'), picks(RULES, s.ask, async v => { S = await call('serverRule', s.name, v); render(); }))),
+    S.servers.some(s => s.error) && el('div', { className: 'btns' }, el('button', { className: 'btn', onclick: e => busy(e.target, 'Trying…', () => call('retryServers')) }, 'Try again')),
+    el('div', { className: 'field', style: 'margin-top:14px' }, box('server', 'Server to add', pc ? { tag: 'textarea', rows: 3, placeholder: 'npx -y @modelcontextprotocol/server-filesystem ~/Documents' } : { placeholder: 'https://example.com/mcp' })), !pc && el('div', { className: 'field' }, box('key', 'Key', { type: 'password', placeholder: 'Key, if it needs one' })),
+    el('div', { className: 'btns' }, el('button', { className: 'btn need', onclick: e => busy(e.target, 'Connecting…', async () => { const v = await call('addServer', add.server, add.key); add.server = add.key = ''; return v; }) }, 'Add server'))),
+  pc && group('Command line', 'Krys can write and run any command. You always see the exact text first, except for simple ones that only look, such as listing files.', picks([['off', 'Off'], ['read', 'Ask, except for looking'], ['always', 'Ask every time']], S.cli, v => set('cli', v))),
+  group('Agents Krys can ask', 'Any agent that speaks A2A.', ...S.agents.map(a => el('div', { className: 'item' }, row(a.name, a.about || a.url, el('button', { className: 'btn', ariaLabel: 'Remove ' + a.name, onclick: async () => { S = await call('removeAgent', a.name); render(); } }, 'Remove')), lab('Ask me before sending'), picks([['ask', 'Every time'], ['never', 'Never']], a.ask, async v => { S = await call('agentRule', a.name, v); render(); }))),
+    el('div', { className: 'field', style: 'margin-top:14px' }, box('agent', 'Agent address', { placeholder: 'https://agent.example.com' })), el('div', { className: 'field' }, box('token', 'Agent token', { type: 'password', placeholder: 'Token, if it needs one' })),
+    el('div', { className: 'btns' }, el('button', { className: 'btn need', onclick: e => busy(e.target, 'Finding it…', async () => { const v = await call('addAgent', add.agent, add.token); add.agent = add.token = ''; return v; }) }, 'Add agent'))),
+  pc && group('Agents that can talk to Krys', 'They get answers only. Anything on this computer, or about you, needs your yes on the screen.', toggle('door', 'Let other agents in', S.doorError || (S.door ? S.doorUrl : 'Off')),
+    S.door && S.doorUrl && el('div', { className: 'btns' }, button('Copy address', () => { call('doorCopy', 'url'); toast('Address copied'); }), button('Copy token', () => { call('doorCopy', 'token'); toast('Token copied. Give it only to agents you trust'); }), button('New token', async () => { S = await call('doorNew'); toast('The old token no longer works'); render(); })),
+    S.door && toggle('doorLan', 'Reach it from your home network', 'Off means only programs on this computer. On sends the token unencrypted over your network'), S.door && toggle('doorKnows', 'Share what Krys remembers', 'Agents with the token can ask about you'))];
+}
+function about() {
+  const t = el('textarea', { value: S.about, ariaLabel: 'About you', dir: 'auto', placeholder: 'Your name, how you like answers, details it can use to fill in forms', onchange: () => call('set', 'about', t.value) });
+  return group('About you', 'Sent with every question, to whichever AI is thinking.', t);
+}
+
+const PAGES = {
+  think: { title: 'Thinking', view: who, now: () => { const p = S.providers.find(x => x.id === S.provider); return p.ready ? `${p.name}, ${p.model}` : 'Not set up'; }, icon: 'M12 3.5l7 5.5-7 11.5L5 9zM5 9h14M9.5 9L12 20.5 14.500 9' },
+  voice: { title: 'Voice and character', view: voice, now: () => [['Neutral', 'Female', 'Male'][S.gender], /^(phone|system)$/.test(S.voice) ? (phone() ? "phone's voice" : "computer's voice") : cap(S.voice)].join(', '), icon: 'M4 10v4M8 7v10M12 4v16M16 8v8M20 10.500v3' },
+  look: { title: 'Appearance', view: look, now: () => 'Size, text window' + (phone() ? ', videos' : ''), icon: 'M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6' },
+  reach: { title: 'Abilities', view: reach, now: () => !S.actions ? 'Answers only' : (phone() ? S.perms.screen : S.hands && S.control) ? 'Can see and use the screen' : 'Media, apps and timers', icon: 'M6 3.5l12.500 8-5.500 1.500 3.500 6-2.500 1.500-3.500-6-4.500 3.500z' },
+  links: { title: 'Connections', view: links, now: () => { const n = S.servers.length, a = S.agents.length; return n || a ? [n && `${n} service${n === 1 ? '' : 's'}`, a && `${a} agent${a === 1 ? '' : 's'}`].filter(Boolean).join(', ') : phone() ? 'Services and agents' : 'Services, commands and agents'; }, icon: 'M9 7V3M15 7V3M6.500 7h11v4.500a5.500 5.500 0 0 1-11 0zM12 17v4' },
+  memory: { title: 'Memory', view: () => [about(), memory()], now: () => S.mind.memories.length ? `${S.mind.memories.length} thing${S.mind.memories.length === 1 ? '' : 's'} remembered` : 'About you, and what Krys remembers', icon: 'M6 4h12v16l-6-4-6 4z' },
+  devices: { title: 'Your devices', view: together, now: () => S.mind.on ? (S.mind.error ? 'Not in sync' : 'In sync') : 'Only this one', icon: 'M3 5h12v9H3zM7 18h4M16 9h5v10h-5z' },
+  keys: { title: 'Shortcut and startup', view: shortcut, now: () => S.shortcutOk ? S.shortcut.replace('Control', 'Ctrl').replaceAll('+', ' ') : 'Not active', icon: 'M3 7h18v10H3zM7 14h10M7 10.500h.01M12 10.500h.01M17 10.500h.01', pc: true },
+};
+const icon = d => { const t = document.createElement('template'); t.innerHTML = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; return t.content.firstChild; };
+
+function goto(p) {
+  document.activeElement?.blur(); page = p; render(); (wide.matches ? app : window).scrollTo(0, 0);
+  if (!wide.matches) (p ? document.getElementById('back') : document.querySelector('#nav button'))?.focus({ preventScroll: true });
+}
+window.__back = () => { const d = document.querySelector('dialog[open]'); if (d) { d.close(); return true; } if (page && !wide.matches) { goto(''); return true; } return false; };
+document.getElementById('back').onclick = () => goto('');
+wide.onchange = () => render();
+
+/** What still stands between the user and a working Krys, in the order it matters. */
+function steps() {
+  const p = S.providers.find(x => x.id === S.provider), ask = n => () => call('permission', n);
+  return [...(!p.ready && !S.mind.on ? [[false, 'Continue with Google', 'Brings your Krys from another device, or starts a new one', () => { goto('devices'); google(); }]] : []), [p.ready, 'Give it a mind', 'Choose the AI that thinks for it', () => goto('think')],
+    ...(phone() ? [[S.perms.mic, 'Let it hear you', 'Only after you tap it', ask('mic')], [S.perms.overlay, 'Let it float', 'On top of your other apps', ask('overlay')]] : [])];
+}
+
+function render() {
+  if (!S || drag !== null) return;
+  if (wide.matches && !page) page = 'think';
+  const $ = id => document.getElementById(id), keep = [...document.querySelectorAll('button,input,textarea')].indexOf(document.activeElement), y = [scrollY, app.scrollTop];
+  document.body.dataset.page = page || 'home';
+  const todo = steps().filter(s => !s[0]), ready = !todo.length, go = $('go');
+  $('status').textContent = !ready ? 'Nearly there' : S.running ? 'Krys is up' : phone() ? 'Ready when you are' : 'Krys is hidden';
+  $('hint').textContent = !ready ? '' : S.running ? (phone() ? 'Tap to ask. Hold to type. Drag to move.' : 'Click to ask. Hold to type. Drag to move.') : phone() ? 'It will float over whatever you are doing.' : 'Bring it back here, or with the shortcut.';
+  $('hint').hidden = !$('hint').textContent;
+  go.hidden = !ready;
+  go.textContent = !S.running ? 'Bring it up' : phone() ? 'Put it away' : 'Ask something';
+  go.onclick = () => S.running && !phone() ? call('tryIt') : call('toggle').then(v => { if (v) S = v; render(); });
+  $('setup').replaceChildren(...(S.update ? [el('button', { className: 'step first cut', onclick: e => { const b = e.currentTarget; b.disabled = true; b.querySelector('small').textContent = 'Downloading…'; call('update').catch(() => render()); } }, el('b', {}, 'Update to ' + S.update), el('small', {}, 'Your memory and settings stay'))] : []), ...(ready ? [] : todo.map(([, t, n, f], i) => el('button', { className: 'step' + (i || S.update ? '' : ' first cut'), onclick: f }, el('b', {}, t), el('small', {}, n)))));
+  $('nav').replaceChildren(...Object.entries(PAGES).filter(([, p]) => !p.pc || !phone()).map(([k, p]) => el('button', { ariaCurrent: k === page ? 'page' : 'false', onclick: () => goto(k) }, icon(p.icon), el('span', {}, el('b', {}, p.title), el('small', {}, p.now())))));
+  size(S.size);
+  if (page) { $('title').textContent = PAGES[page].title; app.replaceChildren(...[].concat(PAGES[page].view()).filter(Boolean)); } else app.replaceChildren();
+  scrollTo(0, y[0]); app.scrollTop = y[1];
+  if (keep >= 0) document.querySelectorAll('button,input,textarea')[keep]?.focus({ preventScroll: true });
+}
+host.on((n, v) => { if (n === 'state') { const a = document.activeElement; if (a && /INPUT|TEXTAREA/.test(a.tagName) && a.value) return; S = v; render(); } else if (n === 'sample') stone.set(v); else if (n === 'level') stone.voice = v; else if (n === 'toast') toast(v); });
+call('state').then(v => { S = v; render(); });

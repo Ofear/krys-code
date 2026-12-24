@@ -1,0 +1,98 @@
+{
+  "name": "krys",
+  "productName": "Krys",
+  "version": "2.3.0",
+  "description": "A floating crystal that answers and helps you use your computer",
+  "author": "Ofir <krys@localhost>",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/unit.test.js test/sync.test.js",
+    "dist:linux": "electron-builder --linux",
+    "dist:win": "electron-builder --win"
+  },
+  "dependencies": {
+    "@fontsource-variable/instrument-sans": "5.3.1",
+    "dbus-next": "0.10.2",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.66.1"
+  },
+  "homepage": "https://localhost",
+  "build": {
+    "appId": "dev.ofir.companion",
+    "productName": "Krys",
+    "artifactName": "Krys-${version}-${os}-${arch}.${ext}",
+    "files": [
+      "src/**",
+      "ui/**",
+      "package.json"
+    ],
+    "electronVersion": "45.8.2",
+    "extraResources": [
+      {
+        "from": "licenses",
+        "to": "licenses"
+      }
+    ],
+    "linux": {
+      "target": [
+        "deb",
+        "AppImage"
+      ],
+      "category": "Utility",
+      "icon": "build/icon.png",
+      "executableName": "krys",
+      "extraResources": [
+        {
+          "from": "bin/linux",
+          "to": "bin"
+        }
+      ],
+      "maintainer": "Ofir <krys@localhost>"
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0t64 | libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libsecret-1-0",
+        "libgtk-3-bin",
+        "gstreamer1.0-tools",
+        "gstreamer1.0-pipewire",
+        "gstreamer1.0-plugins-base"
+      ],
+      "fpm": [
+        "--replaces",
+        "companion-crystal",
+        "--conflicts",
+        "companion-crystal"
+      ]
+    },
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "build/icon.png",
+      "signAndEditExecutable": false,
+      "extraResources": [
+        {
+          "from": "bin/win",
+          "to": "bin"
+        }
+      ]
+    },
+    "publish": null,
+    "portable": {
+      "artifactName": "Krys-${version}-windows.exe"
+    }
+  }
+}

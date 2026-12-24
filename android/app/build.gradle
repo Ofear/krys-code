@@ -1,0 +1,18 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'dev.ofir.companion'
+    compileSdk 36
+    defaultConfig { applicationId 'dev.ofir.companion'; minSdk 26; targetSdk 36; versionCode 13; versionName '3.4' }
+    buildFeatures { buildConfig true }
+    buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'rules.pro' } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { abortOnError false }
+}
+configurations { desk }
+dependencies {
+    implementation 'com.google.android.gms:play-services-auth:22.0.0'
+    implementation 'com.squareup.okhttp3:okhttp:5.5.1'
+    desk 'com.squareup.okhttp3:okhttp-jvm:5.5.1'
+    desk 'com.vaadin.external.google:android-json:0.0.20131108.vaadin1'
+}
+tasks.register('desk', Copy) { from configurations.desk; into layout.buildDirectory.dir('desk') } // for the tests that run without a phone
