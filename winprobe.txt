@@ -1,0 +1,14 @@
+as it starts: start NO ANSWER 9095ms stall 138 | see ok 933ms stall 89 | click ok 256ms stall 69
+settings hidden: start ok 682ms stall 94 | see ok 306ms stall 84
+crystal hidden: start ok 697ms stall 139 | see ok 406ms stall 94
+crystal back: start ok 575ms stall 98 | see ok 315ms stall 88
+crystal hidden from capture: start ok 705ms stall 170 | see ok 268ms stall 81
+and shown again: start ok 1133ms stall 136 | see ok 324ms stall 102
+self-check, settings closed: check 7831ms {"see":true,"click":true,"type":true,"jpeg":277944,"problem":""}
+settings back: start ok 575ms stall 88 | see ok 281ms stall 91
+self-check, settings open: check 6664ms {"see":true,"click":true,"type":true,"jpeg":140872,"problem":""}
+again: check 6975ms {"see":true,"click":true,"type":true,"jpeg":141020,"problem":""}
+   err Debugger ending on ws://127.0.0.1:50610/c6a0a31a-0558-4c5c-a654-76daba29f2d1
+For help, see: https://nodejs.org/learn/getting-started/debugging
+
+done
