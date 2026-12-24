@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'dev.ofir.companion'
-    compileSdk 36
+    compileSdk 37
     defaultConfig { applicationId 'dev.ofir.companion'; minSdk 26; targetSdk 36; versionCode 13; versionName '3.4' }
     buildFeatures { buildConfig true }
     buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'rules.pro' } }

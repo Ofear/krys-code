@@ -355,7 +355,7 @@ function view() {
   return { platform: 'desktop', mind: brain.view(), version: app.getVersion(), running: !hidden, provider: p.id, providers: PROVIDERS.map(q => ({ id: q.id, name: q.name, search: q.search, custom: !!q.custom, keyHint: q.keyHint, hasKey: store.hasKey(q.id), model: store.model(q), base: store.base(q), ready: !store.missing(q) })),
     voices: store.voices(), voice: store.voice(), hands: portal || !!divePath(), portal, checked: store.get('checked'), shortcutOk, wayland, os: process.platform,
     ...Object.fromEntries(['about', 'gender', 'style', 'size', 'captions', 'speak', 'follow', 'search', 'actions', 'control', 'ask', 'shortcut', 'startup', 'cli', 'learn', 'door', 'doorLan', 'doorKnows'].map(k => [k, store.get(k)])),
-    servers: mcp.view(), agents: agents.map(a => ({ name: a.name, url: a.url, about: a.about, ask: a.ask || 'ask' })), doorUrl: door?.url || '', doorError, joining };
+    servers: mcp.view(), agents: agents.map(a => ({ name: a.name, url: a.url, about: a.about, ask: a.ask || 'ask' })), doorUrl: door?.url || '', doorError, joining, update };
 }
 function push() { emit(settings, 'state', view()); }
 let signIn = null, lastToken = '', joining = '', letIn = async (name, code) => (await dialog.showMessageBox({ type: 'question', title: 'Krys', message: `Let your ${name} in?`, detail: `It will share this Krys: conversations, memories and AI keys.\n\nMake sure it shows the number ${code}. If you didn't start this, don't allow it.`, buttons: ['Allow', "Don't allow"], defaultId: 1, cancelId: 1, noLink: true, icon: path.join(UI, 'icon.png') })).response === 0;
@@ -426,12 +426,27 @@ const calls = {
   tokenPage() { shell.openExternal('https://github.com/settings/tokens/new?scopes=gist&description=Krys'); },
   async check() { const r = await selfCheck(); return { ...r, state: view() }; },
   toggle() { setHidden(!hidden); return view(); },
+  update() { if (!update) throw new Error('Krys is up to date.'); quitting = true; setImmediate(() => updater.quitAndInstall(true, true)); },
   tryIt() { if (hidden) setHidden(false); listen(); },
 };
 ipcMain.handle('call', async (e, n, ...a) => {
   if (!Object.hasOwn(calls, n)) return { error: 'Unknown' };
   try { return { value: await calls[n](...a) }; } catch (err) { return { error: err.message }; }
 });
+
+// ---- updates ----
+
+/** Looks for a newer Krys twice a day, fetches it quietly, and installs it when the user agrees or quits. */
+let update = '', updater = null;
+function watchUpdates() {
+  if (!app.isPackaged) return;
+  try {
+    updater = require('electron-updater').autoUpdater; updater.logger = null; updater.autoInstallOnAppQuit = process.platform === 'win32'; // a .deb asks for the password, so only when the user presses Update
+    if (process.env.KRYS_UPDATE_FEED?.startsWith('http://127.0.0.1:')) updater.setFeedURL({ provider: 'generic', url: process.env.KRYS_UPDATE_FEED });
+    updater.on('update-downloaded', i => { update = i.version; push(); }); updater.on('error', () => {});
+    const look = () => updater.checkForUpdates().catch(() => {}); setTimeout(look, 8000); setInterval(look, 12 * 36e5);
+  } catch { updater = null; }
+}
 
 // ---- tray, shortcut, start ----
 
@@ -451,7 +466,7 @@ app.whenReady().then(() => {
   store = new Store(app.getPath('userData'), test ? { isEncryptionAvailable: () => true, encryptString: s => Buffer.from(s), decryptString: b => b.toString() } : safeStorage);
   store.dropUnreadableKeys();
   brain = new Brain({ file: path.join(app.getPath('userData'), 'mind'), store, device: process.platform === 'win32' ? 'Windows PC' : 'Linux PC', base: test ? process.env.COMPANION_TEST_GIST || 'http://127.0.0.1:9' : undefined, onChange: push });
-  brain.pull(); setInterval(() => brain.pull(), 60000); setInterval(meetDevices, test ? 200 : 10000); loadConnections(); openDoor();
+  brain.pull(); setInterval(() => brain.pull(), 60000); setInterval(meetDevices, test ? 200 : 10000); loadConnections(); openDoor(); watchUpdates();
   session.defaultSession.setPermissionRequestHandler((wc, perm, done) => done(perm === 'media' && wc === crystal?.webContents));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media' && wc === crystal?.webContents);
   crystal = overlay('crystal.html', store.get('size'), store.get('size')); caption = overlay('caption.html', 380, 120);

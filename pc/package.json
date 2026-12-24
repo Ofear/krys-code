@@ -1,7 +1,7 @@
 {
   "name": "krys",
   "productName": "Krys",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "A floating crystal that answers and helps you use your computer",
   "author": "Ofir <krys@localhost>",
   "license": "UNLICENSED",
@@ -16,6 +16,7 @@
   "dependencies": {
     "@fontsource-variable/instrument-sans": "5.3.1",
     "dbus-next": "0.10.2",
+    "electron-updater": "6.8.11",
     "ws": "8.23.4"
   },
   "devDependencies": {
@@ -23,11 +24,11 @@
     "electron-builder": "26.18.0",
     "playwright-core": "1.66.1"
   },
-  "homepage": "https://localhost",
+  "homepage": "https://ofear.github.io/krys/",
   "build": {
     "appId": "dev.ofir.companion",
     "productName": "Krys",
-    "artifactName": "Krys-${version}-${os}-${arch}.${ext}",
+    "artifactName": "Krys-${os}-${arch}.${ext}",
     "files": [
       "src/**",
       "ui/**",
@@ -54,7 +55,7 @@
           "to": "bin"
         }
       ],
-      "maintainer": "Ofir <krys@localhost>"
+      "maintainer": "Ofir <ofear123@gmail.com>"
     },
     "deb": {
       "depends": [
@@ -79,10 +80,9 @@
     },
     "win": {
       "target": [
-        "portable"
+        "nsis"
       ],
       "icon": "build/icon.png",
-      "signAndEditExecutable": false,
       "extraResources": [
         {
           "from": "bin/win",
@@ -90,9 +90,17 @@
         }
       ]
     },
-    "publish": null,
-    "portable": {
-      "artifactName": "Krys-${version}-windows.exe"
+    "publish": {
+      "provider": "github",
+      "owner": "Ofear",
+      "repo": "krys"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Krys-Setup.${ext}",
+      "deleteAppDataOnUninstall": false,
+      "shortcutName": "Krys"
     }
   }
 }
