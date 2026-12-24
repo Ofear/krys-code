@@ -3,7 +3,7 @@ const fs = require('node:fs'), path = require('node:path');
 const { PROVIDERS, checkBase, byId } = require('./providers');
 const FEMALE = ['marin', 'coral', 'sage', 'shimmer', 'alloy'], MALE = ['cedar', 'ash', 'ballad', 'echo', 'verse'];
 const DEFAULTS = { provider: 'openai', about: '', gender: 0, voice: 'system', style: 0, size: 150, captions: true, speak: true, follow: false, talk: 'live', liveVoice: '',
-  search: true, actions: true, control: true, ask: 'task', cli: 'read', learn: true, door: false, doorLan: false, doorKnows: false, reach: false, screenToken: '', checked: null, shortcut: 'Control+Alt+Space', startup: false };
+  search: true, actions: true, control: true, ask: 'task', cli: 'read', learn: true, door: false, doorLan: false, doorKnows: false, helper: false, reach: false, night: 3, guess: true, screenToken: '', checked: null, shortcut: 'Control+Alt+Space', startup: false };
 /** Settings in one JSON file; keys go through the system keychain. */
 class Store {
   constructor(dir, safe) {

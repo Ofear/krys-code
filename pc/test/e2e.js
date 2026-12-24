@@ -11,7 +11,7 @@ let bad = 0; const ok = (b, n) => { console.log((b ? 'PASS ' : 'FAIL ') + n); if
   await new Promise(r => s.on('listening', r));
   const data = fs.mkdtempSync('/tmp/cd-'), gist = await require('./gist-mock')();
   { const { Mind } = require('../src/mind'), { Sync } = require('../src/sync'), m = new Mind(); m.add('What is my code word?', 'Papaya.', 'phone'); m.remember('Likes Turkish coffee'); await Sync.connect('ghp_test', 'correct horse battery staple', m, gist.url); }
-  fs.writeFileSync(data + '/settings.json', JSON.stringify({ provider: 'openai', model_openai: 'gpt-6.1-terra', keys: { openai: Buffer.from('k').toString('base64') }, speak: false, learn: false, gender: 1, size: 150, x: 1040, y: 60 }));
+  fs.writeFileSync(data + '/settings.json', JSON.stringify({ provider: 'openai', model_openai: 'gpt-6.1-terra', keys: { openai: Buffer.from('k').toString('base64') }, speak: false, learn: false, guess: false, gender: 1, size: 150, x: 1040, y: 60 }));
   const app = await _electron.launch({ args: ['.', '--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], env: { ...process.env, COMPANION_TEST: '1', COMPANION_DATA: data, COMPANION_TEST_GIST: gist.url, COMPANION_TEST_API: 'http://127.0.0.1:' + s.address().port } });
   app.process().stderr.on('data', d => /Error|error:/.test(d) && !/dbus|gpu|vaapi|gl_|GLES|libnotify|StatusNotifier/i.test(d) && console.log('  err', String(d).slice(0, 200)));
   await sleep(3500); shot('up');

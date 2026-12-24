@@ -55,6 +55,10 @@ async function brightness(level) {
   return 'This screen does not allow it. External monitors usually have to be changed with their own buttons.';
 }
 
+/** What they are now, so a change can be undone. Null where the system doesn't tell. */
+async function level() { if (win) return null; const { ok, out } = await run('wpctl', ['get-volume', '@DEFAULT_AUDIO_SINK@']), m = ok && /Volume: ([\d.]+)/.exec(out); return m ? Math.round(+m[1] * 100) : null; }
+async function light() { if (win) return null; try { const d = '/sys/class/backlight', x = path.join(d, fs.readdirSync(d)[0]); return Math.round(100 * fs.readFileSync(path.join(x, 'brightness'), 'utf8') / fs.readFileSync(path.join(x, 'max_brightness'), 'utf8')); } catch { return null; } }
+
 let cache = null;
 async function apps() {
   if (cache && Date.now() - cache.at < 300000) return cache.list;
@@ -93,4 +97,4 @@ async function openApp(want) {
   p.unref();
   return ok ? { text: `Opened ${a.name}.`, opened: true } : { text: 'This system has no way to start apps by name (gtk-launch is missing). Use the screen instead.' };
 }
-module.exports = { media, volume, brightness, openApp, match, apps };
+module.exports = { media, volume, brightness, openApp, match, apps, level, light };

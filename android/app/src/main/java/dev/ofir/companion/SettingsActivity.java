@@ -101,6 +101,12 @@ public final class SettingsActivity extends Activity {
                 return;
             }
             case "hear": hear(a.getString(0)); reply(id, null, null); return;
+            case "undo": later2(id, new Give() { public Object get() throws Exception { String t = PhoneTools.receipts(SettingsActivity.this).undo(a.getString(0)); return new JSONObject().put("text", t).put("state", state()); } }); return;
+            case "dropItem": brain.mind.drop(a.getString(0)); brain.changed(); reply(id, state(), null); return;
+            case "dropNews": { JSONArray l = CompanionService.news(prefs.sp), o = new JSONArray(); for (int i = 0; i < l.length(); i++) if (l.getJSONObject(i).optLong("t") != a.optLong(0)) o.put(l.get(i)); prefs.sp.edit().putString("news", o.toString()).apply(); reply(id, state(), null); return; }
+            case "copy": ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Krys", a.getString(0))); reply(id, null, null); return;
+            case "teachMe": if (!CompanionService.running) { reply(id, null, "Bring Krys up first"); return; } startService(new Intent(this, CompanionService.class).setAction("TEACH").putExtra("name", a.getString(0))); reply(id, null, null); moveTaskToBack(true); return;
+            case "release": Notices.hold(this, 0, new ArrayList<String>()); reply(id, state(), null); return;
             case "dropPermit": PhoneTools.permits(this).drop(a.getString(0)); reply(id, state(), null); return;
             case "phoneVoices": phoneVoices(id, a.getString(0)); return;
             case "pickPhoneVoice": prefs.sp.edit().putString("phoneVoice_" + a.getString(0), a.getString(1)).apply(); reply(id, null, null); return;
@@ -270,6 +276,8 @@ public final class SettingsActivity extends Activity {
         brain.pull();
         startActivity(new Intent(this, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP));
     }
+    private interface Give { Object get() throws Exception; }
+    private void later2(final int id, final Give g) { new Thread(new Runnable() { public void run() { try { reply(id, g.get(), null); } catch (Exception e) { reply(id, null, e.getMessage()); } } }).start(); }
     private interface Job { void run() throws Exception; }
     private void later(final int id, final Job j) {
         new Thread(new Runnable() { public void run() {
@@ -279,10 +287,10 @@ public final class SettingsActivity extends Activity {
 
     private static Provider provider(String id) { for (Provider p : Provider.ALL) if (p.id.equals(id)) return p; return Provider.ALL[0]; }
 
-    private static final List<String> BOOLS = Arrays.asList("speak", "captions", "follow", "search", "actions"), INTS = Arrays.asList("style", "size", "video", "lang");
+    private static final List<String> BOOLS = Arrays.asList("speak", "captions", "follow", "search", "actions"), INTS = Arrays.asList("style", "size", "video", "lang", "night");
     private void set(String k, Object v) {
         SharedPreferences.Editor e = prefs.sp.edit();
-        if (BOOLS.contains(k) || k.equals("reach")) e.putBoolean(k, (Boolean) v).apply();
+        if (BOOLS.contains(k) || k.equals("reach") || k.equals("guess") || k.equals("whisper")) e.putBoolean(k, (Boolean) v).apply();
         else if (INTS.contains(k)) e.putInt(k, ((Number) v).intValue()).apply();
         else if (k.equals("gender")) prefs.setGender(((Number) v).intValue());
         else if (k.equals("provider") || k.equals("voice") || k.equals("talk") || k.equals("liveVoice") || k.equals("about") || k.matches("(model|base)_[a-z]+")) { e.putString(k, ((String) v).trim()).apply(); if (k.startsWith("model_")) prefs.touch(k, System.currentTimeMillis()); }
@@ -297,7 +305,10 @@ public final class SettingsActivity extends Activity {
                 .put("voices", new JSONArray(Arrays.asList(prefs.voiceChoices()))).put("voice", prefs.voice()).put("talk", prefs.talk()).put("liveVoice", prefs.liveVoice()).put("liveVoices", new JSONArray(Arrays.asList(prefs.liveVoices()))).put("gender", prefs.gender()).put("style", prefs.style())
                 .put("size", prefs.size()).put("video", prefs.video()).put("about", prefs.about()).put("lang", prefs.auto() || prefs.sp.getInt("lang", 0) != 3 ? prefs.sp.getInt("lang", 0) : 0)
                 .put("perms", new JSONObject().put("mic", checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
-                        .put("overlay", Settings.canDrawOverlays(this)).put("screen", ScreenService.live != null).put("brightness", Settings.System.canWrite(this)));
+                        .put("overlay", Settings.canDrawOverlays(this)).put("screen", ScreenService.live != null).put("brightness", Settings.System.canWrite(this)).put("notices", Notices.on(this)).put("calendar", checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED));
+        long until = prefs.sp.getLong("holdUntil", 0);
+        s.put("life", Life.view(brain.mind)).put("receipts", PhoneTools.receipts(this).view(80)).put("judged", PhoneTools.judge(this).view()).put("news", CompanionService.news(prefs.sp)).put("night", prefs.sp.getInt("night", 3)).put("guess", prefs.on("guess", true)).put("whisper", prefs.on("whisper", true))
+                .put("hold", until > System.currentTimeMillis() ? new JSONObject().put("until", until).put("n", Notices.count()).put("list", Notices.list()) : JSONObject.NULL);
         JSONArray sv = new JSONArray(), ag = new JSONArray();
         Links l = PhoneTools.links(this);
         for (Links.Server x : new ArrayList<>(l.servers)) sv.put(new JSONObject().put("name", x.name).put("where", x.url).put("ask", x.ask).put("tools", x.tools.size()).put("error", x.error).put("on", x.ready));
@@ -346,6 +357,8 @@ public final class SettingsActivity extends Activity {
         else if (what.equals("brightness")) startActivity(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, me));
         else if (what.equals("app")) startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, me));
         else if (what.equals("screen")) openAccessibility();
+        else if (what.equals("notices")) startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));
+        else if (what.equals("calendar")) requestPermissions(new String[]{Manifest.permission.READ_CALENDAR}, 2);
     }
 
     /** Goes as close to Krys's own switch as this phone allows: its page, then the installed services list, then the main page. */

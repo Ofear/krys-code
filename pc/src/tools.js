@@ -1,6 +1,6 @@
 'use strict';
 const cli = require('./cli'), guard = require('./guard'), system = require('./system');
-const permit = require('./permit'), { sleep } = require('./deskdive');
+const permit = require('./permit'), life = require('./life'), meet = require('./meet'), { sleep } = require('./deskdive');
 const s = d => ({ type: 'string', description: d }), i = d => ({ type: 'integer', description: d }), b = d => ({ type: 'boolean', description: d });
 const T = (name, description, properties = {}, required = []) => ({ name, description, parameters: { type: 'object', properties, required } });
 const WHAT = 'The exact words on the thing you are clicking, or a plain description if it has none';
@@ -11,6 +11,13 @@ const memory = [
   T('forget', 'Remove a memory by its id.', { id: s('The id in brackets') }, ['id']),
 ];
 const standing = T('always_allow', 'Only when the user says you may always do something without asking, or to stop asking about it. The app shows them exactly what they would allow. Paying, deleting, installing, publishing and passwords can never be allowed for good.', { action: { type: 'string', enum: ['send', 'save', 'mouse_and_keyboard'], description: 'send: sending messages in one app. save: saving in one app. mouse_and_keyboard: ordinary clicks and typing for what the user asks' }, app: s('Which app or web site, for send and save') }, ['action']);
+const second = [
+  ...life.specs,
+  T('find_time', 'Agree on a time with someone who also has Krys, without either side seeing the other\'s calendar. open: give the user\'s free half-hour starts and get a code to send them. answer: the user pasted an opening code; give the user\'s free times and get a code to send back. finish: the user pasted the reply; get the times that suit both. Ask the user for their free times or read them from a connected calendar; never guess them.', { step: { type: 'string', enum: ['open', 'answer', 'finish'], description: 'Which step' }, times: { type: 'array', items: { type: 'string' }, description: 'Free half-hour starts, local YYYY-MM-DDTHH:MM, at most 48. For open and answer' }, code: s('The code that was pasted. For answer and finish') }, ['step']),
+  T('what_i_did', 'List what you did on this device lately, with ids for undo.'),
+  T('undo', 'Take back something you did. Without an id, the last thing that can be taken back.', { id: s('Its id') }),
+  T('teach_me', 'Only when the user wants to show you how to do something. You then watch the screen until they click the crystal, and keep the steps as a routine.', { name: s('A short name for the routine') }, ['name']),
+], WRITES = new Set(['note_promise', 'note_decision', 'decision_outcome', 'watch_for', 'do_tonight', 'done_with']), QUIET = new Set(['recall', 'run_command', 'find_tools', 'use_tool']);
 function specs(hands, actions = true) {
   if (!actions) return memory;
   const list = [
@@ -38,31 +45,71 @@ function specs(hands, actions = true) {
 
 /** Runs the model's requests for one question. host: { confirm, status, hideForLook, letThrough, hide, timer, openLink, clipboard, copy } */
 class Tools {
-  constructor({ dive, host, ask = 'task', signal, question = '', actions = true, mcp = null, commands = 'off', agents = [], permits = null, words = question, devices = [] }) {
-    Object.assign(this, { dive, host, ask, signal, question, commands, agents, permits, words, devices });
+  constructor({ dive, host, ask = 'task', signal, question = '', actions = true, mcp = null, commands = 'off', agents = [], permits = null, words = question, devices = [], self = null, receipts = null, quiet = false }) {
+    Object.assign(this, { dive, host, ask, signal, question, commands, agents, permits, words, devices, self, receipts, quiet });
     this.specs = specs(!!dive, actions); if (actions && permits && dive) this.specs.push(standing);
     if (devices.length) this.specs.push(T('use_device', `Do something on another of the user's own devices: ${devices.join(', ')}. The Krys there sees its screen, uses its apps and reports back. Use it whenever they ask for something on that device.`, { device: { type: 'string', enum: devices, description: 'Which one' }, task: s('The whole request in plain words, with every detail needed; it knows nothing of this conversation') }, ['device', 'task'])); this.extra = actions && mcp ? mcp.specs() : []; this.okay = new Set();
     if (actions && commands !== 'off') this.specs.push(T('run_command', `Run a ${process.platform === 'win32' ? 'PowerShell' : 'bash'} command on the user's computer and read what it prints. Any installed program works. The user sees the exact command. Nothing can be typed into it while it runs.`, { command: s('The whole command'), why: s('What it does, in a few plain words'), folder: s('Where to run it; the home folder if left out') }, ['command', 'why']));
     if (actions && agents.length) this.specs.push(T('ask_agent', 'Ask another AI agent and wait for its reply. Send only what it needs. Agents: ' + agents.map(a => `${a.name}${a.about ? ` (${a.about.slice(0, 160)})` : ''}`).join('; '), { agent: { type: 'string', enum: agents.map(a => a.name), description: 'Which one' }, message: s('What to say to it') }, ['agent', 'message']));
+    if (self) this.specs.push(...second.filter(t => (t.name !== 'teach_me' || dive && host.teach) && (receipts || !/^(undo|what_i_did)$/.test(t.name))));
+    if (quiet) this.extra = this.extra.filter(x => x.tool.annotations?.readOnlyHint === true && (x.server.c.ask || 'changes') !== 'always');
     this.many = this.extra.length > 40; // a long list costs time and money on every question, so it is looked up instead
     if (this.many) this.specs.push(T('find_tools', `Find tools from the user's connected services: ${[...new Set(this.extra.map(x => x.server.name))].join(', ')}. Returns names and arguments for use_tool.`, { query: s('What you want to do') }, ['query']), T('use_tool', 'Use a tool that find_tools returned.', { name: s('Its exact name'), arguments: { type: 'object', description: 'Its arguments' } }, ['name', 'arguments']));
-    else this.specs.push(...this.extra.map(({ name, description, parameters }) => ({ name, description, parameters }))); this.sawScreen = false; this.allowed = false;
+    else this.specs.push(...this.extra.map(({ name, description, parameters }) => ({ name, description, parameters }))); this.sawScreen = false; this.allowed = false; this.offer = null;
+    if (quiet) this.specs = this.specs.filter(t => QUIET.has(t.name) || this.extra.some(x => x.name === t.name));
   }
 
   async run(name, a) {
-    try { const r = await this.act(name, a || {}); return typeof r === 'string' ? { text: r } : r; }
+    try {
+      a ||= {}; const back = await this.before(name, a), r = await this.act(name, a), out = typeof r === 'string' ? { text: r } : r;
+      if (this.receipts && !/^(NOT done|The user said no|The user has to|That (didn't|kind|is|can't)|There (is|was) no|Say |Look before|It FAILED|YOU CANNOT|Passwords|No )/i.test(out.text)) { const w = this.told(name, a); if (w) this.receipts.add(w, { back: typeof back === 'function' ? back(out) : back, asked: this.how || '', q: this.words }); } this.how = '';
+      return out;
+    }
     catch (e) { if (this.signal?.aborted) throw e; return { text: "That didn't work: " + e.message }; }
+  }
+
+  /** What it takes to go back, noted before the change. */
+  async before(name, a) {
+    if (!this.receipts) return null; const mind = this.self?.mind;
+    if (name === 'volume') { const v = await system.level(); return v === null ? null : { way: 'volume', value: v }; }
+    if (name === 'brightness') { const v = await system.light(); return v === null ? null : { way: 'brightness', value: v }; }
+    if (name === 'copy_text') { const v = await this.host.clipboard?.().catch?.(() => null); return typeof v === 'string' ? { way: 'clipboard', value: v } : null; }
+    if (mind && (name === 'remember' || name === 'forget')) { const was = mind.memories().map(m => ({ ...m })); return () => ({ way: 'memory', value: was.filter(o => { const n = mind.memories().find(m => m.id === o.id); return !n || n.x !== o.x; }).map(o => ({ id: o.id, x: o.x, w: o.w })).concat(mind.memories().filter(m => !was.some(o => o.id === m.id)).map(m => ({ id: m.id, x: '' }))) }); }
+    if (mind && (WRITES.has(name) || name === 'teach_me')) { const was = JSON.parse(JSON.stringify(mind.items())); return () => ({ way: 'life', value: was.filter(o => JSON.stringify(mind.item(o.id)) !== JSON.stringify(o)).concat(mind.items().filter(x => !was.some(o => o.id === x.id)).map(x => ({ id: x.id, none: 1 }))) }); }
+    if (name === 'always_allow') { const was = this.permits?.list().map(p => p.key) || []; return () => ({ way: 'permit', value: this.permits.list().map(p => p.key).filter(k => !was.includes(k)) }); }
+    return null;
+  }
+  /** One plain sentence for the list of what was done; '' for things that only look. */
+  told(name, a) {
+    const c = (v, n = 90) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n), app = a.app ? ` in ${c(a.app, 40)}` : '';
+    switch (name) {
+      case 'volume': return a.level !== undefined ? `Set the volume to ${a.level}%` : `Changed the volume by ${a.change}%`; case 'brightness': return `Set the brightness to ${a.level}%`; case 'media': return `Pressed ${a.action} on what was playing`; case 'open_app': return `Opened ${c(a.name)}`; case 'open_link': return `Opened ${c(a.url, 160)}`; case 'set_timer': return `Started a timer${a.label ? `: ${c(a.label)}` : ''}`; case 'copy_text': return `Copied “${c(a.text, 60)}”`;
+      case 'click': return `Clicked “${c(a.what)}”${app}`; case 'drag': return `Dragged ${c(a.what)}${app}`; case 'type_text': return `Typed “${c(a.text, 120)}”${app}`; case 'press_keys': return `Pressed ${this.keys(a).join('+')}${app}`; case 'run_command': return cli.reads(String(a.command || '')) ? '' : `Ran ${c(a.command, 200)}`;
+      case 'remember': return `Remembered: ${c(a.fact, 160)}`; case 'forget': return 'Forgot something it remembered'; case 'note_promise': return `Kept your promise: ${c(a.what, 140)}`; case 'note_decision': return `Kept your decision: ${c(a.what, 140)}`; case 'watch_for': return `Started watching for: ${c(a.what, 140)}`; case 'do_tonight': return `Put on tonight's list: ${c(a.task, 140)}`; case 'done_with': return 'Took something off your lists';
+      case 'use_device': return `Asked your ${c(a.device)}: ${c(a.task, 140)}`; case 'ask_agent': return `Wrote to ${c(a.agent)}: ${c(a.message, 140)}`; case 'always_allow': return `Was allowed to act without asking: ${c(a.action)}${app}`;
+    }
+    const t = this.extra.find(x => x.name === (name === 'use_tool' ? a.name : name)); return t && t.tool.annotations?.readOnlyHint !== true ? `Used ${t.server.name}: ${t.tool.title || t.tool.name}` : '';
   }
 
   /** Asks the user, unless they have said this kind of thing may always be done and it is what they just asked for. */
   async may(show, scope) {
-    if (scope && this.permits?.ok(scope, this.words)) { this.host.status(`Going ahead: you always allow ${scope.label}.`); return true; }
-    const v = await this.host.confirm(show, this.permits && scope ? scope.label : ''); if (v === 'always' && scope && this.permits) this.permits.add(scope);
+    if (scope && this.permits?.ok(scope, this.words)) { this.host.status(`Going ahead: you always allow ${scope.label}.`); this.how = 'You always allow this'; return true; }
+    const judge = scope && scope.kind !== 'run' && this.permits && this.host.judge, g = judge ? judge.start(scope, show) : null, v = await this.host.confirm(show, this.permits && scope ? scope.label : ''); if (v) this.how = 'You said yes';
+    if (judge) judge.end(scope, show, v, g).then(o => { if (o) this.offer = { scope, text: o }; }, () => {}); if (v === 'always' && scope && this.permits) this.permits.add(scope);
     return !!v;
   }
 
   async act(name, a) {
     if (!this.specs.some(t => t.name === name)) return 'That is switched off in the settings.';
+    if (this.quiet && name === 'run_command' && !cli.reads(String(a.command || ''))) return 'Nobody is there to allow that now. Only looking is possible.';
+    if (this.self) {
+      if (WRITES.has(name) && this.sawScreen && !await this.host.confirm(`${this.told(name, a) || 'Change your lists'}?`)) return 'The user said no.';
+      const done = await life.run(name, a, this.self); if (done !== undefined) { if (WRITES.has(name)) this.self.changed(); return done; }
+      if (name === 'what_i_did') { const l = this.receipts.view().slice(0, 25); return l.length ? l.map(x => `[${x.id}] ${life.day(x.t)}: ${x.what}${x.undone ? ' (undone)' : x.can ? ' (can be undone)' : ''}`).join('\n') : 'Nothing yet.'; }
+      if (name === 'undo') return this.receipts.undo(String(a.id || '').trim() || undefined);
+      if (name === 'teach_me') { if (!String(a.name || '').trim()) return 'Give it a short name.'; this.host.teach(String(a.name).trim().slice(0, 60)); return 'Watching starts as soon as you finish. Say only: show me, and click me when you are done.'; }
+      if (name === 'find_time') return this.time(a);
+    }
     switch (name) {
       case 'remember': // text on a screen must not be able to plant a lasting memory
         if (this.sawScreen && !await this.host.confirm(`Remember this? "${String(a.fact || '').slice(0, 300)}"`)) return 'The user said no.';
@@ -123,6 +170,13 @@ class Tools {
     try { why = await this.dive.act(action, this.signal); } finally { await this.host.letThrough(false); } }
     if (why && /Stop here/.test(why)) return why;
     return this.after(why ? 'NOT done: ' + why : 'Sent.', why ? 100 : wait);
+  }
+
+  async time(a) {
+    const kept = this.self.meets, fmt = l => l.map(t => new Date(t).toLocaleString('en-US', { weekday: 'long', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })).join('; ');
+    if (a.step === 'open') { const { code, keep } = meet.start(a.times || []); kept.set({ ...kept.get(), [keep.id]: { ...keep, t: Date.now() } }); await this.host.copy(code); return `The code is on the clipboard, to paste into any chat. The other person gives it to their Krys and sends back what it says. It reveals none of the user's times. Tell the user that. Code: ${code}`; }
+    if (a.step === 'answer') { if (!await this.host.confirm(`Compare your free times with theirs?\nThey will learn only which of the times they offered also suit you.`)) return 'The user said no.'; const { code } = meet.answer(a.code || '', a.times || []); await this.host.copy(code); return `The reply is on the clipboard, to send back. The other person's Krys then sees the times that suit both, and nothing else. Code: ${code}`; }
+    const id = meet.read(a.code || '').id, k = kept.get()[id]; if (!k) return 'This reply belongs to a question that was not asked from this device.'; const both = meet.finish(a.code, k); return both.length ? `Times that suit both: ${fmt(both)}. Suggest the best one, and offer to write the message.` : 'No time suits both. Offer to try more times.';
   }
 
   /** A connected service. Its own claim to be read-only counts only while nothing it could be tricked by has been read elsewhere. */

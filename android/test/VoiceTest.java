@@ -8,7 +8,7 @@ public class VoiceTest {
   static void text(OutputStream o,JSONObject j)throws Exception{send(o,0x81,j.toString().getBytes("UTF-8"));}
   static void serve(Socket s)throws Exception{DataInputStream in=new DataInputStream(s.getInputStream());OutputStream o=s.getOutputStream();String k="";StringBuilder l=new StringBuilder();
     while(true){int c=in.read();if(c=='\n'){String h=l.toString().trim();l.setLength(0);if(h.isEmpty())break;if(h.startsWith("Sec-WebSocket-Key:"))k=h.substring(18).trim();if(h.startsWith("Authorization:"))auth=h;}else l.append((char)c);}
-    if(mode.equals("401")){byte[] b="{\"error\":{\"message\":\"bad key\"}}".getBytes();o.write(("HTTP/1.1 401 Unauthorized\r\nContent-Length: "+b.length+"\r\n\r\n").getBytes());o.write(b);o.flush();return;}
+    if(mode.equals("401")){byte[] b="{\"error\":{\"message\":\"bad key\"}}".getBytes();o.write(("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: "+b.length+"\r\n\r\n").getBytes());o.write(b);o.flush();return;}
     String acc=java.util.Base64.getEncoder().encodeToString(java.security.MessageDigest.getInstance("SHA-1").digest((k+"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").getBytes()));
     o.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nsec-websocket-accept: "+acc+"\r\n\r\n").getBytes());o.flush();text(o,new JSONObject().put("type","session.created"));int n=0;
     while(true){int a=in.readUnsignedByte();long q=in.readUnsignedByte()&127;if(q==126)q=in.readUnsignedShort();else if(q==127)q=in.readLong();byte[] m=new byte[4],d=new byte[(int)q];in.readFully(m);in.readFully(d);for(int i=0;i<d.length;i++)d[i]^=m[i&3];

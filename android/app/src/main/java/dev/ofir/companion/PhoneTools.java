@@ -26,7 +26,14 @@ final class PhoneTools implements ChatClient.Tools {
         void clearScreen(boolean hide);       // takes the crystal's windows out of the way for a moment
         void hideCrystal(int minutes);        // 0: until the video stops
         void readAloud();
+        /** Asks the user's AI as the user a year from now. */
+        String future(String question) throws Exception;
+        void teach(String name);
+        /** What the AI privately thinks the user will answer; null when it can't tell. */
+        Boolean guess(String question, JSONArray past);
+        void offer(Permits.Scope s, String text);
     }
+    boolean quiet; // background work: looking only, and nobody to ask
 
     private final Context c;
     private final Host host;
@@ -47,18 +54,46 @@ final class PhoneTools implements ChatClient.Tools {
         final Prefs p = new Prefs(c);
         return new Permits(new Permits.Store() { public String get() { return p.sp.getString("permits", ""); } public void set(String v) { p.sp.edit().putString("permits", v).apply(); } });
     }
+    static Permits.Store text(final Context c, final String k) { final Prefs p = new Prefs(c); return new Permits.Store() { public String get() { return p.sp.getString(k, ""); } public void set(String v) { p.sp.edit().putString(k, v).apply(); } }; }
+    private static Receipts receipts;
+    /** What was done on this phone, kept encrypted. */
+    static synchronized Receipts receipts(final Context c) {
+        if (receipts != null) return receipts;
+        final Prefs p = new Prefs(c);
+        return receipts = new Receipts(new Permits.Store() { public String get() { return p.secret("receipts"); } public void set(String v) { try { p.setSecret("receipts", v); } catch (Exception e) { /* stays in memory */ } } }, new Receipts.Way() { public void back(String way, Object v) throws Exception {
+            if (way.equals("volume")) ((AudioManager) c.getSystemService(Context.AUDIO_SERVICE)).setStreamVolume(AudioManager.STREAM_MUSIC, ((Number) v).intValue(), AudioManager.FLAG_SHOW_UI);
+            else if (way.equals("brightness")) Settings.System.putInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, ((Number) v).intValue());
+            else if (way.equals("permit")) permits(c).drop(String.valueOf(v));
+            else { JSONArray l = (JSONArray) v; for (int i = 0; i < l.length(); i++) Brain.get(c).mind.restore(l.getJSONObject(i), way.equals("memory")); Brain.get(c).changed(); }
+        } });
+    }
+    static Keeper.Judge judge(Context c) { return new Keeper.Judge(text(c, "judged")); }
+
     private boolean yes(String q) { return host.confirm(q, "") > 0; }
     /** Asks, unless the user has said this kind of thing may always be done and it is what they just asked for. */
-    private boolean may(String q, Permits.Scope s) {
+    private String how = "";
+    private boolean may(final String q, Permits.Scope s) {
         if (!standing) s = null;
-        if (s != null && permits.ok(s, words)) { host.status("Going ahead: you always allow " + s.label + "."); return true; }
-        int v = host.confirm(q, s == null ? "" : s.label);
+        if (s != null && permits.ok(s, words)) { host.status("Going ahead: you always allow " + s.label + "."); how = "You always allow this"; return true; }
+        final Permits.Scope sc = s;
+        final java.util.concurrent.FutureTask<Boolean> g = new java.util.concurrent.FutureTask<>(new java.util.concurrent.Callable<Boolean>() { public Boolean call() { return host.guess(q, judge(c).past(sc.key)); } });
+        if (s != null && new Prefs(c).on("guess", true)) new Thread(g).start();
+        final int v = host.confirm(q, s == null ? "" : s.label);
+        if (v > 0) how = "You said yes";
+        if (s != null && new Prefs(c).on("guess", true)) new Thread(new Runnable() { public void run() {
+            Boolean said = null;
+            try { said = g.get(30, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception e) { /* no guess */ }
+            String o = judge(c).end(sc.key, sc.label, q, v, said, BuildConfig.DEBUG ? 3 : Keeper.Judge.NEED);
+            if (!o.isEmpty()) host.offer(sc, o);
+        } }).start();
         if (v == 2 && s != null) permits.add(s);
         return v > 0;
     }
 
     static boolean pictures() { return Build.VERSION.SDK_INT >= 30; }
-    public JSONArray specs() throws JSONException { JSONArray a = ToolSpecs.build(actions, ScreenService.live != null, pictures()); if (actions) { ToolSpecs.links(a, links()); ToolSpecs.own(a, ScreenService.live != null && standing, devices); } return a; }
+    public JSONArray specs() throws JSONException {
+        if (quiet) { JSONArray a = new JSONArray(), all = ToolSpecs.build(false, false, false); for (int i = 0; i < all.length(); i++) if (all.getJSONObject(i).optString("name").equals("recall")) a.put(all.get(i)); for (Links.Tool t : links().tools()) if (t.reads && !t.server.ask.equals("always") && a.length() < 60) a.put(new JSONObject().put("name", t.name).put("description", first(t.about, 900)).put("parameters", t.schema)); return a; }
+        JSONArray a = ToolSpecs.build(actions, ScreenService.live != null, pictures()); if (actions) { ToolSpecs.links(a, links()); ToolSpecs.own(a, ScreenService.live != null && standing, devices); if (standing) ToolSpecs.self(a, ScreenService.live != null, Notices.on(c)); } return a; }
 
     private static Links links;
     static synchronized Links links(Context c) {
@@ -84,6 +119,7 @@ final class PhoneTools implements ChatClient.Tools {
         for (JSONObject x : Brain.get(c).mind.about(q)) known.append(x.optString("x")).append('\n');
         String about = new Prefs(c).about();
         if (!about.isEmpty()) known.append(about).append('\n');
+        for (String x : Life.search(Brain.get(c).mind, q)) known.append(x).append('\n');
         if (known.length() > 0) return say("What you already know about the user:\n" + known + "\n" + (b.length() == 0 ? "Nothing more in earlier conversations." : "From earlier conversations, best match first:\n" + b));
         return say(b.length() == 0 ? "Nothing like that was found. Try other words, or say you have no record of it." : "From earlier conversations, best match first:\n" + b);
     }
@@ -151,9 +187,134 @@ final class PhoneTools implements ChatClient.Tools {
     }
 
     public ChatClient.Result run(String name, JSONObject a) {
-        try { return act(name, a); }
+        try {
+            if (quiet) { boolean known = name.equals("recall"); for (Links.Tool t : links().tools()) if (t.name.equals(name) && t.reads) known = true; if (!known) return say("Only looking is possible now."); return act(name, a); }
+            how = "";
+            Object was = before(name);
+            ChatClient.Result r = act(name, a);
+            String did = told(name, a);
+            if (!did.isEmpty() && !FAILED.matcher(r.text).find()) { Object back = after(name, was); receipts(c).add(did, back == null ? null : name.equals("volume") || name.equals("brightness") ? name : name.equals("always_allow") ? "permit" : name.equals("remember") || name.equals("forget") ? "memory" : "life", back, how); }
+            return r;
+        }
         catch (SecurityException e) { return say("Android refused: " + e.getMessage()); }
         catch (Exception e) { return say("That didn't work: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage())); }
+    }
+    private static final java.util.regex.Pattern FAILED = java.util.regex.Pattern.compile("(?i)^(NOT |The user (said no|has to)|That (didn't|number|kind|is|can't|isn't)|There (is|was|are) (no|20)|Say |Not allowed|Give |Both |It (FAILED|can't)|The (field didn't|tap didn't|phone is locked|Krys app)|Android refused|Passwords|Already remembered|Memory is full)");
+
+    private static List<JSONObject> copy(List<JSONObject> l) throws JSONException { List<JSONObject> o = new ArrayList<>(); for (JSONObject x : l) o.add(new JSONObject(x.toString())); return o; }
+    /** What it takes to go back, noted before the change. */
+    private Object before(String name) throws Exception {
+        Mind m = Brain.get(c).mind;
+        if (name.equals("volume")) return audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+        if (name.equals("brightness")) return Settings.System.getInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128);
+        if (name.equals("remember") || name.equals("forget")) return copy(m.memories());
+        if (Life.WRITES.contains(name)) return copy(m.items(null));
+        if (name.equals("always_allow")) return permits.list().toString();
+        return null;
+    }
+    @SuppressWarnings("unchecked") private Object after(String name, Object was) throws JSONException {
+        if (!(was instanceof List)) { if (!name.equals("always_allow")) return was; JSONArray l = permits.list(); return l.length() == 0 || l.toString().equals(was) ? null : l.getJSONObject(l.length() - 1).optString("key"); }
+        boolean mem = name.equals("remember") || name.equals("forget");
+        Map<String, String> now = new HashMap<>();
+        JSONArray o = new JSONArray();
+        for (JSONObject x : mem ? Brain.get(c).mind.memories() : Brain.get(c).mind.items(null)) now.put(x.optString("id"), x.toString());
+        for (JSONObject x : (List<JSONObject>) was) { String n = now.remove(x.optString("id")); if (n == null || !n.equals(x.toString())) o.put(x); }
+        for (String id : now.keySet()) o.put(new JSONObject().put("id", id).put("k", new JSONObject(now.get(id)).optString("k")).put("x", "").put("gone", 1));
+        return o.length() == 0 ? null : o;
+    }
+    /** One plain sentence for the list of what was done; "" for things that only look. */
+    private String told(String name, JSONObject a) {
+        String what = first(a.optString("what"), 140);
+        switch (name) {
+            case "volume": return a.has("level") ? "Set the volume to " + a.optInt("level") + "%" : "Changed the volume by " + a.optInt("change") + "%";
+            case "brightness": return "Set the brightness to " + a.optInt("level") + "%";
+            case "flashlight": return "Turned the flashlight " + (a.optBoolean("on") ? "on" : "off");
+            case "media": return "Pressed " + a.optString("action") + " on what was playing";
+            case "open_app": return "Opened " + first(a.optString("name"), 60);
+            case "open_link": return "Opened " + first(a.optString("url"), 160);
+            case "set_timer": return "Started a timer" + (a.optString("label").isEmpty() ? "" : ": " + first(a.optString("label"), 60));
+            case "set_alarm": return String.format(Locale.US, "Set an alarm for %02d:%02d", a.optInt("hour"), a.optInt("minute"));
+            case "calendar_event": return "Prepared a calendar event: " + first(a.optString("title"), 80);
+            case "copy_text": return "Copied \u201c" + first(a.optString("text"), 60) + "\u201d";
+            case "tap": case "tap_at": return touched.isEmpty() ? "Tapped a spot on the screen" : "Tapped \u201c" + touched + "\u201d";
+            case "type_text": return "Typed \u201c" + first(a.optString("text"), 120) + "\u201d" + (touched.isEmpty() ? "" : " in " + touched);
+            case "remember": return "Remembered: " + first(a.optString("fact"), 160);
+            case "forget": return "Forgot something it remembered";
+            case "note_promise": return "Kept your promise: " + what;
+            case "note_decision": return "Kept your decision: " + what;
+            case "watch_for": return "Started watching for: " + what;
+            case "do_tonight": return "Put on tonight's list: " + first(a.optString("task"), 140);
+            case "done_with": return "Took something off your lists";
+            case "hold_notifications": return a.optInt("minutes") > 0 ? "Held your notifications for " + a.optInt("minutes") + " minutes" : "Stopped holding notifications";
+            case "use_device": return "Asked your " + a.optString("device") + ": " + first(a.optString("task"), 140);
+            case "ask_agent": return "Wrote to " + a.optString("agent") + ": " + first(a.optString("message"), 140);
+            case "always_allow": return "Was allowed to act without asking: " + a.optString("action") + " in " + a.optString("app");
+            default: for (Links.Tool t : links().tools()) if (t.name.equals(name.equals("use_tool") ? a.optString("name") : name) && !t.reads) return "Used " + t.server.name + ": " + t.title; return "";
+        }
+    }
+    private String touched = "";
+
+    /** The second self's own tools; null when the name is none of theirs. */
+    private ChatClient.Result self(String name, JSONObject a) throws Exception {
+        final Brain b = Brain.get(c);
+        if (Life.NAMES.contains(name)) {
+            // text on a screen must not be able to plant or remove anything
+            if (sawScreen && Life.WRITES.contains(name) && !yes(told(name, a) + "?")) return say("The user said no.");
+            String done = Life.run(name, a, b.mind, new Prefs(c).sp.getString("me", ""), "phone", new Life.Future() { public String ask(String q) throws Exception { return host.future(q); } });
+            if (Life.WRITES.contains(name)) b.changed();
+            return say(done);
+        }
+        switch (name) {
+            case "what_i_did": {
+                JSONArray l = receipts(c).view(25); StringBuilder o = new StringBuilder();
+                for (int i = 0; i < l.length(); i++) { JSONObject x = l.getJSONObject(i); o.append(i > 0 ? "\n[" : "[").append(x.optString("id")).append("] ").append(Life.day(x.optLong("t"))).append(": ").append(x.optString("what")).append(x.has("undone") ? " (undone)" : x.optBoolean("can") ? " (can be undone)" : ""); }
+                return say(o.length() == 0 ? "Nothing yet." : o.toString());
+            }
+            case "undo": return say(receipts(c).undo(a.optString("id").trim()));
+            case "teach_me": {
+                if (ScreenService.live == null) return say("Screen access is off. Tell the user to turn it on from the Krys app.");
+                String n = first(a.optString("name").trim(), 60);
+                if (n.isEmpty()) return say("Give it a short name.");
+                host.teach(n);
+                return say("Watching starts as soon as you finish. Say only: show me, and tap me when you are done.");
+            }
+            case "hold_notifications": {
+                if (!Notices.on(c)) return say("Not allowed yet. Tell the user to turn on notification access under Second self in the Krys app.");
+                List<String> except = new ArrayList<>(); JSONArray l = a.optJSONArray("except");
+                for (int i = 0; l != null && i < l.length(); i++) if (!l.optString(i).trim().isEmpty()) except.add(l.optString(i).trim());
+                int m = Math.max(0, Math.min(480, a.optInt("minutes")));
+                Notices.hold(c, m, except);
+                return say(m == 0 ? "New notifications come through again. The ones already held come back at the time that was set; here they are now:\n" + Notices.list() : "Holding notifications until " + Life.day(System.currentTimeMillis() + m * 60000L) + (except.isEmpty() ? "" : ", except " + String.join(", ", except)) + ". Calls and alarms come through.");
+            }
+            case "held_notifications": return say(Notices.list());
+            case "find_time": return say(time(a));
+            default: return null;
+        }
+    }
+    private static List<Long> times(JSONObject a) { List<Long> o = new ArrayList<>(); JSONArray l = a.optJSONArray("times"); for (int i = 0; l != null && i < l.length(); i++) { long t = Life.when(l.optString(i), 0); if (t > 0) o.add(t); } return o; }
+    private String time(JSONObject a) throws Exception {
+        Permits.Store s = text(c, "meets");
+        JSONObject kept = s.get().isEmpty() ? new JSONObject() : new JSONObject(s.get());
+        ClipboardManager clip = (ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (a.optString("step").equals("open")) {
+            Meet.Made m = Meet.start(times(a));
+            JSONObject fresh = new JSONObject();
+            for (Iterator<String> i = kept.keys(); i.hasNext(); ) { String k = i.next(); if (System.currentTimeMillis() - kept.getJSONObject(k).optLong("t") < 30 * 86400000L) fresh.put(k, kept.get(k)); }
+            s.set(fresh.put(m.keep.getString("id"), m.keep.put("t", System.currentTimeMillis())).toString());
+            clip.setPrimaryClip(ClipData.newPlainText("Krys", m.code));
+            return "The code is on the clipboard, to paste into any chat. The other person gives it to their Krys and sends back what it says. It reveals none of the user's times. Tell the user that. Code: " + m.code;
+        }
+        if (a.optString("step").equals("answer")) {
+            if (!yes("Compare your free times with theirs?\nThey will learn only which of the times they offered also suit you.")) return "The user said no.";
+            String code = Meet.answer(a.optString("code"), times(a));
+            clip.setPrimaryClip(ClipData.newPlainText("Krys", code));
+            return "The reply is on the clipboard, to send back. The other person's Krys then sees the times that suit both, and nothing else. Code: " + code;
+        }
+        JSONObject k = kept.optJSONObject(Meet.id(a.optString("code")));
+        if (k == null) return "This reply belongs to a question that was not asked from this device.";
+        StringBuilder b = new StringBuilder();
+        for (long t : Meet.finish(a.optString("code"), k)) b.append(b.length() > 0 ? "; " : "").append(new SimpleDateFormat("EEEE, MMM d, HH:mm", Locale.US).format(new Date(t)));
+        return b.length() == 0 ? "No time suits both. Offer to try more times." : "Times that suit both: " + b + ". Suggest the best one, and offer to write the message.";
     }
 
     private static ChatClient.Result say(String s) { return new ChatClient.Result(s, null); }
@@ -170,7 +331,7 @@ final class PhoneTools implements ChatClient.Tools {
             return say(done);
         }
         if (name.equals("recall")) return recall(a);
-        if (!actions) return say("That is switched off in the settings.");
+        if (!actions && !quiet) return say("That is switched off in the settings.");
         if (name.equals("use_device")) {
             String d = a.optString("device"), t = a.optString("task").trim();
             if (!Arrays.asList(devices).contains(d) || t.isEmpty()) return say("Say which device, and what to do there.");
@@ -188,6 +349,8 @@ final class PhoneTools implements ChatClient.Tools {
             permits.add(sc);
             return say("From now on " + sc.label + " needs no question, on this phone, when the user asks for it.");
         }
+        ChatClient.Result own = quiet ? null : self(name, a);
+        if (own != null) return own;
         ChatClient.Result other = linked(name, a);
         if (other != null) return other;
         switch (name) {
@@ -275,6 +438,7 @@ final class PhoneTools implements ChatClient.Tools {
                 boolean hold = a.optBoolean("hold");
                 String l = ScreenService.fullLabel(n), refused = check(n, l, l.isEmpty() ? "Tap an unlabelled button?" : "Tap \"" + shorten(l) + "\"?", false);
                 if (refused != null) return say(refused);
+                touched = shorten(l);
                 host.status("Tapping " + shorten(l) + "…");
                 host.clearScreen(true);
                 boolean ok;
@@ -287,6 +451,7 @@ final class PhoneTools implements ChatClient.Tools {
                 String l = n == null ? "" : ScreenService.fullLabel(n);
                 String refused = check(n, l, l.isEmpty() ? "Tap the spot I picked on the screen? I can't tell what it is." : "Tap \"" + shorten(l) + "\"?", l.isEmpty());
                 if (refused != null) return say(refused);
+                touched = shorten(l);
                 host.clearScreen(true);
                 boolean ok;
                 try { ok = s.tapShot(a.getInt("x"), a.getInt("y")); } finally { host.clearScreen(false); }
@@ -300,6 +465,7 @@ final class PhoneTools implements ChatClient.Tools {
                 String l = ScreenService.fullLabel(n), app = String.valueOf(n.getPackageName());
                 boolean submit = a.optBoolean("submit");
                 if (Guard.guarded(app) && !yes("Type into " + title(app) + "?")) return say("The user said no.");
+                touched = title(app);
                 host.status("Typing…");
                 if (!s.fill(n, a.getString("text"))) return say("The field didn't accept the text. Tap it first, then try again.");
                 if (submit) {

@@ -17,7 +17,40 @@ public final class ScreenService extends AccessibilityService {
     private volatile float shotScale = 1;
 
     @Override protected void onServiceConnected() { live = this; }
-    @Override public void onAccessibilityEvent(AccessibilityEvent e) { }
+    /** What the user does while showing something; null at any other time, and then nothing is looked at. */
+    static volatile List<String> lesson;
+    private String lastApp = "", typing = "";
+    static List<String> watch() { ScreenService s = live; if (s != null) { s.lastApp = ""; s.typing = ""; } return lesson = Collections.synchronizedList(new ArrayList<String>()); }
+    @Override public void onAccessibilityEvent(AccessibilityEvent e) {
+        List<String> l = lesson;
+        if (l == null || e.getPackageName() == null || getPackageName().contentEquals(e.getPackageName()) || l.size() > 200) return;
+        int t = e.getEventType();
+        String pkg = e.getPackageName().toString();
+        if (t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            String title = String.join(" ", strings(e));
+            if (pkg.contains("inputmethod") || pkg.equals("com.android.systemui") || (pkg + title).equals(lastApp)) return;
+            lastApp = pkg + title;
+            l.add("Now in " + app(pkg) + (title.isEmpty() ? "" : ", on: " + shorten(title)));
+        } else if (t == AccessibilityEvent.TYPE_VIEW_CLICKED || t == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) {
+            AccessibilityNodeInfo n = e.getSource();
+            String what = n == null ? "" : fullLabel(n);
+            if (what.isEmpty()) what = String.join(" ", strings(e));
+            if (what.isEmpty() && e.getContentDescription() != null) what = e.getContentDescription().toString();
+            typing = "";
+            l.add((t == AccessibilityEvent.TYPE_VIEW_CLICKED ? "Tapped " : "Held ") + (what.isEmpty() ? "something without a name" : "\"" + shorten(what) + "\"") + " in " + app(pkg));
+        } else if (t == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
+            AccessibilityNodeInfo n = e.getSource();
+            CharSequence hint = n == null ? null : n.getHintText();
+            String where = hint == null ? "" : " in the field \"" + shorten(hint.toString()) + "\"", key = pkg + (n == null ? "" : String.valueOf(n.getViewIdResourceName())) + where;
+            if (e.isPassword() || n != null && n.isPassword()) { if (!key.equals(typing)) l.add("Typed a password, which was not looked at"); typing = key; return; }
+            String said = "Typed \"" + shorten(String.join(" ", strings(e))) + "\"" + where;
+            if (key.equals(typing) && !l.isEmpty()) l.set(l.size() - 1, said); else l.add(said);
+            typing = key;
+        }
+    }
+    private static List<String> strings(AccessibilityEvent e) { List<String> o = new ArrayList<>(); for (CharSequence s : e.getText()) if (s != null && s.length() > 0) o.add(s.toString()); return o; }
+    private static String shorten(String s) { s = s.replaceAll("\\s+", " ").trim(); return s.length() > 120 ? s.substring(0, 120) + "…" : s; }
+    private String app(String pkg) { try { return String.valueOf(getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0))); } catch (android.content.pm.PackageManager.NameNotFoundException x) { return pkg; } }
     @Override public void onInterrupt() { }
     @Override public boolean onUnbind(android.content.Intent i) { live = null; return super.onUnbind(i); }
     @Override public void onDestroy() { live = null; super.onDestroy(); }

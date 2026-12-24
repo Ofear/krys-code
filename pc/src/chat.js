@@ -10,12 +10,12 @@ const image = b64 => 'data:image/jpeg;base64,' + b64;
 class Chat {
   constructor(provider, base) { this.provider = provider; this.base = base; this.history = []; }
 
-  async ask({ key, model, system, search, question, tools, onText = () => {}, onSearch = () => {}, signal }) {
+  async ask({ key, model, system, search, question, images = [], tools, onText = () => {}, onSearch = () => {}, signal }) {
     const run = async withTools => {
       const cx = { key, model, system, search: search && this.provider.search, tools: withTools, signal, answer: '', acted: false,
         onSearch, add: s => { if (s) { cx.answer += s; onText(s); } }, gap: () => { if (cx.answer && !/\s$/.test(cx.answer)) cx.add(' '); } };
       cx.run = async (name, args) => { signal?.throwIfAborted(); cx.acted = true; const r = await withTools.run(name, args); signal?.throwIfAborted(); return r; };
-      try { return [await this[this.provider.format]([...this.history, { role: 'user', content: question }], cx), cx]; }
+      try { return [await this[this.provider.format]([...this.history, { role: 'user', content: images.length ? this.shown(question, images) : question }], cx), cx]; }
       catch (e) { e.acted = cx.acted; throw e; }
     };
     let stop, cx;
@@ -32,6 +32,13 @@ class Chat {
     this.history.push({ role: 'user', content: question }, { role: 'assistant', content: text });
     while (this.history.length > MAX_HISTORY) this.history.splice(0, 2);
     return text;
+  }
+
+  /** A question with pictures, the way each provider wants it. */
+  shown(q, images) {
+    const f = this.provider.format;
+    return f === 'responses' ? [{ type: 'input_text', text: q }, ...images.map(b => ({ type: 'input_image', detail: 'high', image_url: image(b) }))]
+      : f === 'messages' ? [...images.map(b => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b } })), { type: 'text', text: q }] : [{ type: 'text', text: q }, ...images.map(b => ({ type: 'image_url', image_url: { url: image(b) } }))];
   }
 
   headers(key) {

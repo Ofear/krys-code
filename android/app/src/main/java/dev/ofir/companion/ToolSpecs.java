@@ -33,6 +33,31 @@ public final class ToolSpecs {
         add(a, "ask_agent", "Ask another AI agent and wait for its reply. Send only what it needs. Agents: " + b, "agent,message", "agent", p("string", "Which one", names.toArray(new String[0])), "message", p("string", "What to say to it"));
     }
 
+    /** What makes it a second self. The same as life.js and tools.js. */
+    static void self(JSONArray a, boolean screen, boolean notices) throws JSONException {
+        add(a, "note_promise", "Keep something the user said they would do for someone, or by some time. Use it whenever they say so, without being asked. You will have a draft or a reminder ready in time.", "what",
+                "what", p("string", "What they promised, in a few words"), "to", p("string", "To whom, if anyone"), "due", p("string", "When, as local YYYY-MM-DDTHH:MM. Work out words like \"tomorrow\". Leave out if no time was given"));
+        add(a, "note_decision", "Keep a decision the user made and why, so they can ask about it later. Use it whenever they settle something that matters and give a reason.", "what,why",
+                "what", p("string", "What was decided"), "why", p("string", "Their reasons, in their own terms"), "instead", p("string", "What they decided against"));
+        add(a, "decision_outcome", "Note how an earlier decision turned out.", "id,outcome", "id", p("string", "Id of the decision"), "outcome", p("string", "What happened"), "regret", p("boolean", "true if they would choose differently now"));
+        add(a, "watch_for", "Keep an eye on something and tell the user when it happens, for example a price, a page or a reply. Give check to look every so often, or notification to wait for a notification on the phone.", "what,how",
+                "what", p("string", "What to look for, complete enough to judge it later without this conversation"), "how", p("string", "check: look it up regularly. notification: a message or alert arriving on the phone", "check", "notification"),
+                "every_minutes", p("integer", "How often to check, at least 15"), "app", p("string", "For notification: only from this app"), "words", p("string", "For notification: only when it contains this name or word"), "until", p("string", "When to stop, as local YYYY-MM-DDTHH:MM; two weeks if left out"));
+        add(a, "do_tonight", "Put something on the list for the night, when the user wants it ready by morning: research, comparing, drafting, summing up. It can look things up and write, but not send or change anything.", "task", "task", p("string", "The whole task, complete without this conversation"));
+        add(a, "done_with", "Finish or remove a promise, standing task, night task, routine or decision.", "id", "id", p("string", "Its id"));
+        add(a, "use_routine", "Get the steps of a routine the user taught you, then carry them out.", "name", "name", p("string", "Its name"));
+        add(a, "ask_future_me", "For a big decision, or when the user asks for it: hear the user as they will be a year from now, built from their own past decisions and how those turned out. Pass on what it says.", "question", "question", p("string", "The decision, with everything relevant that was said"));
+        add(a, "brief_me", "What to know before meeting or talking to someone: promises, facts, the last things said about them.", "person", "person", p("string", "Their name"));
+        add(a, "find_time", "Agree on a time with someone who also has Krys, without either side seeing the other's calendar. open: give the user's free half-hour starts and get a code to send them. answer: the user pasted an opening code; give the user's free times and get a code to send back. finish: the user pasted the reply; get the times that suit both. Ask the user for their free times or read them from a connected calendar; never guess them.", "step",
+                "step", p("string", "Which step", "open", "answer", "finish"), "times", p("array", "Free half-hour starts, local YYYY-MM-DDTHH:MM, at most 48. For open and answer").put("items", new JSONObject().put("type", "string")), "code", p("string", "The code that was pasted. For answer and finish"));
+        add(a, "what_i_did", "List what you did on this device lately, with ids for undo.", "");
+        add(a, "undo", "Take back something you did. Without an id, the last thing that can be taken back.", "", "id", p("string", "Its id"));
+        if (screen) add(a, "teach_me", "Only when the user wants to show you how to do something. You then follow what they do until they tap the crystal, and keep the steps as a routine.", "name", "name", p("string", "A short name for the routine"));
+        add(a, "hold_notifications", "Guard the user's attention: hold back notifications for a while, when they ask for quiet or focus. Calls and alarms always come through. Afterwards they are shown everything that was held." + (notices ? "" : " Notification access is off; tell them it is under Second self in the Krys app."), "minutes",
+                "minutes", p("integer", "How long, up to 480; 0 to stop holding new ones"), "except", p("array", "Names or apps that still come through").put("items", new JSONObject().put("type", "string")));
+        add(a, "held_notifications", "What has been held back so far.", "");
+    }
+
     /** Standing permissions, and the user's other devices. */
     static void own(JSONArray a, boolean screen, String[] devices) throws JSONException {
         if (screen) add(a, "always_allow", "Only when the user says you may always do something without asking, or to stop asking about it. The app shows them exactly what they would allow. Paying, deleting, installing, publishing and passwords can never be allowed for good.",
