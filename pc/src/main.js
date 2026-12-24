@@ -19,7 +19,7 @@ setImmediate(() => watchHangs());
 // A slip in one place must not put an error box on the screen and leave the rest half alive.
 process.on('uncaughtException', e => { console.error(e); try { note('error: ' + (e.stack || e.message)); stopWork(); fail('Something went wrong in Krys. Try again; if it comes back, tell Ofir: ' + String(e.message).slice(0, 120)); } catch { /* too early to show anything */ } });
 const { Store } = require('./store'), { PROVIDERS, checkBase, byId } = require('./providers'), { Chat, openai } = require('./chat');
-const { RealtimeVoice } = require('./realtime'), { Sentences, clean, isHebrew } = require('./speech'), { DeskDive } = require('./deskdive'), { Tools } = require('./tools'), { Brain } = require('./brain'), { Google, loopback } = require('./sync'), { Portal } = require('./portal'), { DesktopKey } = require('./shortcut'), { LiveTalk, yesNo } = require('./live'), { words } = require('./history'), { Permits } = require('./permit'), { Reach } = require('./reach'), life = require('./life'), { Keeper, Judge } = require('./keeper'), { Receipts } = require('./receipts'), system_ = require('./system'), { check, find } = require('./check'), { Mcp, parseConfig } = require('./mcp'), { Door, Agent } = require('./a2a');
+const { RealtimeVoice } = require('./realtime'), { Sentences, clean, isHebrew } = require('./speech'), { DeskDive } = require('./deskdive'), { Tools } = require('./tools'), { Brain } = require('./brain'), { Google, loopback } = require('./sync'), { Portal } = require('./portal'), { DesktopKey } = require('./shortcut'), { LiveTalk, yesNo } = require('./live'), { words } = require('./history'), permit = require('./permit'), { Permits } = permit, { Reach } = require('./reach'), life = require('./life'), { Keeper, Judge } = require('./keeper'), { Receipts } = require('./receipts'), system_ = require('./system'), { check, find } = require('./check'), { Mcp, parseConfig } = require('./mcp'), { Door, Agent } = require('./a2a');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal');
 // carries settings over from when the app was called Companion
@@ -67,13 +67,28 @@ function placeCaption() {
   caption.setBounds({ width: w, height: h, x: Math.round(Math.max(d.x + 8, Math.min(b.x + b.width / 2 - w / 2, d.x + d.width - w - 8))), y: Math.round(below ? Math.min(b.y + b.height - 6, d.y + d.height - h) : Math.max(d.y, b.y - h + 6)) });
 }
 function openSettings() {
-  if (mac) app.focus({ steal: true });
+  if (mac) { app.dock.show(); app.focus({ steal: true }); } // an ordinary app while its window is open, only the crystal otherwise
   if (settings) { settings.show(); settings.focus(); return; }
   settings = new BrowserWindow({ width: 1060, height: 820, minWidth: 420, minHeight: 560, backgroundColor: '#000000', title: 'Krys', icon: path.join(UI, 'icon.png'), autoHideMenuBar: true, show: false, webPreferences: prefs });
   settings.loadFile(path.join(UI, 'index.html'));
   settings.once('ready-to-show', () => settings.show());
-  settings.on('closed', () => { settings = null; stopSample(); });
+  settings.on('closed', () => { settings = null; if (mac) app.dock.hide(); stopSample(); });
   guardWindow(settings);
+}
+
+// ---- pictures and videos ----
+
+let view_ = null;
+/** A window of its own next to the crystal: it can be moved, resized and closed, and stays until the user closes it. */
+function viewer(m) {
+  view_?.destroy(); const d = area(), tube = m.kind === 'youtube'; let w = 720, h = 440, src = '';
+  if (m.jpeg || m.data) { const b = m.jpeg ? Buffer.from(m.jpeg, 'base64') : m.data, i = nativeImage.createFromBuffer(b), z = i.isEmpty() ? { width: 720, height: 440 } : i.getSize(), k = Math.min(1, d.width * .6 / z.width, d.height * .7 / z.height); w = Math.max(260, Math.round(z.width * k)); h = Math.max(180, Math.round(z.height * k)); src = `data:${m.type || 'image/jpeg'};base64,${b.toString('base64')}`; }
+  const c = crystal.getBounds(), left = c.x + c.width / 2 > d.x + d.width / 2, x = left ? c.x - w - 24 : c.x + c.width + 24;
+  const v = view_ = new BrowserWindow({ width: w, height: h + 34, x: Math.round(Math.max(d.x + 8, Math.min(x, d.x + d.width - w - 8))), y: Math.round(Math.max(d.y + 8, Math.min(c.y, d.y + d.height - h - 42))), minWidth: 240, minHeight: 160, show: false, frame: false, backgroundColor: '#000000', title: m.title || 'Krys', skipTaskbar: false, alwaysOnTop: true, webPreferences: { ...prefs, webviewTag: false } });
+  v.setAlwaysOnTop(true, 'floating'); guardWindow(v); v.on('closed', () => { if (view_ === v) view_ = null; });
+  if (tube) { v.webContents.session.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube-nocookie.com/*'] }, (q, done) => done({ requestHeaders: { ...q.requestHeaders, Referer: 'https://ofear.github.io/krys/' } })); src = `https://www.youtube-nocookie.com/embed/${m.id}?autoplay=1&rel=0&playsinline=1`; }
+  v.loadFile(path.join(UI, 'viewer.html')); v.webContents.once('did-finish-load', () => { emit(v, 'media', { kind: src.startsWith('data:') ? 'image' : m.kind, src: src || m.url, title: m.title || '' }); v.showInactive(); });
+  return v;
 }
 
 // ---- what is shown ----
@@ -144,6 +159,7 @@ function tap() {
   if (watching) { watching.stop = true; return; }
   if (talk) { stopWork(); set('idle'); show('Talk to you later.'); hideCaption(4000); }
   else if (state === 'listening') emit(crystal, 'listen-finish');
+  else if (asking) hearAnswer();
   else if (state === 'thinking' || state === 'speaking') stopAll();
   else voiceIn();
 }
@@ -181,6 +197,7 @@ function goLive() {
 function keepTalk(t) { const q = t.heard.trim(), a = t.said.trim(); if (q) t.last = q; if (q && a) { brain.said(q, a); learnSoon(); } t.heard = t.said = ''; }
 /** The user finished a phrase. A plain yes or no answers an open question, and a plain no stops a running task, without waiting for any AI. */
 function spokenWords(t) {
+  if (asking && permit.grant(t.words)) { t.words = ''; trust(); asking(true); return; }
   const v = yesNo(t.words); t.words = '';
   if (v === null) return;
   if (asking) asking(v); else if (!v && t.task) { turn++; abort?.abort(); abort = null; t.task = null; set('listening'); t.line.tell('thinking', 'The user stopped the running task. Nothing more will happen.'); show('Stopped.'); }
@@ -201,8 +218,17 @@ function listen() {
   brain.pull();
   set('listening'); show('Listening…'); emit(crystal, 'listen', turn);
 }
-function type(hint = '') { stopWork(); if (hidden) setHidden(false); set('idle'); heard = ''; brain.pull(); show(hint, { typing: true }); }
-function newChat() { stopAll(); brain.mind.newChat(); brain.changed(); hideCaption(); }
+/** A question is open and the user wants to answer it aloud. The work behind it waits. */
+function hearAnswer() { if (!store.hasKey('openai')) return typeAnswer(); stopVoice(); set('listening'); emit(crystal, 'listen', turn); }
+function typeAnswer() { show(level.shown, { typing: true, force: true }); }
+/** The user's words while a question is open: yes, no, or "just do it". Anything else is a new request. */
+function answered(q) {
+  if (permit.grant(q)) { trust(); asking(true); return true; } const v = yesNo(q); if (v === null) return false; set('thinking'); asking(v); return true;
+}
+let trusted = 0; // until when the user has handed over the everyday decisions
+const trust = () => { trusted = Date.now() + 45 * 60000; }, onOwn = () => store.get('ask') === 'own' || Date.now() < trusted;
+function type(hint = '') { if (asking && !talk) return typeAnswer(); stopWork(); if (hidden) setHidden(false); set('idle'); heard = ''; brain.pull(); show(hint, { typing: true }); }
+function newChat() { trusted = 0; stopAll(); brain.mind.newChat(); brain.changed(); hideCaption(); }
 function finished() {
   set('idle');
   if (hideAfter) { const h = hideAfter; hideAfter = null; setHidden(true, h.minutes); return; }
@@ -372,6 +398,8 @@ function openReach() {
 }
 /** far: a task from another device, instead of a question asked here. */
 async function ask(q, from, via, far) {
+  if (asking && !from && !via && !far && answered(q)) return;
+  if (!from && !far && permit.grant(q)) trust();
   if (via) { turn++; abort?.abort(); abort = null; if (asking) { const a = asking; asking = null; a(false); } } else stopWork();
   const mine = turn, p = store.provider(), missing = store.missing(p);
   if (missing && far) return { failed: missing + ', on that device.' };
@@ -387,15 +415,16 @@ async function ask(q, from, via, far) {
   if (mine !== turn) return;
   chat.history = brain.mind.messages();
   const known = chat.history.at(-1);
-  let shown = '', dive = null;
+  let shown = '', dive = null, pic = '';
   const cut = new Sentences(), here = f => (...a) => { if (mine === turn) return f(...a); };
   const status = here(t => { show(t); far?.say(t); });
   if (store.get('actions') && store.get('control')) dive = makeHands(status);
-  const tools = new Tools({ dive, actions: store.get('actions'), signal, question: q, words: far ? far.said + '\n' + q : q, permits: from ? null : permits, devices: from || far || !store.get('actions') ? [] : reach?.devices.map(d => d.name) || [], self: from ? null : { mind: brain.mind, me: me(), future: futureMe, words, changed: () => { brain.changed(); push(); }, meets: { get: () => store.d.meets || {}, set: v => { store.d.meets = Object.fromEntries(Object.entries(v).filter(([, m]) => Date.now() - m.t < 30 * 864e5)); store.save(); } } }, receipts, ask: from ? 'every' : far && store.get('ask') === 'task' ? 'risky' : store.get('ask'), mcp, commands: store.get('cli'), agents, host: {
+  const tools = new Tools({ dive, actions: store.get('actions'), signal, question: q, words: far ? far.said + '\n' + q : q, permits: from ? null : permits, devices: from || far || !store.get('actions') ? [] : reach?.devices.map(d => d.name) || [], self: from ? null : { mind: brain.mind, me: me(), future: futureMe, words, changed: () => { brain.changed(); push(); }, meets: { get: () => store.d.meets || {}, set: v => { store.d.meets = Object.fromEntries(Object.entries(v).filter(([, m]) => Date.now() - m.t < 30 * 864e5)); store.save(); } } }, receipts, own: !from && (far ? store.get('ask') === 'own' || permit.grant(far.said) : onOwn()), ask: from ? 'every' : store.get('ask') === 'own' || far && store.get('ask') === 'task' ? 'risky' : store.get('ask'), mcp, commands: store.get('cli'), agents, host: {
     recall: (queries, o) => brain.old.search(queries, o), jpeg: b => jpeg(nativeImage.createFromBuffer(Buffer.from(b, 'base64')), 1280).jpeg,
     status, confirm: (t, always) => far ? Promise.race([confirm(t, mine, always), far.ask(t, always).then(v => { if (mine === turn && asking) asking(v); return v; })]) : confirm(t, mine, always),
     known: known_, teach: far || from ? null : n => { showing = n; }, judge: store.get('guess') && !from ? judge : null,
     reach: (d, t, said) => reach.send(d, t, said, { status, confirm: (x, always) => confirm(x, mine, always), signal }),
+    onOwn: () => { store.set('ask', 'own'); push(); }, show: async m => { if (far) { const b = m.jpeg ? Buffer.from(m.jpeg, 'base64') : m.data; if (b) pic = jpeg(nativeImage.createFromBuffer(b), 1600).jpeg; else throw new Error('Only pictures can be sent to another device. Give its address in your answer instead.'); } else viewer(m); },
     hideForLook: v => hideForLook(v, mine), letThrough, paste, differ,
     hide: here(minutes => { hideAfter = { minutes }; }),
     timer: (sec, label) => timers.push(setTimeout(() => timerDone(label), sec * 1000)),
@@ -409,7 +438,7 @@ async function ask(q, from, via, far) {
       onText: here(d => { shown += d; show(clean(shown)); say(cut.push(d)); }), onSearch: here(() => { if (!shown) show('Looking that up…'); }) });
     if (mine !== turn) return far ? { failed: 'it was stopped there.' } : undefined;
     const offer_ = tools.offer; if (offer_ && !far) setTimeout(() => independence(offer_), test ? 300 : 4000); if (showing && !far) { const n = showing; showing = ''; if (!via) brain.said(q, full); show(clean(full)); setTimeout(() => teach(n), test ? 200 : 1800); return full; } showing = '';
-    if (far) { set('idle'); show(clean(full)); hideCaption(12000); return { text: clean(full) }; }
+    if (far) { set('idle'); show(clean(full)); hideCaption(12000); return { text: clean(full), ...(pic ? { pic } : {}) }; }
     if (via) { if (talk === via.t) { via.t.line.tell('commentary', clean(full) || 'Nothing came back.', via.id); set('listening'); show(clean(full)); if (hideAfter) { const h = hideAfter; stopWork(); set('idle'); setHidden(true, h.minutes); } } return full; }
     if (chat.history.at(-1) !== known) { brain.said(from ? `(asked by the agent ${from}) ${q}` : q, full); learnSoon(); } // a refused turn isn't kept
     show(clean(full)); say(shown ? cut.rest() : full);
@@ -433,6 +462,7 @@ function timerDone(label) {
 // ---- messages from the windows ----
 
 const on = {
+  viewClose: () => view_?.close(),
   tap, type: () => type(), stop: () => { stopAll(); hideCaption(); }, newChat, openSettings, ask: q => { q = String(q || '').trim(); if (q) { caption.setFocusable(false); ask(q); } },
   answer: v => asking?.(v === 'always' ? 'always' : !!v), menu: () => menu().popup({ window: crystal }),
   move: (dx, dy) => { const b = crystal.getBounds(); place(b.x + dx, b.y + dy); }, moved: () => { const b = crystal.getBounds(); store.set('x', b.x); store.set('y', b.y); },
@@ -443,6 +473,7 @@ const on = {
   micFailed: m => { if (talk) { stopWork(); fail(m); } else if (state === 'listening') fail(m); }, mic: b => talk?.line?.hear(b),
   async heard(wav, t) {
     if (t !== turn || state !== 'listening') return;
+    if (asking) { set('thinking'); const say_ = level.shown; if (!wav) { show(say_); return; } try { const o = openai(); if (test && process.env.COMPANION_TEST_API) o.base = process.env.COMPANION_TEST_API; const r = await o.transcribe(store.key('openai'), Buffer.from(wav), AbortSignal.timeout(30000)); if (t !== turn) return; if (asking && !(r.text || '').trim()) show(say_); else ask(r.text); } catch (e) { if (asking) show(say_); } return; }
     if (!wav) { set('idle'); show("I didn't catch that. Click me to try again."); hideCaption(4000); return; }
     set('thinking'); show('…'); abort = new AbortController();
     try {
@@ -699,5 +730,5 @@ app.whenReady().then(() => {
   menu(); bind();
   if (store.missing(store.provider()) || process.argv.includes('--settings')) openSettings();
 });
-if (test) global.companion = { tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, judge: () => judge, quietly, teach, ask: q => ask(q), calls, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
+if (test) global.companion = { viewer: () => view_, trusted: () => onOwn(), tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, judge: () => judge, quietly, teach, ask: q => ask(q), calls, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
 }

@@ -2,11 +2,12 @@
 # Builds the PC app for this system, then installs it, checks it and updates it for real.
 set -o pipefail; R=$PWD/results; mkdir -p "$R"; bash ci/deskdive.sh 2>&1 | tail -12 | tee "$R/deskdive.txt" || exit 1
 [ -n "$KRYS_GOOGLE" ] && node -e 'const j = JSON.parse(process.env.KRYS_GOOGLE), i = j.installed || j; if (!i.client_id && !i.client) process.exit(1); require("fs").writeFileSync("pc/src/google.json", JSON.stringify({ client: i.client_id || i.client, secret: i.client_secret || i.secret }))'
-cd pc; npm ci 2>&1 | tail -3; node --test --test-force-exit test/unit.test.js test/sync.test.js test/more.test.js test/reach.test.js test/self.test.js test/default.test.js > "$R/unit.txt" 2>&1; grep -E "^# (pass|fail)|^. (pass|fail)" "$R/unit.txt"
+cd pc; npm ci 2>&1 | tail -3; node --test --test-force-exit test/unit.test.js test/sync.test.js test/more.test.js test/reach.test.js test/self.test.js test/default.test.js test/own.test.js > "$R/unit.txt" 2>&1; grep -E "^# (pass|fail)|^. (pass|fail)" "$R/unit.txt"
 if [ "$(uname)" = Darwin ]; then
   ls -la build; npx electron-builder --mac --publish never $([ -z "$CSC_LINK" ] && echo -c.mac.identity=- -c.mac.notarize=false) > "$R/build.txt" 2>&1 || { tail -30 "$R/build.txt"; exit 1; }
   ls -la dist | grep -iE "krys|yml" | tee "$R/files.txt"; [ -n "$BUILD_ONLY" ] && exit 0
   for S in ScreenCapture Accessibility PostEvent ListenEvent Microphone; do for DB in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES('kTCCService$S','dev.ofir.companion',0,2,4,1,'UNUSED',0);" 2>&1 | head -1; done; done
+  perl -e 'alarm 150; exec @ARGV' node ../ci/macprobe.js 2>&1 | tee "$R/probe.txt"; pkill -9 TextEdit; pkill -9 "Google Chrome"; cp /tmp/chrome.png "$R/"; true
   perl -e 'alarm 600; exec @ARGV' node ../ci/pc.js "$R"; exit $?
 fi
 if [ "$OS" = Windows_NT ]; then T=--win; else T="--linux ${PC_TARGETS:-}"; fi

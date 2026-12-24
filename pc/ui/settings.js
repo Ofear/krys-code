@@ -100,6 +100,7 @@ const macSwitch = (which, title, note) => row(title, note, S.macNeeds === null |
 function reach() {
   if (S.platform === 'android') return group(null, 'It looks at the screen only when a request needs it, never fills in passwords, and asks before sending, paying or deleting.',
     toggle('actions', 'Use the phone', 'Media, volume, apps, timers and more'),
+    S.actions && toggle('own', 'Work on its own', 'Asks only before paying, deleting, installing, and messages you did not ask for'),
     S.actions && perm(S.perms.screen, 'See and use the screen', S.perms.screen ? null : 'In the list that opens, look for Krys under Installed apps or Downloaded apps', 'Allow', 'screen'),
     S.actions && !S.perms.screen && row('Greyed out in that list?', 'On its app page, tap the three dots and choose Allow restricted settings', button('App page', () => call('permission', 'app'))),
     S.actions && S.perms.screen && S.pictures && checked(),
@@ -111,8 +112,8 @@ function reach() {
     S.mac && S.actions && S.hands && S.control && macSwitch('screen', 'Screen Recording', 'Turn on Krys in the list that opens, then open Krys again'), S.mac && S.actions && S.hands && S.control && macSwitch('hands', 'Accessibility', 'Lets it use the mouse and keyboard'),
     S.actions && S.hands && S.control && checked(),
     S.actions && S.hands && S.control && lab('Ask me first'),
-    S.actions && S.hands && S.control && picks([['every', 'Before every step'], ['task', 'Once per request'], ['risky', 'Only for risky steps']], S.ask, v => set('ask', v)),
-    S.actions && S.hands && S.control && el('p', { style: 'color:var(--fog);margin-bottom:12px' }, 'Steps that look like sending, paying, deleting or running commands always ask. It recognises them by name, so watch it on anything that matters.'),
+    S.actions && S.hands && S.control && picks([['own', 'Only what matters'], ['risky', 'Every risky step'], ['task', 'Once per request'], ['every', 'Before every step']], S.ask, v => set('ask', v)),
+    S.actions && S.hands && S.control && el('p', { style: 'color:var(--fog);margin-bottom:12px' }, S.ask === 'own' ? 'It works on its own. It still asks before paying, deleting, installing, administrator commands and unknown programs, and before sending something you did not ask for. You can also just say “it’s OK, do it” when it asks.' : 'Steps that look like sending, paying, deleting or running commands ask. Saying “just do it” lets it carry on by itself for a while.'),
     toggle('search', 'Search the web'));
 }
 const keyName = s => s.replace('Control', 'Ctrl').split('+').join(' ');
@@ -179,7 +180,7 @@ function links() {
     S.servers.some(s => s.error) && el('div', { className: 'btns' }, el('button', { className: 'btn', onclick: e => busy(e.target, 'Trying…', () => call('retryServers')) }, 'Try again')),
     el('div', { className: 'field', style: 'margin-top:14px' }, box('server', 'Server to add', pc ? { tag: 'textarea', rows: 3, placeholder: 'npx -y @modelcontextprotocol/server-filesystem ~/Documents' } : { placeholder: 'https://example.com/mcp' })), !pc && el('div', { className: 'field' }, box('key', 'Key', { type: 'password', placeholder: 'Key, if it needs one' })),
     el('div', { className: 'btns' }, el('button', { className: 'btn need', onclick: e => busy(e.target, 'Connecting…', async () => { const v = await call('addServer', add.server, add.key); add.server = add.key = ''; return v; }) }, 'Add server'))),
-  pc && group('Command line', 'Krys can write and run any command. You always see the exact text first, except for simple ones that only look, such as listing files.', picks([['off', 'Off'], ['read', 'Ask, except for looking'], ['always', 'Ask every time']], S.cli, v => set('cli', v))),
+  pc && group('Command line', 'Krys can write and run any command. ' + (S.ask === 'own' ? 'Everyday ones run on their own. You see the exact text first for anything that could change or send something.' : 'You see the exact text first, except for simple ones that only look, such as listing files.'), picks([['off', 'Off'], ['read', S.ask === 'own' ? 'Ask when it matters' : 'Ask, except for looking'], ['always', 'Ask every time']], S.cli, v => set('cli', v))),
   group('Agents Krys can ask', 'Any agent that speaks A2A.', ...S.agents.map(a => el('div', { className: 'item' }, row(a.name, a.about || a.url, el('button', { className: 'btn', ariaLabel: 'Remove ' + a.name, onclick: async () => { S = await call('removeAgent', a.name); render(); } }, 'Remove')), lab('Ask me before sending'), picks([['ask', 'Every time'], ['never', 'Never']], a.ask, async v => { S = await call('agentRule', a.name, v); render(); }))),
     el('div', { className: 'field', style: 'margin-top:14px' }, box('agent', 'Agent address', { placeholder: 'https://agent.example.com' })), el('div', { className: 'field' }, box('token', 'Agent token', { type: 'password', placeholder: 'Token, if it needs one' })),
     el('div', { className: 'btns' }, el('button', { className: 'btn need', onclick: e => busy(e.target, 'Finding it…', async () => { const v = await call('addAgent', add.agent, add.token); add.agent = add.token = ''; return v; }) }, 'Add agent'))),

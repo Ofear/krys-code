@@ -92,6 +92,7 @@ test('the phone and the PC work for each other', async () => {
   let r = await P('send', 'Linux PC', 'Save the file', 2); assert.match(r, /^On Linux PC: Saved for good </); assert.match(r, /On your Linux PC: Click Save\?\[saving in Docs\]/); assert.match(await P('send', 'Linux PC', 'Save it', 0), /NOT done\. Linux PC says: the user said no/); assert.deepEqual(did[0], ['Save the file', 'said it', 'phone']);
   // the PC asks the phone
   await P('reach', true); const st = [], ask = v => pc.send('phone', 'Send Dana hi', 'on my phone, send Dana hi', { status: x => st.push(x), confirm: async (t, a) => { st.push(t + '|' + a); return v; } }); await new Promise(r => setTimeout(r, 400));
+  const shot = await pc.send('phone', 'Show your screen', 'x', { status() {}, confirm: async () => true }); assert.equal(shot.pic, 'cGhvbmU=', "the phone's picture reaches the computer"); assert.match(shot.text, /^On phone: /);
   assert.equal(await ask(true), 'On phone: Sent'); assert.ok(st.includes('On your phone: Tap Send?|sending in WhatsApp'), st.join()); assert.equal(await ask('always'), 'On phone: Sent for good'); assert.match(await ask(false), /said no/); assert.ok(!g.dump().some(t => /Dana|WhatsApp/.test(t)));
   run = false; await loop; P.stop();
 });

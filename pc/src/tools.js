@@ -1,6 +1,6 @@
 'use strict';
 const cli = require('./cli'), guard = require('./guard'), system = require('./system');
-const permit = require('./permit'), life = require('./life'), meet = require('./meet'), { sleep } = require('./deskdive');
+const media = require('./media'), permit = require('./permit'), life = require('./life'), meet = require('./meet'), { sleep } = require('./deskdive');
 const s = d => ({ type: 'string', description: d }), i = d => ({ type: 'integer', description: d }), b = d => ({ type: 'boolean', description: d });
 const T = (name, description, properties = {}, required = []) => ({ name, description, parameters: { type: 'object', properties, required } });
 const WHAT = 'The exact words on the thing you are clicking, or a plain description if it has none';
@@ -10,7 +10,7 @@ const memory = [
   T('recall', 'Search everything ever said with the user, on any device. Give several phrasings, and both English and Hebrew words where they could differ. Leave the words out to browse by date.', { queries: { type: 'array', items: { type: 'string' }, description: 'Two to five short searches' }, after: s('Only from this date, YYYY-MM-DD'), before: s('Only before this date, YYYY-MM-DD') }),
   T('forget', 'Remove a memory by its id.', { id: s('The id in brackets') }, ['id']),
 ];
-const standing = T('always_allow', 'Only when the user says you may always do something without asking, or to stop asking about it. The app shows them exactly what they would allow. Paying, deleting, installing, publishing and passwords can never be allowed for good.', { action: { type: 'string', enum: ['send', 'save', 'mouse_and_keyboard'], description: 'send: sending messages in one app. save: saving in one app. mouse_and_keyboard: ordinary clicks and typing for what the user asks' }, app: s('Which app or web site, for send and save') }, ['action']);
+const standing = T('always_allow', 'Only when the user says you may always do something without asking, or to stop asking about it. The app shows them exactly what they would allow. Paying, deleting, installing, publishing and passwords can never be allowed for good.', { action: { type: 'string', enum: ['send', 'save', 'mouse_and_keyboard', 'everything'], description: 'everything: when they want you to work on your own from now on and ask only about what matters. send: sending messages in one app. save: saving in one app. mouse_and_keyboard: ordinary clicks and typing for what the user asks' }, app: s('Which app or web site, for send and save') }, ['action']);
 const second = [
   ...life.specs,
   T('find_time', 'Agree on a time with someone who also has Krys, without either side seeing the other\'s calendar. open: give the user\'s free half-hour starts and get a code to send them. answer: the user pasted an opening code; give the user\'s free times and get a code to send back. finish: the user pasted the reply; get the times that suit both. Ask the user for their free times or read them from a connected calendar; never guess them.', { step: { type: 'string', enum: ['open', 'answer', 'finish'], description: 'Which step' }, times: { type: 'array', items: { type: 'string' }, description: 'Free half-hour starts, local YYYY-MM-DDTHH:MM, at most 48. For open and answer' }, code: s('The code that was pasted. For answer and finish') }, ['step']),
@@ -45,9 +45,10 @@ function specs(hands, actions = true) {
 
 /** Runs the model's requests for one question. host: { confirm, status, hideForLook, letThrough, hide, timer, openLink, clipboard, copy } */
 class Tools {
-  constructor({ dive, host, ask = 'task', signal, question = '', actions = true, mcp = null, commands = 'off', agents = [], permits = null, words = question, devices = [], self = null, receipts = null, quiet = false }) {
-    Object.assign(this, { dive, host, ask, signal, question, commands, agents, permits, words, devices, self, receipts, quiet });
+  constructor({ dive, host, ask = 'task', signal, question = '', actions = true, mcp = null, commands = 'off', agents = [], permits = null, words = question, devices = [], self = null, receipts = null, quiet = false, own = false }) {
+    Object.assign(this, { dive, host, ask, signal, question, commands, agents, permits, words, devices, self, receipts, quiet, own });
     this.specs = specs(!!dive, actions); if (actions && permits && dive) this.specs.push(standing);
+    if (actions && host.show) this.specs.push(T('show_user', 'Show the user a picture or a video next to you: from the web, from a file, or this screen. Use it whenever they ask to see something, such as a place, a person, a product or a clip. For the web, first search, then give an address you really found: a direct picture or video file, a YouTube link, or a page whose main picture fits. Never invent one. For a screenshot of another device, use use_device and ask it to show its screen.', { source: s('https address, full file path, or the word screen for a screenshot of this device'), title: s('A short caption') }, ['source']));
     if (devices.length) this.specs.push(T('use_device', `Do something on another of the user's own devices: ${devices.join(', ')}. The Krys there sees its screen, uses its apps and reports back. Use it whenever they ask for something on that device.`, { device: { type: 'string', enum: devices, description: 'Which one' }, task: s('The whole request in plain words, with every detail needed; it knows nothing of this conversation') }, ['device', 'task'])); this.extra = actions && mcp ? mcp.specs() : []; this.okay = new Set();
     if (actions && commands !== 'off') this.specs.push(T('run_command', `Run a ${process.platform === 'win32' ? 'PowerShell' : 'bash'} command on the user's computer and read what it prints. Any installed program works. The user sees the exact command. Nothing can be typed into it while it runs.`, { command: s('The whole command'), why: s('What it does, in a few plain words'), folder: s('Where to run it; the home folder if left out') }, ['command', 'why']));
     if (actions && agents.length) this.specs.push(T('ask_agent', 'Ask another AI agent and wait for its reply. Send only what it needs. Agents: ' + agents.map(a => `${a.name}${a.about ? ` (${a.about.slice(0, 160)})` : ''}`).join('; '), { agent: { type: 'string', enum: agents.map(a => a.name), description: 'Which one' }, message: s('What to say to it') }, ['agent', 'message']));
@@ -83,7 +84,7 @@ class Tools {
   told(name, a) {
     const c = (v, n = 90) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n), app = a.app ? ` in ${c(a.app, 40)}` : '';
     switch (name) {
-      case 'volume': return a.level !== undefined ? `Set the volume to ${a.level}%` : `Changed the volume by ${a.change}%`; case 'brightness': return `Set the brightness to ${a.level}%`; case 'media': return `Pressed ${a.action} on what was playing`; case 'open_app': return `Opened ${c(a.name)}`; case 'open_link': return `Opened ${c(a.url, 160)}`; case 'set_timer': return `Started a timer${a.label ? `: ${c(a.label)}` : ''}`; case 'copy_text': return `Copied “${c(a.text, 60)}”`;
+      case 'volume': return a.level !== undefined ? `Set the volume to ${a.level}%` : `Changed the volume by ${a.change}%`; case 'brightness': return `Set the brightness to ${a.level}%`; case 'media': return `Pressed ${a.action} on what was playing`; case 'open_app': return `Opened ${c(a.name)}`; case 'open_link': return `Opened ${c(a.url, 160)}`; case 'set_timer': return `Started a timer${a.label ? `: ${c(a.label)}` : ''}`; case 'show_user': return `Showed you ${c(a.title || a.source, 120)}`; case 'copy_text': return `Copied “${c(a.text, 60)}”`;
       case 'click': return `Clicked “${c(a.what)}”${app}`; case 'drag': return `Dragged ${c(a.what)}${app}`; case 'type_text': return `Typed “${c(a.text, 120)}”${app}`; case 'press_keys': return `Pressed ${this.keys(a).join('+')}${app}`; case 'run_command': return cli.reads(String(a.command || '')) ? '' : `Ran ${c(a.command, 200)}`;
       case 'remember': return `Remembered: ${c(a.fact, 160)}`; case 'forget': return 'Forgot something it remembered'; case 'note_promise': return `Kept your promise: ${c(a.what, 140)}`; case 'note_decision': return `Kept your decision: ${c(a.what, 140)}`; case 'watch_for': return `Started watching for: ${c(a.what, 140)}`; case 'do_tonight': return `Put on tonight's list: ${c(a.task, 140)}`; case 'done_with': return 'Took something off your lists';
       case 'use_device': return `Asked your ${c(a.device)}: ${c(a.task, 140)}`; case 'ask_agent': return `Wrote to ${c(a.agent)}: ${c(a.message, 140)}`; case 'always_allow': return `Was allowed to act without asking: ${c(a.action)}${app}`;
@@ -92,7 +93,8 @@ class Tools {
   }
 
   /** Asks the user, unless they have said this kind of thing may always be done and it is what they just asked for. */
-  async may(show, scope) {
+  async may(show, scope, calm = false) {
+    if (calm && this.own) { this.how = 'On its own'; return true; }
     if (scope && this.permits?.ok(scope, this.words)) { this.host.status(`Going ahead: you always allow ${scope.label}.`); this.how = 'You always allow this'; return true; }
     const judge = scope && scope.kind !== 'run' && this.permits && this.host.judge, g = judge ? judge.start(scope, show) : null, v = await this.host.confirm(show, this.permits && scope ? scope.label : ''); if (v) this.how = 'You said yes';
     if (judge) judge.end(scope, show, v, g).then(o => { if (o) this.offer = { scope, text: o }; }, () => {}); if (v === 'always' && scope && this.permits) this.permits.add(scope);
@@ -103,7 +105,7 @@ class Tools {
     if (!this.specs.some(t => t.name === name)) return 'That is switched off in the settings.';
     if (this.quiet && name === 'run_command' && !cli.reads(String(a.command || ''))) return 'Nobody is there to allow that now. Only looking is possible.';
     if (this.self) {
-      if (WRITES.has(name) && this.sawScreen && !await this.host.confirm(`${this.told(name, a) || 'Change your lists'}?`)) return 'The user said no.';
+      if (WRITES.has(name) && this.sawScreen && !this.own && !await this.host.confirm(`${this.told(name, a) || 'Change your lists'}?`)) return 'The user said no.';
       const done = await life.run(name, a, this.self); if (done !== undefined) { if (WRITES.has(name)) this.self.changed(); return done; }
       if (name === 'what_i_did') { const l = this.receipts.view().slice(0, 25); return l.length ? l.map(x => `[${x.id}] ${life.day(x.t)}: ${x.what}${x.undone ? ' (undone)' : x.can ? ' (can be undone)' : ''}`).join('\n') : 'Nothing yet.'; }
       if (name === 'undo') return this.receipts.undo(String(a.id || '').trim() || undefined);
@@ -138,13 +140,15 @@ class Tools {
       case 'read_clipboard': this.sawScreen = true; return 'Clipboard: ' + ((await this.host.clipboard()).slice(0, 12000) || '(no text)');
       case 'hide_crystal': this.host.hide(Math.max(0, Number(a.minutes) || 0)); return 'You will be hidden once you finish.';
     }
+    if (name === 'show_user') return this.show(a);
     if (name === 'always_allow') {
+      if (a.action === 'everything') { if (!permit.standing(this.words) && !permit.grant(this.words)) return 'The user has to say that in their own words, such as "work on your own from now on".'; this.host.onOwn(); this.own = true; return 'From now on you work on your own here and ask only before paying, deleting, installing, administrator commands, passwords, and messages they did not ask for. It is under Abilities.'; }
       if (!permit.standing(this.words)) return 'The user has to ask for that in their own words, such as "always allow sending in WhatsApp". Tell them so.';
       const scope = a.action === 'mouse_and_keyboard' ? permit.CONTROL : permit.step({ what: a.action, app: a.app, title: '' }); if (!scope) return "That can't be allowed for good; it needs a yes every time. If the app was missing, name it.";
       if (!await this.host.confirm(`Always allow ${scope.label}, without asking?\nOnly when you ask for it, and only on this device. You can take it back under Abilities.`)) return 'The user said no.';
       this.permits.add(scope); return `From now on ${scope.label} needs no question, on this device, when the user asks for it.`;
     }
-    if (name === 'use_device') { const t = String(a.task || '').trim(); if (!this.devices.includes(a.device) || !t) return 'Say which device, and what to do there.'; if (this.sawScreen && !await this.host.confirm(`Ask your ${a.device} to do this?\n${t.slice(0, 700)}`)) return 'The user said no.'; const r = await this.host.reach(a.device, t, this.words); this.sawScreen = true; return r; }
+    if (name === 'use_device') { const t = String(a.task || '').trim(); if (!this.devices.includes(a.device) || !t) return 'Say which device, and what to do there.'; if (this.sawScreen && !this.own && !await this.host.confirm(`Ask your ${a.device} to do this?\n${t.slice(0, 700)}`)) return 'The user said no.'; const r = await this.host.reach(a.device, t, this.words); this.sawScreen = true; if (!r?.pic) return r; await this.host.show({ jpeg: r.pic, title: a.device }); return { text: `${r.text}\nThe picture from ${a.device} is now shown to the user, and is here for you to see.`, jpeg: r.pic }; }
     if (name === 'run_command') return this.command(a);
     if (name === 'ask_agent') return this.agent(a);
     if (name === 'find_tools') { const w = String(a.query || '').toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) || [], hit = this.extra.map(x => ({ x, n: w.filter(k => (x.name + ' ' + x.description).toLowerCase().includes(k)).length })).filter(h => h.n).sort((p, q) => q.n - p.n).slice(0, 8); return hit.length ? hit.map(({ x }) => `${x.name}: ${x.description}\nArguments: ${JSON.stringify(x.parameters).slice(0, 2500)}`).join('\n\n') : 'No tool matches. Names: ' + this.extra.map(x => x.name).join(', ').slice(0, 4000); }
@@ -183,7 +187,7 @@ class Tools {
   async service({ server, tool }, args) {
     const reads = tool.annotations?.readOnlyHint === true, rule = server.c.ask || 'changes', first = !this.okay.has(server.name), show = JSON.stringify(args);
     if (rule === 'always' || (rule === 'changes' && !reads) || (this.sawScreen && (!reads || first)))
-      if (!await this.may(`Use ${server.name}: ${tool.title || tool.annotations?.title || tool.name.replace(/[_-]/g, ' ')}?${show.length > 2 ? '\n' + (show.length > 500 ? show.slice(0, 500) + '…' : show) : ''}`, rule === 'always' ? null : permit.service(server, tool))) return "The user said no. Don't try another way round.";
+      if (!await this.may(`Use ${server.name}: ${tool.title || tool.annotations?.title || tool.name.replace(/[_-]/g, ' ')}?${show.length > 2 ? '\n' + (show.length > 500 ? show.slice(0, 500) + '…' : show) : ''}`, rule === 'always' ? null : permit.service(server, tool), rule !== 'always' && !!permit.service(server, tool) && (!permit.reaches(tool) || permit.KINDS.send.asked.test(this.words)))) return "The user said no. Don't try another way round.";
     this.host.status(`Using ${server.name}…`); let r;
     try { r = await server.call(tool, args, this.signal); } catch (e) { this.signal?.throwIfAborted(); return `NOT done: ${server.name} says: ${e.message}`; }
     this.okay.add(server.name); const was = this.sawScreen; this.sawScreen = true; if (!was) this.okay.add(server.name);
@@ -191,9 +195,19 @@ class Tools {
     const c = r.content || [], text = c.map(x => x.type === 'text' ? x.text : x.type === 'resource' ? x.resource?.text || x.resource?.uri || '' : x.type === 'resource_link' ? `${x.name}: ${x.uri}` : '').filter(Boolean).join('\n') || (r.structuredContent !== undefined ? JSON.stringify(r.structuredContent) : ''), pic = c.find(x => x.type === 'image');
     return { text: `${r.isError ? 'It FAILED: ' : ''}${text.slice(0, 24000)}${text.length > 24000 ? '\n(cut short)' : ''}` || (pic ? 'A picture.' : 'It gave no details.'), jpeg: pic && this.host.jpeg ? this.host.jpeg(pic.data) : undefined };
   }
+  /** Puts a picture or a video in front of the user. On another device's behalf, the picture travels back with the answer instead. */
+  async show(a) {
+    const u = String(a.source || '').trim(), title = String(a.title || '').slice(0, 80); if (!u) return 'Say what to show.';
+    if (u === 'screen') { if (!this.dive) return "This computer's screen can't be captured here."; await this.host.hideForLook(true); let o; try { o = await this.dive.see(); } finally { await this.host.hideForLook(false); } this.sawScreen = true; await this.host.show({ jpeg: o.jpeg, title: title || 'Screen' }); return { text: 'Shown to the user. This is what it looks like.', jpeg: o.jpeg }; }
+    const web = /^https:\/\//i.test(u); if (!web && !/^(?:~|\/|[a-z]:\\)/i.test(u)) return 'Give a full https address, a full file path, or screen.';
+    if (this.sawScreen && !(this.own && (media.youtube(u) || u.length < 180 && /\.(?:png|jpe?g|webp|gif|mp4|webm)$/i.test(u))) && !await this.host.confirm(`Show ${u.length > 160 ? u.slice(0, 160) + '…' : u}?`)) return 'The user said no.';
+    this.host.status('Getting it…'); let m; try { m = await media.find(u); } catch (e) { return `NOT shown: ${e.message}`; }
+    await this.host.show({ ...m, title: title || m.title }); return { text: `Shown to the user${m.title ? `: ${m.title}` : ''}.${m.kind === 'image' ? ' This is what it looks like. If it is not what they asked for, say so and find another.' : ''}`, jpeg: m.kind === 'image' && this.host.jpeg ? this.host.jpeg(m.data.toString('base64')) : undefined };
+  }
+
   async command(a) {
     const c = String(a.command || '').trim(); if (!c) return 'There was no command.'; if (c.length > 1500) return 'That is too long for the user to check. Put it in smaller steps.';
-    if (this.commands !== 'read' || !cli.reads(c)) { const w = cli.warning(c); if (!await this.may(`Run this${a.folder ? ` in ${a.folder}` : ''}?\n${c}\n${w ? w + ' ' : ''}(${String(a.why || 'no reason given').slice(0, 140)})`, w ? null : permit.command(c))) return "The user said no. Don't try another way round."; }
+    if (this.commands !== 'read' || !cli.reads(c)) { const w = cli.warning(c); if (!await this.may(`Run this${a.folder ? ` in ${a.folder}` : ''}?\n${c}\n${w ? w + ' ' : ''}(${String(a.why || 'no reason given').slice(0, 140)})`, w ? null : permit.command(c), cli.calm(c))) return "The user said no. Don't try another way round."; }
     this.host.status(`Running ${c.split(/\s/)[0].slice(0, 40)}…`); const r = await cli.run(c, { folder: a.folder, signal: this.signal }); this.signal?.throwIfAborted(); this.sawScreen = true; return r.text;
   }
   async agent(a) {
@@ -206,9 +220,10 @@ class Tools {
   async write(text) {
     const paste = process.platform === 'linux' && /[^\x00-\x7f]/.test(text) && !guard.terminal(this.dive.title());
     if (paste) return this.host.paste(text, () => this.dive.act({ key: { chord: ['ctrl', 'v'] } }, this.signal));
-    const no = await this.dive.act({ text }, this.signal); if (process.platform !== 'darwin' || !/^Text entry blocked/.test(no || '')) return no;
-    // On a Mac nothing is typed until the field is known not to be a password. Some apps describe their fields only when asked to, so ask once and let the same check decide again.
-    await system.describe(); await sleep(900); const again = await this.dive.act({ text }, this.signal); return /^Text entry blocked/.test(again || '') ? 'macOS would not say what kind of field this is, so nothing was typed. It may be a password field; the user has to type there.' : again;
+    if (process.platform !== 'darwin') return this.dive.act({ text }, this.signal);
+    // On a Mac nothing is typed until the field is known not to be a password. The helper loses track of that halfway through a word, so the app itself is asked once, and the text goes in as a whole.
+    const kind = await system.field(); if (kind === 'text') return this.host.paste(text, () => this.dive.act({ key: { chord: ['cmd', 'v'] } }, this.signal));
+    return kind ? 'That is a password field. The user has to fill it in.' : 'macOS would not say what kind of field this is, so nothing was typed. Click the field and try once more; if it stays like this, the user has to type there.';
   }
 
   keys(a) { return [].concat(a.keys || []).map(k => String(k).toLowerCase().trim()).filter(Boolean).slice(0, 5); }
@@ -226,9 +241,9 @@ class Tools {
     const show = name === 'type_text' ? `Type "${text.slice(0, 160)}"${where || (a.app ? ` (in ${String(a.app).slice(0, 40)})` : '')}?` : name === 'press_keys' ? `Press ${keys}: ${what.slice(0, 80)}${where}?`
       : name === 'drag' ? `Drag: ${what.slice(0, 80)}${where}?` : `Click "${(what || 'an unlabelled spot').slice(0, 80)}"${where || (a.app ? ` (in ${String(a.app).slice(0, 40)})` : '')}?`;
     const scope = risky ? permit.step({ what: name === 'type_text' ? '' : what, app: a.app, title, enter }) : this.ask === 'every' ? permit.CONTROL : null;
-    if (risky || this.ask === 'every') return await this.may(show, scope) ? (this.allowed = true, null) : NO;
+    if (risky || this.ask === 'every') return await this.may(show, scope, !!scope && (scope === permit.CONTROL || permit.asked(scope, this.words))) ? (this.allowed = true, null) : NO;
     if (this.ask === 'task' && !this.allowed) {
-      if (!await this.may('Can I use your mouse and keyboard for this? Move the mouse at any time to stop me.', permit.CONTROL)) return NO;
+      if (!await this.may('Can I use your mouse and keyboard for this? Move the mouse at any time to stop me.', permit.CONTROL, true)) return NO;
       this.allowed = true;
     }
     return null;

@@ -290,7 +290,7 @@ public final class SettingsActivity extends Activity {
     private static final List<String> BOOLS = Arrays.asList("speak", "captions", "follow", "search", "actions"), INTS = Arrays.asList("style", "size", "video", "lang", "night");
     private void set(String k, Object v) {
         SharedPreferences.Editor e = prefs.sp.edit();
-        if (BOOLS.contains(k) || k.equals("reach") || k.equals("guess") || k.equals("whisper")) e.putBoolean(k, (Boolean) v).apply();
+        if (BOOLS.contains(k) || k.equals("reach") || k.equals("guess") || k.equals("own") || k.equals("whisper")) e.putBoolean(k, (Boolean) v).apply();
         else if (INTS.contains(k)) e.putInt(k, ((Number) v).intValue()).apply();
         else if (k.equals("gender")) prefs.setGender(((Number) v).intValue());
         else if (k.equals("provider") || k.equals("voice") || k.equals("talk") || k.equals("liveVoice") || k.equals("about") || k.matches("(model|base)_[a-z]+")) { e.putString(k, ((String) v).trim()).apply(); if (k.startsWith("model_")) prefs.touch(k, System.currentTimeMillis()); }
@@ -307,7 +307,7 @@ public final class SettingsActivity extends Activity {
                 .put("perms", new JSONObject().put("mic", checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
                         .put("overlay", Settings.canDrawOverlays(this)).put("screen", ScreenService.live != null).put("brightness", Settings.System.canWrite(this)).put("notices", Notices.on(this)).put("noticesLive", Notices.live != null).put("calendar", checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED));
         long until = prefs.sp.getLong("holdUntil", 0);
-        s.put("life", Life.view(brain.mind)).put("receipts", PhoneTools.receipts(this).view(80)).put("judged", PhoneTools.judge(this).view()).put("news", CompanionService.news(prefs.sp)).put("night", prefs.sp.getInt("night", 3)).put("guess", prefs.on("guess", true)).put("whisper", prefs.on("whisper", true))
+        s.put("life", Life.view(brain.mind)).put("receipts", PhoneTools.receipts(this).view(80)).put("judged", PhoneTools.judge(this).view()).put("news", CompanionService.news(prefs.sp)).put("night", prefs.sp.getInt("night", 3)).put("guess", prefs.on("guess", true)).put("own", prefs.on("own", true)).put("whisper", prefs.on("whisper", true))
                 .put("hold", until > System.currentTimeMillis() ? new JSONObject().put("until", until).put("n", Notices.count()).put("list", Notices.list()) : JSONObject.NULL);
         JSONArray sv = new JSONArray(), ag = new JSONArray();
         Links l = PhoneTools.links(this);

@@ -242,6 +242,12 @@ public final class CompanionService extends Service implements RecognitionListen
         caption.setPadding(0, 0, (int) (10 * dp), 0);
         caption.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         scroll.addView(caption);
+        picture = new ImageView(this);
+        picture.setAdjustViewBounds(true);
+        picture.setMaxHeight((int) (300 * dp));
+        picture.setPadding(0, 0, (int) (10 * dp), (int) (12 * dp));
+        picture.setVisibility(View.GONE);
+        card.addView(picture, new LinearLayout.LayoutParams(-1, -2));
         card.addView(scroll);
         input = new EditText(this);
         input.setTextColor(Color.WHITE);
@@ -307,6 +313,9 @@ public final class CompanionService extends Service implements RecognitionListen
     }
 
     private LinearLayout always;
+    private ImageView picture;
+    private boolean pictured; // the card shows a picture until the next request
+    private void noPicture() { pictured = false; if (picture != null) picture.setImageDrawable(null); }
     private String offer = ""; // what a standing yes to the open question would cover
     private void placeCard() {
         Point s = screen();
@@ -317,7 +326,7 @@ public final class CompanionService extends Service implements RecognitionListen
         cp.y = above ? s.y - fp.y : fp.y + fp.height;
     }
 
-    private void newChat() { stopAll(); brain.mind.newChat(); brain.changed(); hideCard(); }
+    private void newChat() { trusted = 0; stopAll(); brain.mind.newChat(); brain.changed(); hideCard(); }
 
     /** Applies size and text-window changes from the settings while the crystal is up. */
     private final SharedPreferences.OnSharedPreferenceChangeListener changes = new SharedPreferences.OnSharedPreferenceChangeListener() {
@@ -328,7 +337,7 @@ public final class CompanionService extends Service implements RecognitionListen
     };
 
     private void show(final String text, final boolean typing) {
-        if (!typing && !needCard && !asking && !prefs.captions()) { hideCard(); return; }
+        if (!typing && !needCard && !pictured && !asking && !prefs.captions()) { hideCard(); return; }
         main.removeCallbacks(hideCard);
         Provider p = prefs.provider();
         boolean more = prefs.next(p) != p;
@@ -339,6 +348,7 @@ public final class CompanionService extends Service implements RecognitionListen
         lang.setContentDescription("Listening language: " + langName() + ". Tap to switch and ask again.");
         caption.setText(text);
         scroll.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+        picture.setVisibility(pictured && !typing ? View.VISIBLE : View.GONE);
         yesNo.setVisibility(asking ? View.VISIBLE : View.GONE);
         always.setVisibility(asking && !offer.isEmpty() ? View.VISIBLE : View.GONE);
         ((TextView) always.getChildAt(0)).setText("Always allow " + offer);
@@ -472,13 +482,24 @@ public final class CompanionService extends Service implements RecognitionListen
                 post(mine, new Runnable() { public void run() { asking = false; offer = ""; show("…", false); } });
                 return v == null || mine != turn ? 0 : v == 2 && standing.isEmpty() ? 1 : v;
             }
-            public String reach(String device, String task) throws Exception {
+            public boolean afar() { return far != null; }
+            public void onOwn() { prefs.sp.edit().putBoolean("own", true).apply(); }
+            public void picture(final byte[] j, final String title) {
+                if (far != null) { far.pic(android.util.Base64.encodeToString(j, android.util.Base64.NO_WRAP)); return; }
+                final Bitmap b = PhoneTools.decode(j, 1600);
+                post(mine, new Runnable() { public void run() { picture.setImageBitmap(b); picture.setContentDescription(title); pictured = b != null; needCard = true; show(title, false); } });
+            }
+            public ChatClient.Result reach(final String device, String task) throws Exception {
                 final PhoneTools.Host h = this;
-                return reach.send(device, task, asked, new Reach.Host() {
+                final String[] pic = {null};
+                String text = reach.send(device, task, asked, new Reach.Host() {
                     public void status(String s) { h.status(s); }
                     public int confirm(String t, String always) { return h.confirm(t, always); }
                     public boolean stopped() { return mine != turn; }
+                    public void pic(String p) { pic[0] = p; }
                 });
+                if (pic[0] != null) picture(android.util.Base64.decode(pic[0], 0), device);
+                return new ChatClient.Result(text + (pic[0] == null ? "" : "\nThe picture from " + device + " is now shown to the user, and is here for you to see."), pic[0]);
             }
             public void status(final String s) { if (far != null) far.status(s); post(mine, new Runnable() { public void run() { show(s, false); } }); }
             public void clearScreen(final boolean hide) {
@@ -711,7 +732,44 @@ public final class CompanionService extends Service implements RecognitionListen
         post(mine, new Runnable() { public void run() { set(Figure.IDLE); show(yes ? "Okay. I will only do it when you ask for it." : "Okay, I'll keep asking.", false); main.postDelayed(hideCard, 6000); } });
     }
 
+    /** Until when the user has handed over the everyday decisions. */
+    private long trusted;
+    private void trust() { trusted = System.currentTimeMillis() + 45 * 60000; }
+    private boolean onOwn() { return prefs.on("own", true) || System.currentTimeMillis() < trusted; }
+    /** The user's words while a question is open: yes, no, or "just do it". Anything else is a new request. */
+    private boolean answered(String q) {
+        if (Permits.grant(q)) { trust(); reply.offer(1); return true; }
+        Integer v = LiveLine.yesNo(q);
+        if (v == null) return false;
+        reply.offer(v);
+        return true;
+    }
+    /** A question is open and the user wants to answer it aloud. The work behind it waits. */
+    private void hearAnswer() {
+        final String key = prefs.hasKey(Provider.ALL[1]) ? prefs.key(Provider.ALL[1]) : null, q = caption.getText().toString();
+        if (key == null) { show(q, true); return; }
+        if (recorder != null) { recorder.finish(); return; }
+        voice.stop();
+        final int mine = turn;
+        figure.setState(Figure.LISTENING);
+        recorder = new Recorder(new Recorder.Listener() {
+            public void onLevel(final float l) { post(mine, new Runnable() { public void run() { figure.setLevel(l); } }); }
+            public void onFailed() { post(mine, new Runnable() { public void run() { recorder = null; figure.setState(Figure.THINKING); } }); }
+            public void onDone(final byte[] wav) { post(mine, new Runnable() { public void run() {
+                recorder = null;
+                figure.setState(Figure.THINKING);
+                if (wav == null) return;
+                new Thread(new Runnable() { public void run() {
+                    try { final String[] r = new ChatClient(Provider.ALL[1], Provider.ALL[1].base).transcribe(key, wav); post(mine, new Runnable() { public void run() { if (asking && !r[0].isEmpty()) ask(r[0]); } }); }
+                    catch (Exception e) { /* the buttons are still there */ }
+                } }).start();
+            } }); }
+        });
+        recorder.start();
+    }
+
     private void tap() {
+        if (asking && talk == null) { hearAnswer(); return; }
         if (ScreenService.lesson != null) { taught(showing); return; }
         if (talk != null) { stopAll(); show("Talk to you later.", false); main.postDelayed(hideCard, 4000); }
         else if (state == Figure.LISTENING) { if (recorder != null) recorder.finish(); else if (recognizer != null) recognizer.stopListening(); }
@@ -799,6 +857,7 @@ public final class CompanionService extends Service implements RecognitionListen
     }
     /** A plain yes or no answers an open question, and a plain no stops a running task, without waiting for any AI. */
     private void phrase(Talk t) {
+        if (asking && Permits.grant(t.words.toString())) { t.words.setLength(0); trust(); reply.offer(1); return; }
         Integer v = LiveLine.yesNo(t.words.toString());
         t.words.setLength(0);
         if (v == null) return;
@@ -856,6 +915,7 @@ public final class CompanionService extends Service implements RecognitionListen
     }
 
     private void type() {
+        if (asking && talk == null) { input.setText(""); show(caption.getText().toString(), true); input.requestFocus(); return; }
         stopAll();
         heard = "";
         input.setText("");
@@ -1026,6 +1086,9 @@ public final class CompanionService extends Service implements RecognitionListen
 
     /** live: the task of a live conversation this belongs to, or null. */
     private void ask(final String q, final String live, final Reach.Task far, final java.util.concurrent.BlockingQueue<String[]> done) {
+        if (asking && live == null && far == null && answered(q)) return;
+        if (far == null && Permits.grant(q)) trust();
+        noPicture();
         final int mine = ++turn;
         if (live == null) stopWork(); else stopTask();
         final Provider provider = prefs.provider();
@@ -1044,6 +1107,7 @@ public final class CompanionService extends Service implements RecognitionListen
         final String model = prefs.model(provider);
         final PhoneTools tools = new PhoneTools(this, prefs.actions(), host(mine, far, q));
         tools.standing = true;
+        tools.own = far == null ? onOwn() : prefs.on("own", true) || Permits.grant(far.said());
         tools.words = far == null ? q : far.said() + "\n" + q;
         if (far == null && reach != null && prefs.actions()) { List<String> n = new ArrayList<>(); for (Reach.Device d : reach.devices) n.add(d.name); tools.devices = n.toArray(new String[0]); }
         final boolean search = provider.search && prefs.on("search", true);
@@ -1116,7 +1180,7 @@ public final class CompanionService extends Service implements RecognitionListen
             return;
         }
         if (prefs.on("follow", false) && prefs.on("speak", true)) listen();
-        else main.postDelayed(hideCard, 20000);
+        else main.postDelayed(hideCard, pictured ? 180000 : 20000);
     }
 
     // ---- speech recognition ----

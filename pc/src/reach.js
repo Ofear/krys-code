@@ -37,7 +37,7 @@ class Reach {
       const say = s => { state.status = String(s).slice(0, 300); dirty = true; };
       const ask = (text, always) => new Promise(ok => { const k = String(++n); state.ask = { n: k, text: String(text).slice(0, 1200), always: always || '' }; dirty = true; waiting.set(k, v => { delete state.ask; dirty = true; ok(v); }); stop.signal.addEventListener('abort', () => ok(false), { once: true }); });
       let r; try { r = await this.work({ q: String(j.q).slice(0, 4000), said: String(j.said || '').slice(0, 2000), from: String(j.name || 'another device').slice(0, 40), say, ask, signal: stop.signal }); } catch (e) { r = { failed: e.message }; }
-      over = true; await p; state = { v: 1, id: j.id, state: r.failed ? 'failed' : 'done', text: String(r.failed || r.text || '').slice(0, 12000) }; await this.at.write(mine, this.put(state)).catch(() => {});
+      over = true; await p; state = { v: 1, id: j.id, state: r.failed ? 'failed' : 'done', text: String(r.failed || r.text || '').slice(0, 12000), ...(r.pic && !r.failed ? { pic: r.pic } : {}) }; await this.at.write(mine, this.put(state)).catch(() => {});
     } catch { over = true; } finally { this.busy = false; setTimeout(() => mine && this.del(mine), 90000).unref?.(); }
   }
 
@@ -52,7 +52,7 @@ class Reach {
         await sleep(this.beat); if (signal?.aborted) { a.stop = 1; await this.at.write(fa, this.put(a)); await sleep(this.beat * 3); signal.throwIfAborted(); }
         let b; try { fb ||= (await this.at.files(`${DO}${id}-b`))[0]?.id; if (fb) b = await this.take(fb); } catch (e) { if (e.status === 404) return `NOT done: ${name} stopped answering.`; continue; }
         if (!b) { if (Date.now() - heard > this.wait) return `NOT done: ${name} didn't answer. It may be off, asleep or offline.`; continue; }
-        if (b.state === 'done') return `On ${name}: ${b.text}`; if (b.state === 'failed') return `NOT done. ${name} says: ${b.text}`;
+        if (b.state === 'done') return typeof b.pic === 'string' && b.pic.length < 4e6 ? { text: `On ${name}: ${b.text}`, pic: b.pic } : `On ${name}: ${b.text}`; if (b.state === 'failed') return `NOT done. ${name} says: ${b.text}`;
         if (b.ask && b.ask.n !== asked) { asked = b.ask.n; const v = await confirm(`On your ${name}: ${b.ask.text}`, b.ask.always); a.answers[asked] = v; await this.at.write(fa, this.put(a)); }
         else if (b.status && b.status !== last) status(`${name}: ${last = b.status}`);
       }

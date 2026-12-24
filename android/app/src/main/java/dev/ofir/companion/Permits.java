@@ -47,6 +47,12 @@ public final class Permits {
         if (s.kind.equals("tool")) { String t = words.toLowerCase(Locale.ROOT); for (String x : s.words) if (t.contains(x)) return true; return false; }
         return (s.kind.equals("send") ? SEND_ASKED : SAVE_ASKED).matcher(words).find() || names(words, s.app);
     }
+    private static final Pattern GRANT = Pattern.compile("(?iu)" + "\\bjust do it\\b|\\bdo (?:it|this|that|them|everything|things|all of it)(?: all)? (?:by yourself|on your own|yourself|without (?:me|asking))|\\b(?:work|continue|go on|act|handle it|manage) (?:by yourself|on your own|without (?:me|asking))|\\b(?:don'?t|do not|no need to|stop|without) ask(?:ing)?\\b(?! (?:him|her|them|dana))|\\bi trust you\\b|\\byou have my (?:permission|approval|ok|okay)\\b|\\bi (?:approve|allow it|give you permission)\\b|(?:^|[,.!] *|\\band |\\byes,? )(?:it'?s|that'?s|all) (?:is )?(?:ok|okay|fine|approved)(?=$|[,.!]| (?:to|do|go|just|with me|you can))|\\byou (?:can|may) (?:just )?(?:do it|go ahead|run (?:it|them|commands)|continue)\\b"), GRANT_HE = Pattern.compile("תעש[הי] (?:את זה |הכל |הכול )?(?:לבד|בעצמך|בלי לשאול)|(?:בלי|אל|לא צריך|אין צורך) (?:לשאול|תשאל|תשאלי)|תפסיק(?:י)? לשאול|אני (?:מאשר|מאשרת|סומך|סומכת)|יש לך (?:אישור|רשות)|(?:^|[,.!] *)זה בסדר(?=$|[,.!]| ל| ת)|מאושר"),
+            REFUSE = Pattern.compile("(?iu)" + "\\b(?:not|isn'?t|wasn'?t|never) (?:ok|okay|fine|approved|allowed)\\b|\\bi (?:don'?t|do not|didn'?t) (?:approve|allow|trust)|\\bis (?:it|that|this) (?:ok|okay|fine)\\b|לא (?:בסדר|מאשר|מאשרת|מאושר)"), REACHES = w("send|reply|respond|post|message|email|mail|comment|forward|notify|dm", "");
+    /** Did the user hand over the decisions, in their own words? "It's OK, just do it", "don't ask me". A question or a refusal never counts. */
+    public static boolean grant(String t) { t = t == null ? "" : t.replace('\u2019', '\''); return !REFUSE.matcher(t).find() && !t.trim().endsWith("?") && (GRANT.matcher(t).find() || GRANT_HE.matcher(t).find()); }
+    /** Tools that reach other people. These go only when the user asked for a message, even when Krys works on its own. */
+    static boolean reaches(String tool, String title, String words) { return REACHES.matcher(tool.replaceAll("[_-]", " ") + " " + title).find() && !SEND_ASKED.matcher(words).find(); }
     /** Did the user themselves ask for a standing permission? */
     public static boolean standing(String t) { return STANDING.matcher(t).find(); }
 

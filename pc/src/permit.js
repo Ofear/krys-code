@@ -1,7 +1,7 @@
 'use strict';
 /** What the user said may be done without asking again. A permission covers one kind of action in one place, on this device only.
  *  The rules sit in code: no model can grant one, and it counts only while doing what the user just asked for. The same rules as Permits.java. */
-const guard = require('./guard');
+const guard = require('./guard'), cli = require('./cli');
 const W = s => new RegExp(`(?<![\\p{L}\\p{N}])(?:${s})(?![\\p{L}\\p{N}])`, 'iu');
 /** Costly, public or hard to undo. These always ask. */
 const NEVER = new RegExp(W('pay|payments?|money|cash|invoice|buy|purchase|order|check ?out|transfer|withdraw|donate|book|reserve|subscribe|delete|remove|erase|clear|discard|trash|install|uninstall|reset|format|password|passcode|accept|agree|allow|authori[sz]e|approve|grant|enable|disable|sign out|log ?out|shut ?down|restart|block|report|confirm|post|publish|tweet|deploy|merge|push|run|execute|overwrite|replace|call|dial|invite|share').source + '|תשלום|כסף|שלם|לשלם|קנה|לקנות|קנייה|רכיש|הזמנ|הזמן|מחק|מחיק|הסר|העבר|אישור|אשר|התק|פרסמ|פרסם|פרסום|סיסמ|שתף|התקשר', 'iu');
@@ -21,7 +21,7 @@ function step({ what, app, title, enter }) {
   for (const [k, d] of Object.entries(KINDS)) if (d.is.test(what) || (k === 'send' && enter)) return { key: `${k}@${same(app)}`, label: d.label(app), kind: k, app, sure: !!title };
   return null;
 }
-const command = c => c.length < 200 ? { key: 'run:' + c, label: `running exactly “${c.length > 60 ? c.slice(0, 60) + '…' : c}”`, kind: 'run' } : null;
+const command = c => cli.calm(c) ? { key: 'run:calm', label: 'commands that only look, open or arrange things', kind: 'run' } : c.length < 200 ? { key: 'run:' + c, label: `running exactly “${c.length > 60 ? c.slice(0, 60) + '…' : c}”`, kind: 'run' } : null;
 const service = (server, tool) => tool.annotations?.destructiveHint === true || NEVER.test(tool.name.replace(/[_-]/g, ' ')) || NEVER.test(tool.title || '') ? null
   : { key: `tool:${server.name}/${tool.name}`, label: `${server.name}: ${tool.title || tool.name.replace(/[_-]/g, ' ')}`, kind: 'tool', words: (server.name + ' ' + tool.name + ' ' + (tool.title || '')).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [] };
 const CONTROL = { key: 'control', label: 'using the mouse and keyboard for what you ask', kind: 'control' };
@@ -44,4 +44,10 @@ class Permits {
 }
 /** Did the user themselves ask for a standing permission? */
 const standing = t => /\balways\b|without asking|(?:don'?t|stop|no need to|never) (?:ask|check)/i.test(t) || /תמיד|בלי לשאול|אל תשאל|תפסיק לשאול|תפסיקי לשאול/.test(t);
-module.exports = { Permits, step, command, service, CONTROL, standing, asked, KINDS };
+/** Did the user hand over the decisions, in their own words? "It's OK, just do it", "don't ask me". A question or a refusal never counts. */
+const GRANT = /\bjust do it\b|\bdo (?:it|this|that|them|everything|things|all of it)(?: all)? (?:by yourself|on your own|yourself|without (?:me|asking))|\b(?:work|continue|go on|act|handle it|manage) (?:by yourself|on your own|without (?:me|asking))|\b(?:don'?t|do not|no need to|stop|without) ask(?:ing)?\b(?! (?:him|her|them|dana))|\bi trust you\b|\byou have my (?:permission|approval|ok|okay)\b|\bi (?:approve|allow it|give you permission)\b|(?:^|[,.!] *|\band |\byes,? )(?:it'?s|that'?s|all) (?:is )?(?:ok|okay|fine|approved)(?=$|[,.!]| (?:to|do|go|just|with me|you can))|\byou (?:can|may) (?:just )?(?:do it|go ahead|run (?:it|them|commands)|continue)\b/i,
+  GRANT_HE = /תעש[הי] (?:את זה |הכל |הכול )?(?:לבד|בעצמך|בלי לשאול)|(?:בלי|אל|לא צריך|אין צורך) (?:לשאול|תשאל|תשאלי)|תפסיק(?:י)? לשאול|אני (?:מאשר|מאשרת|סומך|סומכת)|יש לך (?:אישור|רשות)|(?:^|[,.!] *)זה בסדר(?=$|[,.!]| ל| ת)|מאושר/, REFUSE = /\b(?:not|isn'?t|wasn'?t|never) (?:ok|okay|fine|approved|allowed)\b|\bi (?:don'?t|do not|didn'?t) (?:approve|allow|trust)|\bis (?:it|that|this) (?:ok|okay|fine)\b|לא (?:בסדר|מאשר|מאשרת|מאושר)/i;
+const grant = t => { t = String(t || '').replace(/[’‘]/g, "'"); return !REFUSE.test(t) && !/\?\s*$/.test(t) && (GRANT.test(t) || GRANT_HE.test(t)); };
+/** Tools that reach other people. These go only when the user asked for a message, even when Krys works on its own. */
+const SENDISH = W('send|reply|respond|post|message|email|mail|comment|forward|notify|dm').source, reaches = tool => new RegExp(SENDISH, 'iu').test(tool.name.replace(/[_-]/g, ' ') + ' ' + (tool.title || ''));
+module.exports = { grant, reaches, Permits, step, command, service, CONTROL, standing, asked, KINDS };

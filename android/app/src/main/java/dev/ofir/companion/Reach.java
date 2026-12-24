@@ -9,10 +9,10 @@ import org.json.*;
 public final class Reach {
     public static final class Device { public String id, name, tag; public long t; }
     /** A task from another device. ask puts a question to the user there; the answer comes to the callback: 0 no, 1 yes, 2 always. */
-    public interface Task { String q(); String said(); String from(); void status(String s); void ask(String text, String always, Answer a); void settled(); boolean stopped(); }
+    public interface Task { String q(); String said(); String from(); void status(String s); void ask(String text, String always, Answer a); void settled(); boolean stopped(); /** A picture that goes back with the answer. */ void pic(String jpeg); }
     public interface Answer { void is(int v); }
     public interface Me { Sync sync(); String id(); String name(); boolean allowed(); boolean firstTime(String task); String work(Task t) throws Exception; }
-    public interface Host { void status(String s); int confirm(String text, String always); boolean stopped(); }
+    public interface Host { void status(String s); int confirm(String text, String always); boolean stopped(); void pic(String jpeg); }
 
     private static final String DEV = "krys-dev-", DO = "krys-do-";
     private static final long FRESH = 600000;
@@ -97,6 +97,7 @@ public final class Reach {
             } catch (Sync.Failure e) { if (e.status == 404) stop[0] = true; } catch (InterruptedException e) { return; } catch (Exception e) { /* next time */ }
         } });
         pump.start();
+        final String[] pic = {null};
         String text; boolean ok = true;
         try {
             text = me.work(new Task() {
@@ -107,12 +108,13 @@ public final class Reach {
                 public void ask(String t, String always, Answer a) { synchronized (state) { try { state.put("ask", new JSONObject().put("n", String.valueOf(++n[0])).put("text", cut(t, 1200)).put("always", always)); } catch (JSONException e) { /* never */ } waiting[0] = a; dirty[0] = true; } }
                 public void settled() { synchronized (state) { if (state.has("ask")) { state.remove("ask"); dirty[0] = true; } waiting[0] = null; } }
                 public boolean stopped() { return stop[0]; }
+                public void pic(String p) { pic[0] = p; }
             });
         } catch (Exception e) { ok = false; text = e.getMessage() == null ? "something went wrong" : e.getMessage(); }
         over[0] = true;
         pump.join(30000);
         busy = false;
-        try { s.drive().write(mine, put(s, new JSONObject().put("v", 1).put("id", j.getString("id")).put("state", ok ? "done" : "failed").put("text", cut(text, 12000)))); } catch (Exception e) { /* the asking side gives up by itself */ }
+        try { s.drive().write(mine, put(s, new JSONObject().put("v", 1).put("id", j.getString("id")).put("state", ok ? "done" : "failed").put("text", cut(text, 12000)).putOpt("pic", ok ? pic[0] : null))); } catch (Exception e) { /* the asking side gives up by itself */ }
         Thread t = new Thread(new Runnable() { public void run() { try { Thread.sleep(90000); } catch (InterruptedException e) { /* now */ } del(s, mine); } });
         t.setDaemon(true); t.start();
     }
@@ -143,6 +145,7 @@ public final class Reach {
                 } catch (Sync.Failure e) { if (e.status == 404) return "NOT done: " + name + " stopped answering."; continue; } catch (IOException e) { continue; }
                 if (b == null) { if (System.currentTimeMillis() - began > wait) return "NOT done: " + name + " didn't answer. It may be off, asleep or offline."; continue; }
                 String st = b.optString("state");
+                if (st.equals("done") && b.optString("pic").length() > 0 && b.optString("pic").length() < 4000000) host.pic(b.optString("pic"));
                 if (st.equals("done")) return "On " + name + ": " + b.optString("text");
                 if (st.equals("failed")) return "NOT done. " + name + " says: " + b.optString("text");
                 JSONObject k = b.optJSONObject("ask");

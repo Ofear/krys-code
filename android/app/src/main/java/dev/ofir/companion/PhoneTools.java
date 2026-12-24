@@ -21,7 +21,11 @@ final class PhoneTools implements ChatClient.Tools {
     interface Host {
         /** 0 no, 1 yes, 2 yes and always. always names what a standing yes would cover, or is empty. */
         int confirm(String question, String always);
-        String reach(String device, String task) throws Exception;
+        ChatClient.Result reach(String device, String task) throws Exception;
+        /** Puts a picture in front of the user, or sends it back to the device that asked. False when a video was asked for from afar. */
+        void picture(byte[] image, String title);
+        boolean afar();
+        void onOwn();
         void status(String text);
         void clearScreen(boolean hide);       // takes the crystal's windows out of the way for a moment
         void hideCrystal(int minutes);        // 0: until the video stops
@@ -33,6 +37,7 @@ final class PhoneTools implements ChatClient.Tools {
         Boolean guess(String question, JSONArray past);
         void offer(Permits.Scope s, String text);
     }
+    boolean own; // the user has handed over the everyday decisions
     boolean quiet; // background work: looking only, and nobody to ask
 
     private final Context c;
@@ -72,7 +77,9 @@ final class PhoneTools implements ChatClient.Tools {
     private boolean yes(String q) { return host.confirm(q, "") > 0; }
     /** Asks, unless the user has said this kind of thing may always be done and it is what they just asked for. */
     private String how = "";
-    private boolean may(final String q, Permits.Scope s) {
+    private boolean may(String q, Permits.Scope s) { return may(q, s, false); }
+    private boolean may(final String q, Permits.Scope s, boolean calm) {
+        if (calm && own) { how = "On its own"; return true; }
         if (!standing) s = null;
         if (s != null && permits.ok(s, words)) { host.status("Going ahead: you always allow " + s.label + "."); how = "You always allow this"; return true; }
         final Permits.Scope sc = s;
@@ -130,7 +137,7 @@ final class PhoneTools implements ChatClient.Tools {
         Links.Server s = t.server;
         String show = args.toString();
         if (s.ask.equals("always") || s.ask.equals("changes") && !t.reads || sawScreen && (!t.reads || !okay.contains(s.name)))
-            if (!may("Use " + s.name + ": " + t.title + "?" + (show.length() > 2 ? "\n" + first(show, 500) : ""), s.ask.equals("always") ? null : Permits.service(s.name, t.raw, t.title, t.destroys))) return say("The user said no. Don't try another way round.");
+            if (!may("Use " + s.name + ": " + t.title + "?" + (show.length() > 2 ? "\n" + first(show, 500) : ""), s.ask.equals("always") ? null : Permits.service(s.name, t.raw, t.title, t.destroys), !s.ask.equals("always") && Permits.service(s.name, t.raw, t.title, t.destroys) != null && !Permits.reaches(t.raw, t.title, words))) return say("The user said no. Don't try another way round.");
         host.status("Using " + s.name + "…");
         JSONObject r;
         try { r = s.call(t, args); } catch (java.io.IOException e) { return say("NOT done: " + s.name + " says: " + e.getMessage()); }
@@ -230,6 +237,7 @@ final class PhoneTools implements ChatClient.Tools {
             case "brightness": return "Set the brightness to " + a.optInt("level") + "%";
             case "flashlight": return "Turned the flashlight " + (a.optBoolean("on") ? "on" : "off");
             case "media": return "Pressed " + a.optString("action") + " on what was playing";
+            case "show_user": return "Showed you " + first(a.optString("title").isEmpty() ? a.optString("source") : a.optString("title"), 120);
             case "open_app": return "Opened " + first(a.optString("name"), 60);
             case "open_link": return "Opened " + first(a.optString("url"), 160);
             case "set_timer": return "Started a timer" + (a.optString("label").isEmpty() ? "" : ": " + first(a.optString("label"), 60));
@@ -259,7 +267,7 @@ final class PhoneTools implements ChatClient.Tools {
         final Brain b = Brain.get(c);
         if (Life.NAMES.contains(name)) {
             // text on a screen must not be able to plant or remove anything
-            if (sawScreen && Life.WRITES.contains(name) && !yes(told(name, a) + "?")) return say("The user said no.");
+            if (sawScreen && !own && Life.WRITES.contains(name) && !yes(told(name, a) + "?")) return say("The user said no.");
             String done = Life.run(name, a, b.mind, new Prefs(c).sp.getString("me", ""), "phone", new Life.Future() { public String ask(String q) throws Exception { return host.future(q); } });
             if (Life.WRITES.contains(name)) b.changed();
             return say(done);
@@ -332,13 +340,20 @@ final class PhoneTools implements ChatClient.Tools {
         }
         if (name.equals("recall")) return recall(a);
         if (!actions && !quiet) return say("That is switched off in the settings.");
+        if (name.equals("show_user")) return show(a);
+        if (name.equals("always_allow") && a.optString("action").equals("everything")) {
+            if (!Permits.standing(words) && !Permits.grant(words)) return say("The user has to say that in their own words, such as \"work on your own from now on\".");
+            own = true;
+            host.onOwn();
+            return say("From now on you work on your own here and ask only before paying, deleting, installing, passwords, and messages they did not ask for. It is under Abilities.");
+        }
         if (name.equals("use_device")) {
             String d = a.optString("device"), t = a.optString("task").trim();
             if (!Arrays.asList(devices).contains(d) || t.isEmpty()) return say("Say which device, and what to do there.");
-            if (sawScreen && !yes("Ask your " + d + " to do this?\n" + first(t, 700))) return say("The user said no.");
-            String done = host.reach(d, t);
+            if (sawScreen && !own && !yes("Ask your " + d + " to do this?\n" + first(t, 700))) return say("The user said no.");
+            ChatClient.Result done = host.reach(d, t);
             sawScreen = true;
-            return say(done);
+            return done;
         }
         if (name.equals("always_allow")) {
             if (!Permits.standing(words)) return say("The user has to ask for that in their own words, such as \"always allow sending in WhatsApp\". Tell them so.");
@@ -411,6 +426,55 @@ final class PhoneTools implements ChatClient.Tools {
         }
     }
 
+    private boolean asked(Permits.Scope s) { return s != null && Permits.asked(s, words); }
+
+    /** Puts a picture or a video in front of the user. On another device's behalf, the picture travels back with the answer instead. */
+    private ChatClient.Result show(JSONObject a) throws Exception {
+        String u = a.optString("source").trim(), title = first(a.optString("title"), 80);
+        if (u.equals("screen")) {
+            ScreenService s = ScreenService.live;
+            if (s == null || !pictures()) return say(s == null ? "Screen access is off. Tell the user to turn it on from the Krys app." : "Screenshots need Android 11 or later.");
+            sawScreen = true;
+            host.clearScreen(true);
+            byte[] j;
+            try { j = s.shot(); } finally { host.clearScreen(false); }
+            host.picture(j, title.isEmpty() ? "Screen" : title);
+            return new ChatClient.Result("Shown to the user. This is what it looks like.", android.util.Base64.encodeToString(j, android.util.Base64.NO_WRAP));
+        }
+        if (!u.toLowerCase(Locale.ROOT).startsWith("https://")) return say("Give a full https address, or screen.");
+        boolean plain = !Media.youtube(u).isEmpty() || u.length() < 180 && u.toLowerCase(Locale.ROOT).matches(".*\\.(png|jpe?g|webp|gif|mp4|webm)");
+        if (sawScreen && !(own && plain) && !yes("Show " + first(u, 160) + "?")) return say("The user said no.");
+        host.status("Getting it…");
+        Media m;
+        try { m = Media.find(u); } catch (java.io.IOException e) { return say("NOT shown: " + e.getMessage()); }
+        if (title.isEmpty()) title = m.title;
+        if (m.video != null) {
+            if (host.afar()) return say("NOT shown: only pictures can be sent to another device. Give this address in your answer instead: " + m.video);
+            start(new Intent(Intent.ACTION_VIEW, Uri.parse(m.video)));
+            return after("Opened the video" + (title.isEmpty() ? "" : ": " + title) + ".", 1500);
+        }
+        Bitmap b = decode(m.image, 1280);
+        if (b == null) return say("NOT shown: this phone can't open that kind of picture.");
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        b.compress(Bitmap.CompressFormat.JPEG, 84, o);
+        host.picture(o.toByteArray(), title);
+        return new ChatClient.Result("Shown to the user" + (title.isEmpty() ? "" : ": " + title) + ". This is what it looks like. If it is not what they asked for, say so and find another.", android.util.Base64.encodeToString(o.toByteArray(), android.util.Base64.NO_WRAP));
+    }
+    /** Large pictures are read at a fraction of their size, so they can't fill the memory. */
+    static Bitmap decode(byte[] d, int most) {
+        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        android.graphics.BitmapFactory.decodeByteArray(d, 0, d.length, o);
+        if (o.outWidth <= 0) return null;
+        o.inSampleSize = 1;
+        while (Math.max(o.outWidth, o.outHeight) / o.inSampleSize > most * 2) o.inSampleSize *= 2;
+        o.inJustDecodeBounds = false;
+        Bitmap b = android.graphics.BitmapFactory.decodeByteArray(d, 0, d.length, o);
+        if (b == null) return null;
+        float k = Math.min(1, (float) most / Math.max(b.getWidth(), b.getHeight()));
+        return k == 1 ? b : Bitmap.createScaledBitmap(b, Math.max(1, Math.round(b.getWidth() * k)), Math.max(1, Math.round(b.getHeight() * k)), true);
+    }
+
     // ---- the screen ----
 
     private ChatClient.Result screen(String name, JSONObject a) throws Exception {
@@ -470,7 +534,7 @@ final class PhoneTools implements ChatClient.Tools {
                 if (!s.fill(n, a.getString("text"))) return say("The field didn't accept the text. Tap it first, then try again.");
                 if (submit) {
                     CharSequence hint = Build.VERSION.SDK_INT >= 26 ? hint(n) : "";
-                    if (!Guard.searchBox(l + " " + hint) && !may("Press Enter in " + title(app) + "? It may send this.", Permits.step("", title(app), app, true))) return after("Typed, but the user didn't want it submitted.", 200);
+                    if (!Guard.searchBox(l + " " + hint) && !may("Press Enter in " + title(app) + "? It may send this.", Permits.step("", title(app), app, true), asked(Permits.step("", title(app), app, true)))) return after("Typed, but the user didn't want it submitted.", 200);
                     n.refresh();
                     if (!s.enter(n)) return after("Typed. Enter isn't available; tap the search or send button instead.", 300);
                     return after("Typed, and Enter pressed.", 1500);
@@ -497,7 +561,7 @@ final class PhoneTools implements ChatClient.Tools {
     private String check(AccessibilityNodeInfo n, String label, String question, boolean always) {
         String app = n == null || n.getPackageName() == null ? ScreenService.live.app() : n.getPackageName().toString();
         if (app.equals(c.getPackageName())) return "The Krys app's own settings are for the user to change.";
-        if ((always || Guard.risky(label) || n != null && Guard.risky(ScreenService.label(n)) || Guard.guarded(app)) && !may(question + " (" + title(app) + ")", always ? null : Permits.step(label, title(app), app, false))) return "The user said no. Don't try another way round.";
+        if ((always || Guard.risky(label) || n != null && Guard.risky(ScreenService.label(n)) || Guard.guarded(app)) && !may(question + " (" + title(app) + ")", always ? null : Permits.step(label, title(app), app, false), !always && asked(Permits.step(label, title(app), app, false)))) return "The user said no. Don't try another way round.";
         return null;
     }
 

@@ -11,8 +11,12 @@ const pct = v => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
 /** Fixed scripts only; anything from the model goes in as an argument, never as script. */
 const osa = (script, ...args) => run('osascript', ['-e', script, ...args]);
 
-/** Asks the app in front to describe its window to assistive tools, which some leave off until then. */
-const describe = () => osa('tell application "System Events" to set value of attribute "AXManualAccessibility" of (first process whose frontmost is true) to true');
+/** What has the cursor in the Mac app in front: 'text', 'password', or '' when it can't be told. Some apps describe their fields only once asked to. */
+const FIELD = `ObjC.import('AppKit'); ObjC.import('Carbon'); ObjC.bindFunction('AXUIElementCreateApplication', ['id', ['int']]); ObjC.bindFunction('AXUIElementCopyAttributeValue', ['int', ['id', 'id', 'id *']]); ObjC.bindFunction('AXUIElementSetAttributeValue', ['int', ['id', 'id', 'id']]);
+const app = $.AXUIElementCreateApplication($.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier), get = (e, k) => { const r = Ref(); return $.AXUIElementCopyAttributeValue(e, $(k), r) === 0 ? r[0] : null; };
+['AXManualAccessibility', 'AXEnhancedUserInterface'].forEach(k => $.AXUIElementSetAttributeValue(app, $(k), $(true)));
+let out = ''; for (let i = 0; i < 12 && !out; i++) { const f = get(app, 'AXFocusedUIElement'); if (f) { const role = String(ObjC.unwrap(get(f, 'AXRole')) || ''), sub = String(ObjC.unwrap(get(f, 'AXSubrole')) || ''); if (sub === 'AXSecureTextField' || $.IsSecureEventInputEnabled()) out = 'password'; else if (/^AX(TextField|TextArea|ComboBox|SearchField)$/.test(role)) out = 'text'; } if (!out) delay(.4); } out`;
+async function field() { const { ok, out } = await run('osascript', ['-l', 'JavaScript', '-e', FIELD]); return ok && /^(text|password)$/.test(out) ? out : ''; }
 
 async function players() {
   const { out } = await run('busctl', ['--user', '--no-legend', 'list']);
@@ -114,4 +118,4 @@ async function openApp(want) {
   p.unref();
   return ok ? { text: `Opened ${a.name}.`, opened: true } : { text: 'This system has no way to start apps by name (gtk-launch is missing). Use the screen instead.' };
 }
-module.exports = { media, volume, brightness, openApp, match, apps, level, light, describe };
+module.exports = { media, volume, brightness, openApp, match, apps, level, light, field };
