@@ -56,12 +56,23 @@ public final class Notices extends NotificationListenerService {
         SharedPreferences p = new Prefs(this).sp;
         long left = p.getLong("holdUntil", 0) - System.currentTimeMillis();
         boolean group = (x.flags & Notification.FLAG_GROUP_SUMMARY) != 0;
-        if (left > 1000 && !(x.category != null && ALWAYS.contains(x.category)) && !let(p.getString("holdExcept", ""), app + " " + title + " " + text)) {
+        if (left > 1000 && !(group && company(n, p.getString("holdExcept", ""))) && !(x.category != null && ALWAYS.contains(x.category)) && !let(p.getString("holdExcept", ""), app + " " + title + " " + text)) {
             snoozeNotification(n.getKey(), left);
             if (!group && !(title + text).isEmpty()) { synchronized (held) { for (Iterator<String[]> i = held.iterator(); i.hasNext(); ) if (i.next()[3].equals(n.getKey() + text)) i.remove(); held.add(new String[]{app, title, text, n.getKey() + text}); if (held.size() > 200) held.remove(0); } }
         }
         Ear k = ear;
         if (k != null && !group && !(title + text).isEmpty()) k.notice(app, title, text);
+    }
+    /** A group's heading takes its whole group with it when held, so it stays while something under it may be seen. */
+    private boolean company(StatusBarNotification head, String except) {
+        try {
+            for (StatusBarNotification o : getActiveNotifications()) {
+                if (o.getKey().equals(head.getKey()) || !o.getGroupKey().equals(head.getGroupKey())) continue;
+                Bundle e = o.getNotification().extras;
+                if (let(except, app(o.getPackageName()) + " " + s(e.getCharSequence(Notification.EXTRA_TITLE)) + " " + s(e.getCharSequence(Notification.EXTRA_TEXT)) + " " + s(e.getCharSequence(Notification.EXTRA_BIG_TEXT)))) return true;
+            }
+        } catch (RuntimeException e) { /* gone meanwhile */ }
+        return false;
     }
     private static boolean let(String except, String all) {
         try { JSONArray l = new JSONArray(except); for (int i = 0; i < l.length(); i++) if (all.toLowerCase(Locale.ROOT).contains(l.getString(i).toLowerCase(Locale.ROOT))) return true; } catch (JSONException e) { /* none */ }

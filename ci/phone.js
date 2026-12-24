@@ -1,7 +1,8 @@
 // Drives the real app on a real Android system (an emulator on the build machine), through its own page and with adb. Only the AI's replies are scripted.
 const { execFileSync, execSync } = require('node:child_process'), http = require('node:http'), fs = require('node:fs'), WebSocket = require('ws'), out = process.argv[2], PKG = 'dev.ofir.companion';
 const adb = (...a) => execFileSync('adb', a, { maxBuffer: 64 << 20 }), sh = c => String(adb('shell', c)).trim(), sleep = ms => new Promise(r => setTimeout(r, ms)), log = [];
-const say = (...a) => { const s = a.join(' '); console.log(s); log.push(s); }; let bad = 0; const ok = (b, n) => { say((b ? 'PASS ' : 'FAIL ') + n); if (!b) bad++; }, shot = n => fs.writeFileSync(`${out}/${n}.png`, adb('exec-out', 'screencap', '-p'));
+fs.mkdirSync(out, { recursive: true });
+const say = (...a) => { const s = a.join(' '); console.log(s); log.push(s); fs.writeFileSync(out + '/log.txt', log.join('\n')); }; let bad = 0; const ok = (b, n) => { say((b ? 'PASS ' : 'FAIL ') + n); if (!b) bad++; }, shot = n => fs.writeFileSync(`${out}/${n}.png`, adb('exec-out', 'screencap', '-p'));
 const until = async (f, ms = 25000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(300)) { let v; try { v = await f(); } catch { /* not yet */ } if (v) return v; } return null; };
 const ev = o => 'data: ' + JSON.stringify(o) + '\n\n', call = (n, a) => ev({ choices: [{ delta: { tool_calls: [{ index: 0, id: 'c' + Date.now(), function: { name: n, arguments: JSON.stringify(a) } }] } }] }) + ev({ choices: [{ delta: {}, finish_reason: 'tool_calls' }] }) + 'data: [DONE]\n\n', talk = t => ev({ choices: [{ delta: { content: t } }] }) + ev({ choices: [{ delta: {}, finish_reason: 'stop' }] }) + 'data: [DONE]\n\n';
 let script = [], back = []; const reqs = [], last = r => { const m = [...r.messages].reverse().find(m => m.role === 'tool'); return m ? String(m.content) : ''; };

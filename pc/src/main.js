@@ -310,8 +310,8 @@ function loadConnections() { mcp.load(secret('mcp') || {}); mcp.warm().then(push
 const lanAddress = () => Object.values(require('node:os').networkInterfaces()).flat().find(i => i.family === 'IPv4' && !i.internal)?.address || '';
 async function openDoor() {
   door?.close(); door = null; doorError = ''; const note_ = path.join(app.getPath('userData'), 'door.json'); fs.rmSync(note_, { force: true }); if (!store.get('door') && !store.get('helper')) return push();
-  if (!store.key('door')) store.setKey('door', require('node:crypto').randomBytes(24).toString('base64url'));
-  const d = new Door({ token: store.key('door'), lan: store.get('door') && store.get('doorLan'), address: lanAddress(), port: test ? 0 : 41240, answer: answerAgent }); try { await d.open(); door = d; if (store.get('helper')) fs.writeFileSync(note_, JSON.stringify({ url: `http://127.0.0.1:${d.port}`, token: store.key('door') }), { mode: 0o600 }); } catch (e) { doorError = e.message; } push();
+  let token = store.key('door'); if (!token) { token = require('node:crypto').randomBytes(24).toString('base64url'); try { store.setKey('door', token); } catch (e) { if (store.get('door')) { doorError = e.message; return push(); } /* without a keychain, a key for this session will do for the Claude app */ } }
+  const d = new Door({ token, lan: store.get('door') && store.get('doorLan'), address: lanAddress(), port: test ? 0 : 41240, answer: answerAgent }); try { await d.open(); door = d; if (store.get('helper')) fs.writeFileSync(note_, JSON.stringify({ url: `http://127.0.0.1:${d.port}`, token }), { mode: 0o600 }); } catch (e) { doorError = e.message; } push();
 }
 /** Another agent is talking. It gets an answer without tools or private details; anything more needs the user's yes, here on the screen. */
 async function answerAgent(text, { who, before, signal }) {
@@ -467,7 +467,7 @@ function helperConfig() {
   return process.env.APPIMAGE ? { command: process.env.APPIMAGE, args: ['--ozone-platform=headless', '--ask-krys'], env: { KRYS_DOOR } } : { command: process.execPath, args: [f], env: { ELECTRON_RUN_AS_NODE: '1', KRYS_DOOR } };
 }
 function helper(on) {
-  openDoor(); const f = claudeFile(); let j = {}; try { j = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') { store.set('helper', false); openDoor(); throw new Error("Claude's settings file can't be read, so Krys left it alone."); } }
+  openDoor().catch(() => {}); const f = claudeFile(); let j = {}; try { j = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') { store.set('helper', false); openDoor(); throw new Error("Claude's settings file can't be read, so Krys left it alone."); } }
   if (on) { j.mcpServers = { ...j.mcpServers, krys: helperConfig() }; fs.mkdirSync(path.dirname(f), { recursive: true }); } else if (j.mcpServers?.krys) delete j.mcpServers.krys; else return;
   if (fs.existsSync(f)) fs.copyFileSync(f, f + '.before-krys'); fs.writeFileSync(f + '.tmp', JSON.stringify(j, null, 2)); fs.renameSync(f + '.tmp', f);
 }
