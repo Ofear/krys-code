@@ -19,7 +19,7 @@ final class WebSocket implements Closeable {
             @Override public void onClosing(okhttp3.WebSocket w, int code, String why) { w.close(1000, null); in.add(new EOFException(why.isEmpty() ? "Connection closed" : why)); }
             @Override public void onFailure(okhttp3.WebSocket w, Throwable t, Response r) {
                 String m = null;
-                if (r != null) try { m = new org.json.JSONObject(r.body().string()).getJSONObject("error").getString("message"); } catch (Exception e) { m = "The voice service answered " + r.code(); }
+                if (r != null && r.code() != 101) try { m = new org.json.JSONObject(r.body().string()).getJSONObject("error").getString("message"); } catch (Exception e) { m = "The voice service answered " + r.code(); }
                 in.add(m != null ? new IOException(m) : new EOFException(t.getMessage() == null ? "Connection closed" : t.getMessage()));
             }
         });
