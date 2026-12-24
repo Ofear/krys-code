@@ -1,0 +1,44 @@
+PASS streams text and Hebrew
+PASS search and pause_turn: Checking. It is sunny.
+PASS paused turn sent back intact
+PASS follow-ups carry history
+PASS bad key: Claude didn't accept that API key. Check it in the app.
+PASS API message shown
+PASS dropped stream reported
+PASS refusal
+PASS failed turns not remembered
+PASS new question works right after a stop
+PASS stopped answer not remembered
+PASS OpenAI: answer, search, auth
+PASS OpenAI: failure message
+PASS Gemini: answer, no unsupported search
+PASS Gemini: list-shaped error
+PASS OpenRouter: keep-alives, search
+PASS OpenRouter: error mid-answer
+PASS Custom: works without a key
+PASS model list
+PASS address checks
+PASS transcription: Hebrew detected, upload well formed
+PASS transcription: uncertain language
+PASS question ends after a pause, room noise 30: 5.2 s
+PASS question ends after a pause, room noise 250: 5.2 s
+PASS question ends after a pause, room noise 700: 5.2 s
+PASS silence is ignored
+PASS OpenAI: three steps with a screenshot
+PASS screens aren't kept in the conversation
+PASS Claude: tool step with a screenshot: Looking. A cat.
+PASS Gemini: split call, two at once, signature returned
+PASS small models still answer without tools
+PASS risky buttons and apps are recognised
+PASS only safe kinds of link
+PASS sentence cutting
+PASS markdown and Hebrew detection
+PASS sentences spoken in order, large split messages: [a60001/37, end, a60001/74, end]
+PASS signs in, answers pings
+PASS voice and Hebrew text sent
+PASS failure hands the rest to the phone: [a60001/37, end, fail no quota [B, C]]
+PASS reconnects after a dropped line: [a60001/37, end, a60001/74, end]
+PASS refused key: [fail bad key [A]]
+FAIL stop is immediate and silent
+PASS never sends a key unencrypted
+PASS futuristic effect keeps its loudness: 79%

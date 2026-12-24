@@ -1,0 +1,19 @@
+Android API 30 11
+PASS the app starts
+PASS its page opens
+FAIL screen access is on
+PASS floating and microphone are allowed
+CRASH Error: TypeError: Function.prototype.apply was called on undefined, which is a undefined and not a function
+    at render (file:///android_asset/ui/settings.js:206:368)
+    at goto (file:///android_asset/ui/settings.js:180:45)
+    at <anonymous>:1:1
+    at /home/runner/work/krys-code/krys-code/ci/phone.js:15:96
+    at WebSocket.<anonymous> (/home/runner/work/krys-code/krys-code/ci/phone.js:14:356)
+    at WebSocket.emit (node:events:514:28)
+    at Receiver.receiverOnMessage (/home/runner/work/krys-code/krys-code/node_modules/ws/lib/websocket.js:1308:20)
+    at Receiver.emit (node:events:514:28)
+    at Receiver.dataMessage (/home/runner/work/krys-code/krys-code/node_modules/ws/lib/receiver.js:709:14)
+    at /home/runner/work/krys-code/krys-code/node_modules/ws/lib/receiver.js:642:12
+    at /home/runner/work/krys-code/krys-code/node_modules/ws/lib/permessage-deflate.js:329:9
+    at /home/runner/work/krys-code/krys-code/node_modules/ws/lib/permessage-deflate.js:421:7
+    at afterWrite (node:internal/streams/writable:712:5)
