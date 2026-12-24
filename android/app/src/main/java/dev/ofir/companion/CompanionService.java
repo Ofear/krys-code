@@ -161,7 +161,7 @@ public final class CompanionService extends Service implements RecognitionListen
                         if (moved) {
                             fp.x = ox + (int) mx; fp.y = oy + (int) my; clamp();
                             wm.updateViewLayout(figure, fp);
-                            if (cardShown) { placeCard(); wm.updateViewLayout(card, cp); }
+                            if (cardShown) { placeCard(); moveCard(); }
                         }
                         break;
                     case MotionEvent.ACTION_UP:
@@ -325,13 +325,26 @@ public final class CompanionService extends Service implements RecognitionListen
         boolean changed = cp.flags != flags;
         cp.flags = flags;
         cp.softInputMode = typing ? WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE : 0;
-        if (!cardShown) { placeCard(); wm.addView(card, cp); cardShown = true; }
-        else if (changed) wm.updateViewLayout(card, cp);
+        // Settings and some banking apps hide other apps' floating windows. A question has to stay visible there, so it goes through the accessibility service when it can.
+        ScreenService s = typing ? null : ScreenService.live;
+        if (cardShown && cardHost != s) dropCard();
+        if (!cardShown) {
+            placeCard();
+            cardHost = s;
+            cp.type = s != null ? WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY : TYPE_OVERLAY;
+            try { cardWm().addView(card, cp); }
+            catch (RuntimeException e) { cardHost = null; cp.type = TYPE_OVERLAY; wm.addView(card, cp); }
+            cardShown = true;
+        } else if (changed) moveCard();
     }
+    private ScreenService cardHost;
+    private WindowManager cardWm() { return cardHost != null ? (WindowManager) cardHost.getSystemService(WINDOW_SERVICE) : wm; }
+    private void moveCard() { try { cardWm().updateViewLayout(card, cp); } catch (RuntimeException e) { cardShown = false; /* its window went away with the service */ } }
+    private void dropCard() { try { cardWm().removeViewImmediate(card); } catch (RuntimeException e) { /* already gone with the service */ } cardShown = false; }
 
     private void hideCard() {
         main.removeCallbacks(hideCard);
-        if (cardShown) { wm.removeView(card); cardShown = false; }
+        if (cardShown) dropCard();
     }
 
     @Override public void onConfigurationChanged(Configuration c) {
@@ -339,7 +352,7 @@ public final class CompanionService extends Service implements RecognitionListen
         if (figure == null) return;
         clamp();
         wm.updateViewLayout(figure, fp);
-        if (cardShown) { placeCard(); wm.updateViewLayout(card, cp); }
+        if (cardShown) { placeCard(); moveCard(); }
     }
 
     // ---- conversation ----
@@ -374,7 +387,7 @@ public final class CompanionService extends Service implements RecognitionListen
         clamp();
         figure.setAlpha(small ? 0.35f : 1);
         wm.updateViewLayout(figure, fp);
-        if (cardShown) { placeCard(); wm.updateViewLayout(card, cp); }
+        if (cardShown) { placeCard(); moveCard(); }
     }
 
     private void visibility() {

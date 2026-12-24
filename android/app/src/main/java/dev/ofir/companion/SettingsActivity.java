@@ -113,6 +113,7 @@ public final class SettingsActivity extends Activity {
                     int x = a.getInt(0), y = a.getInt(1);
                     if (name.equals("checkTap")) { reply(id, s.tapShot(x, y), null); return; }
                     android.view.accessibility.AccessibilityNodeInfo n = s.at(s.px(x), s.px(y));
+                    for (int i = 0; i < 12 && (n == null || !n.isEditable()); i++) { Thread.sleep(300); n = s.at(s.px(x), s.px(y)); } // a web page takes a moment to describe itself
                     reply(id, n == null || !n.isEditable() ? "It can see the field but can't get hold of it." : s.fill(n, a.getString(2)) ? "" : "The field didn't accept the text.", null);
                 } catch (Exception e) { reply(id, null, String.valueOf(e.getMessage())); }
             } }).start(); return;
