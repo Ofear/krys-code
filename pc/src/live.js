@@ -3,7 +3,7 @@ const WebSocket = require('ws');
 const URL_ = 'wss://api.openai.com/v1/live/sessions', QUIET = 60000;
 /** A live conversation: GPT-Live hears and speaks at the same time, and hands every task to Krys' own mind through onTask. Audio both ways is 24 kHz 16-bit mono. */
 class LiveTalk {
-  constructor(o) { Object.assign(this, { url: URL_, quiet: QUIET, waiting: [], n: 0, started: false, ended: false }, o); this.connect(this.voice); }
+  constructor(o) { Object.assign(this, { url: URL_, quiet: QUIET, waiting: [], n: 0, started: false, ended: false }, Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))); this.connect(this.voice); }
   connect(voice) {
     const ws = this.ws = new WebSocket(this.url, { headers: { authorization: 'Bearer ' + this.key }, handshakeTimeout: 12000 });
     ws.on('open', () => this.send({ type: 'session.start', event_id: 'start', session: { model: 'gpt-live-1.1', instructions: this.instructions, audio: { format: { type: 'audio/pcm', rate: 24000 }, output: { voice } }, delegation: { type: 'client', acknowledgement_delay_ms: 600 } } }));

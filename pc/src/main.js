@@ -16,6 +16,8 @@ else boot();
 
 function boot() {
 setImmediate(() => watchHangs());
+// A slip in one place must not put an error box on the screen and leave the rest half alive.
+process.on('uncaughtException', e => { console.error(e); try { note('error: ' + (e.stack || e.message)); stopWork(); fail('Something went wrong in Krys. Try again; if it comes back, tell Ofir: ' + String(e.message).slice(0, 120)); } catch { /* too early to show anything */ } });
 const { Store } = require('./store'), { PROVIDERS, checkBase, byId } = require('./providers'), { Chat, openai } = require('./chat');
 const { RealtimeVoice } = require('./realtime'), { Sentences, clean, isHebrew } = require('./speech'), { DeskDive } = require('./deskdive'), { Tools } = require('./tools'), { Brain } = require('./brain'), { Google, loopback } = require('./sync'), { Portal } = require('./portal'), { DesktopKey } = require('./shortcut'), { LiveTalk, yesNo } = require('./live'), { words } = require('./history'), { Permits } = require('./permit'), { Reach } = require('./reach'), life = require('./life'), { Keeper, Judge } = require('./keeper'), { Receipts } = require('./receipts'), system_ = require('./system'), { check, find } = require('./check'), { Mcp, parseConfig } = require('./mcp'), { Door, Agent } = require('./a2a');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -65,6 +67,7 @@ function placeCaption() {
   caption.setBounds({ width: w, height: h, x: Math.round(Math.max(d.x + 8, Math.min(b.x + b.width / 2 - w / 2, d.x + d.width - w - 8))), y: Math.round(below ? Math.min(b.y + b.height - 6, d.y + d.height - h) : Math.max(d.y, b.y - h + 6)) });
 }
 function openSettings() {
+  if (mac) app.focus({ steal: true });
   if (settings) { settings.show(); settings.focus(); return; }
   settings = new BrowserWindow({ width: 1060, height: 820, minWidth: 420, minHeight: 560, backgroundColor: '#000000', title: 'Krys', icon: path.join(UI, 'icon.png'), autoHideMenuBar: true, show: false, webPreferences: prefs });
   settings.loadFile(path.join(UI, 'index.html'));
@@ -302,7 +305,7 @@ async function selfCheck() {
     r = await check({ pixels, ready: () => dive.start(), hands: () => !dive.lookOnly, look: async () => { await hideForLook(true); try { return await dive.see(); } finally { await hideForLook(false); } },
       act: async a => { a.click.target = dive.point(a.click.target.x, a.click.target.y); await letThrough(true); try { return await dive.act(a, noOne); } finally { await letThrough(false); } },
       type: t => tools.write(t),
-      win: { open: async () => { w = new BrowserWindow({ width: 460, height: 300, center: true, alwaysOnTop: true, title: 'Krys is checking itself', autoHideMenuBar: true, webPreferences: { contextIsolation: true, sandbox: true } }); await w.loadFile(path.join(UI, 'practice.html')); w.show(); w.focus(); },
+      win: { open: async () => { w = new BrowserWindow({ width: 460, height: 300, center: true, alwaysOnTop: true, title: 'Krys is checking itself', autoHideMenuBar: true, webPreferences: { contextIsolation: true, sandbox: true } }); await w.loadFile(path.join(UI, 'practice.html')); if (mac) app.focus({ steal: true }); w.show(); w.focus(); },
         report: () => w.webContents.executeJavaScript('({ clicked: !!window.clicked, text: document.getElementById("i").value })'), close: () => { if (w && !w.isDestroyed()) w.destroy(); } } });
   } finally {
     await Promise.race([dive.stop(), sleep(1500)]); set('idle'); // the desktop takes its virtual mouse away first, then the window comes back
@@ -358,7 +361,7 @@ let reach = null;
 function openReach() {
   if (!store.d.me) { store.d.me = require('node:crypto').randomBytes(6).toString('hex'); store.save(); }
   const host = require('node:os').hostname().replace(/[^\w.-]/g, '').slice(0, 20);
-  reach = new Reach({ sync: () => brain.sync, me: { id: store.d.me, name: `${linux ? 'Linux' : 'Windows'} PC${host ? ` (${test && process.env.COMPANION_TEST_NAME || host})` : ''}` }, allowed: () => store.get('reach'), seen: { get: () => store.d.reached || [], set: v => { store.d.reached = v; store.save(); } }, ...(test ? { beat: 150, wait: 5000 } : {}),
+  reach = new Reach({ sync: () => brain.sync, me: { id: store.d.me, name: `${mac ? 'Mac' : linux ? 'Linux PC' : 'Windows PC'}${host ? ` (${test && process.env.COMPANION_TEST_NAME || host})` : ''}` }, allowed: () => store.get('reach'), seen: { get: () => store.d.reached || [], set: v => { store.d.reached = v; store.save(); } }, ...(test ? { beat: 150, wait: 5000 } : {}),
     work: async j => {
       if (!test && require('electron').powerMonitor.getSystemIdleState(1) === 'locked') return { failed: 'the screen is locked, so nothing can be done there.' };
       if (state !== 'idle' && state !== 'error' || asking || talk) return { failed: 'Krys is in the middle of something there.' };
