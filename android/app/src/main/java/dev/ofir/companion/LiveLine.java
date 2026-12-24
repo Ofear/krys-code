@@ -87,6 +87,7 @@ final class LiveLine {
 
     private static final Set<String> YES = new HashSet<>(Arrays.asList("yes", "yeah", "yep", "yes please", "yes do it", "do it", "go ahead", "sure", "okay", "ok", "כן", "כן בבקשה", "כן תעשה", "כן תעשי", "תעשה את זה", "תעשי את זה", "בטח", "אוקיי", "אישור"));
     private static final Set<String> NO = new HashSet<>(Arrays.asList("no", "nope", "no thanks", "no don't", "don't", "don't do it", "stop", "cancel", "wait", "לא", "לא תודה", "אל תעשה", "אל תעשי", "עצור", "עצרי", "תעצור", "תעצרי", "בטל", "בטלי", "רגע"));
-    /** Only a short, plain yes or no counts as an answer to "shall I do it?". Anything longer is conversation. */
-    static Boolean yesNo(String t) { String w = t.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\s']", " ").trim().replaceAll("\\s+", " "); return YES.contains(w) ? Boolean.TRUE : NO.contains(w) ? Boolean.FALSE : null; }
+    private static final Set<String> ALWAYS = new HashSet<>(Arrays.asList("always", "always allow", "always allow it", "always allow this", "always allow that", "yes always", "yes always allow", "yes always allow it", "תמיד", "כן תמיד", "תאשר תמיד", "תאשרי תמיד", "תמיד תאשר", "תמיד תאשרי", "מותר תמיד"));
+    /** Only a short, plain answer counts for "shall I do it?": 0 no, 1 yes, 2 always. Anything longer is conversation, and gives null. */
+    static Integer yesNo(String t) { String w = t.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\s']", " ").trim().replaceAll("\\s+", " "); return ALWAYS.contains(w) ? (Integer) 2 : YES.contains(w) ? (Integer) 1 : NO.contains(w) ? (Integer) 0 : null; }
 }

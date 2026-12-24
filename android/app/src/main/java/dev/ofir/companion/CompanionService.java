@@ -33,7 +33,7 @@ public final class CompanionService extends Service implements RecognitionListen
     private EditText input;
     private boolean cardShown, answerDone, needCard;
     private float dp;
-    private int state = Figure.IDLE, turn;
+    private volatile int state = Figure.IDLE, turn;
     private SpeechRecognizer recognizer;
     private Recorder recorder;
     private String heard = ""; // language of the current question, when detected
@@ -41,7 +41,7 @@ public final class CompanionService extends Service implements RecognitionListen
     private AudioManager audio;
     private LinearLayout yesNo;
     private boolean asking, reading, readNext;
-    private final java.util.concurrent.LinkedBlockingQueue<Boolean> reply = new java.util.concurrent.LinkedBlockingQueue<>();
+    private final java.util.concurrent.LinkedBlockingQueue<Integer> reply = new java.util.concurrent.LinkedBlockingQueue<>();
     // why the crystal is out of sight
     private boolean away, clear, small, keepShown, hideForVideo;
     private long hiddenUntil;
@@ -71,6 +71,7 @@ public final class CompanionService extends Service implements RecognitionListen
         buildCard();
         audio = (AudioManager) getSystemService(AUDIO_SERVICE);
         main.postDelayed(watch, 1500);
+        openReach();
         voice = new Voice(this, prefs, new Voice.Listener() {
             public void onStart() { if (state == Figure.THINKING) set(Figure.SPEAKING); }
             public void onLevel(float l) { figure.setVoice(l); }
@@ -84,7 +85,9 @@ public final class CompanionService extends Service implements RecognitionListen
         if (figure != null) foreground();
         if (BuildConfig.DEBUG && i != null && "ASK".equals(i.getAction()) && figure != null) { ask(i.getStringExtra("q")); return START_NOT_STICKY; } // for the emulator tests
         if (BuildConfig.DEBUG && i != null && "LIVE".equals(i.getAction()) && figure != null) { liveUrl = i.getStringExtra("url"); quietSeconds = 8; tap(); return START_NOT_STICKY; }
-        if (BuildConfig.DEBUG && i != null && "YES".equals(i.getAction())) { reply.add(true); return START_NOT_STICKY; }
+        if (BuildConfig.DEBUG && i != null && "NO".equals(i.getAction())) { reply.add(0); return START_NOT_STICKY; }
+        if (BuildConfig.DEBUG && i != null && "ALWAYS".equals(i.getAction())) { reply.add(2); return START_NOT_STICKY; }
+        if (BuildConfig.DEBUG && i != null && "YES".equals(i.getAction())) { reply.add(1); return START_NOT_STICKY; }
         if (i != null && STOP.equals(i.getAction())) stopSelf();
         else if (i != null && NEW.equals(i.getAction()) && figure != null) newChat();
         else if (i != null && SHOW.equals(i.getAction()) && figure != null) comeBack();
@@ -100,6 +103,7 @@ public final class CompanionService extends Service implements RecognitionListen
     }
 
     @Override public void onDestroy() {
+        reaching = false;
         running = false;
         turn++;
         stopWork();
@@ -251,9 +255,13 @@ public final class CompanionService extends Service implements RecognitionListen
         card.addView(input);
         yesNo = new LinearLayout(this);
         yesNo.setPadding(0, (int) (12 * dp), (int) (10 * dp), (int) (4 * dp));
-        choice(yesNo, "Yes, go ahead", 0xFF8FF0F2, 0xFF04161C, true);
-        choice(yesNo, "No", 0xFF182036, 0xFFEEF4FF, false);
+        choice(yesNo, "Yes, go ahead", 0xFF8FF0F2, 0xFF04161C, 1);
+        choice(yesNo, "No", 0xFF182036, 0xFFEEF4FF, 0);
         card.addView(yesNo, new LinearLayout.LayoutParams(-1, -2));
+        always = new LinearLayout(this);
+        always.setPadding(0, 0, (int) (10 * dp), (int) (4 * dp));
+        choice(always, "", 0xFF0E1424, 0xFFEEF4FF, 2);
+        card.addView(always, new LinearLayout.LayoutParams(-1, -2));
         icon(head, R.drawable.ic_mic, "Ask by voice", new Runnable() { public void run() { tap(); } });
         icon(head, R.drawable.ic_keys, "Type", new Runnable() { public void run() { type(); } });
         icon(head, R.drawable.ic_new, "New chat", new Runnable() { public void run() { newChat(); } });
@@ -272,11 +280,12 @@ public final class CompanionService extends Service implements RecognitionListen
         row.addView(b, new LinearLayout.LayoutParams((int) (42 * dp), (int) (48 * dp)));
     }
 
-    private void choice(LinearLayout row, String name, int back, int ink, final boolean yes) {
+    private void choice(LinearLayout row, String name, int back, int ink, final int yes) {
         TextView b = new TextView(this);
         b.setText(name);
         b.setTextColor(ink);
-        b.setTextSize(16);
+        b.setTextSize(yes == 2 ? 15 : 16);
+        b.setMaxLines(2);
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         b.setGravity(Gravity.CENTER);
         GradientDrawable g = new GradientDrawable();
@@ -285,10 +294,12 @@ public final class CompanionService extends Service implements RecognitionListen
         b.setBackground(g);
         b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { reply.offer(yes); } });
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, (int) (50 * dp), 1);
-        if (!yes) l.leftMargin = (int) (8 * dp);
+        if (yes == 0) l.leftMargin = (int) (8 * dp);
         row.addView(b, l);
     }
 
+    private LinearLayout always;
+    private String offer = ""; // what a standing yes to the open question would cover
     private void placeCard() {
         Point s = screen();
         cp.width = Math.min((int) (340 * dp), s.x - (int) (16 * dp));
@@ -321,6 +332,8 @@ public final class CompanionService extends Service implements RecognitionListen
         caption.setText(text);
         scroll.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
         yesNo.setVisibility(asking ? View.VISIBLE : View.GONE);
+        always.setVisibility(asking && !offer.isEmpty() ? View.VISIBLE : View.GONE);
+        ((TextView) always.getChildAt(0)).setText("Always allow " + offer);
         input.setVisibility(typing ? View.VISIBLE : View.GONE);
         int flags = typing ? WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL : WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
         boolean changed = cp.flags != flags;
@@ -435,18 +448,28 @@ public final class CompanionService extends Service implements RecognitionListen
         try { done.await(3, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }
 
-    private PhoneTools.Host host(final int mine) {
+    private PhoneTools.Host host(final int mine, final Reach.Task far, final String asked) {
         return new PhoneTools.Host() {
-            public boolean confirm(final String q) {
-                if (mine != turn) return false;
+            public int confirm(final String q, final String standing) {
+                if (mine != turn) return 0;
                 reply.clear();
-                post(mine, new Runnable() { public void run() { asking = true; show(q, false); if (talk != null) { talk.words.setLength(0); talk.line.tell("commentary", "Permission needed. Ask the user exactly this, then wait for a yes or no: " + q, talk.task); } else say(q); } });
-                Boolean yes = null;
-                try { yes = reply.poll(60, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-                post(mine, new Runnable() { public void run() { asking = false; show("…", false); } });
-                return yes != null && yes && mine == turn;
+                post(mine, new Runnable() { public void run() { asking = true; offer = standing; show(q, false); if (talk != null) { talk.words.setLength(0); talk.line.tell("commentary", "Permission needed. Ask the user exactly this, then wait for a yes or no" + (standing.isEmpty() ? "" : ". They may also say \"always allow\", which covers " + standing) + ": " + q, talk.task); } else if (far == null) say(q); } });
+                if (far != null) far.ask(q, standing, new Reach.Answer() { public void is(int v) { reply.offer(v); } }); // the user is at the other device; whichever answers first counts
+                Integer v = null;
+                try { v = reply.poll(far == null ? 60 : 120, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                if (far != null) far.settled();
+                post(mine, new Runnable() { public void run() { asking = false; offer = ""; show("…", false); } });
+                return v == null || mine != turn ? 0 : v == 2 && standing.isEmpty() ? 1 : v;
             }
-            public void status(final String s) { post(mine, new Runnable() { public void run() { show(s, false); } }); }
+            public String reach(String device, String task) throws Exception {
+                final PhoneTools.Host h = this;
+                return reach.send(device, task, asked, new Reach.Host() {
+                    public void status(String s) { h.status(s); }
+                    public int confirm(String t, String always) { return h.confirm(t, always); }
+                    public boolean stopped() { return mine != turn; }
+                });
+            }
+            public void status(final String s) { if (far != null) far.status(s); post(mine, new Runnable() { public void run() { show(s, false); } }); }
             public void clearScreen(final boolean hide) {
                 onMain(new Runnable() { public void run() { clear = hide; if (figure != null) visibility(); } });
                 if (hide) android.os.SystemClock.sleep(180);
@@ -575,11 +598,11 @@ public final class CompanionService extends Service implements RecognitionListen
     }
     /** A plain yes or no answers an open question, and a plain no stops a running task, without waiting for any AI. */
     private void phrase(Talk t) {
-        Boolean v = LiveLine.yesNo(t.words.toString());
+        Integer v = LiveLine.yesNo(t.words.toString());
         t.words.setLength(0);
         if (v == null) return;
         if (asking) reply.offer(v);
-        else if (!v && t.task != null) { turn++; stopTask(); t.task = null; set(Figure.LISTENING); t.line.tell("thinking", "The user stopped the running task. Nothing more will happen.", null); show("Stopped.", false); }
+        else if (v == 0 && t.task != null) { turn++; stopTask(); t.task = null; set(Figure.LISTENING); t.line.tell("thinking", "The user stopped the running task. Nothing more will happen.", null); show("Stopped.", false); }
     }
     private void liveTask(final Talk t, final String id, final String before, final int tries) {
         if (talk != t || !id.equals(t.task)) return;
@@ -627,7 +650,7 @@ public final class CompanionService extends Service implements RecognitionListen
         if (voice != null) voice.stop();
         needCard = asking = reading = readNext = false;
         hideAfter = 0;
-        reply.offer(false);
+        reply.offer(0);
     }
 
     private void type() {
@@ -748,30 +771,78 @@ public final class CompanionService extends Service implements RecognitionListen
                 + "talk to you by voice or short typed questions. Your answer is read aloud and shown in a small caption, so speak "
                 + "naturally: lead with the answer, usually one to three sentences, longer only when asked. No markdown, lists, "
                 + "headings, links or emoji. Questions come from speech recognition, so allow for misheard words. Reply in the "
-                + "language of the question." + prefs.persona() + " You can't see through the glasses; say so if asked." + brain.mind.prompt(Brain.DEVICE) + phone() + " Now: "
+                + "language of the question." + prefs.persona() + " You can't see through the glasses; say so if asked." + brain.mind.prompt(Brain.DEVICE, brain.linked()) + phone() + " Now: "
                 + DateFormat.getDateTimeInstance(DateFormat.FULL, DateFormat.SHORT, Locale.US).format(new Date()) + ", "
                 + TimeZone.getDefault().getID() + ".";
         String about = prefs.about();
-        return about.isEmpty() ? s : s + "\n\nWhat the user says about themselves:\n" + about;
+        return about.isEmpty() ? s : s + "\n\nThe user wrote this about themselves, so you know it:\n" + about;
     }
 
-    private void ask(String q) { ask(q, null); }
+    private void ask(String q) { ask(q, null, null, null); }
+    private void ask(String q, String live) { ask(q, live, null, null); }
+
+    // ---- the user's other devices ----
+
+    private Reach reach;
+    private volatile boolean reaching;
+    private void openReach() {
+        final Prefs p = prefs;
+        if (p.sp.getString("me", "").isEmpty()) p.sp.edit().putString("me", Long.toHexString(new java.security.SecureRandom().nextLong())).apply();
+        reach = new Reach(new Reach.Me() {
+            public Sync sync() { return brain.sync(); }
+            public String id() { return p.sp.getString("me", ""); }
+            public String name() { return myName(); }
+            public boolean allowed() { return p.sp.getBoolean("reach", false); }
+            public boolean firstTime(String t) { List<String> l = new ArrayList<>(Arrays.asList(p.sp.getString("reached", "").split(","))); if (l.contains(t)) return false; l.add(t); p.sp.edit().putString("reached", String.join(",", l.subList(Math.max(0, l.size() - 200), l.size()))).commit(); return true; }
+            public String work(final Reach.Task t) throws Exception {
+                if (((KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isKeyguardLocked()) throw new Exception("the phone is locked, so nothing can be done there.");
+                final java.util.concurrent.BlockingQueue<String[]> done = new java.util.concurrent.LinkedBlockingQueue<>();
+                final int[] at = {-1};
+                main.post(new Runnable() { public void run() { if (state != Figure.IDLE && state != Figure.ERROR || asking || talk != null || reading) done.offer(new String[]{null, "Krys is in the middle of something there."}); else { ask(t.q(), null, t, done); at[0] = turn; } } });
+                for (;;) {
+                    String[] r = done.poll(500, java.util.concurrent.TimeUnit.MILLISECONDS);
+                    if (r != null) { if (r[0] == null) throw new Exception(r[1]); return r[0]; }
+                    if (t.stopped()) { main.post(new Runnable() { public void run() { if (state != Figure.IDLE) stopAll(); } }); throw new Exception("it was stopped."); }
+                    if (at[0] >= 0 && turn != at[0] && done.isEmpty()) throw new Exception("it was stopped there.");
+                    if (!running) throw new Exception("Krys was closed there.");
+                }
+            }
+        });
+        reaching = true;
+        new Thread(new Runnable() { public void run() {
+            PowerManager pw = (PowerManager) getSystemService(POWER_SERVICE);
+            while (reaching) {
+                try { reach.look(); } catch (Exception e) { /* next time */ }
+                boolean on = p.sp.getBoolean("reach", false);
+                try { Thread.sleep(!pw.isInteractive() ? 60000 : on ? 4000 : 30000); } catch (InterruptedException e) { return; }
+            }
+        } }, "reach").start();
+        known = reach;
+    }
+    static volatile Reach known; // for the settings page
+    static String myName() { return "phone (" + Build.MODEL + ")"; }
+
     /** live: the task of a live conversation this belongs to, or null. */
-    private void ask(final String q, final String live) {
+    private void ask(final String q, final String live, final Reach.Task far, final java.util.concurrent.BlockingQueue<String[]> done) {
         final int mine = ++turn;
         if (live == null) stopWork(); else stopTask();
         final Provider provider = prefs.provider();
         String missing = prefs.missing(provider);
+        if (missing != null && far != null) { done.offer(new String[]{null, missing + ", on that phone."}); return; }
         if (missing != null) { if (live != null) { liveResult(live, missing + ", in the Krys app.", false); return; } fail(missing + ", in the Krys app."); return; }
         final String key = prefs.key(provider), base = provider.custom() ? Provider.checkBase(prefs.base(provider)) : provider.base;
+        if (key == null && far != null) { done.offer(new String[]{null, "it can't read its saved key."}); return; }
         if (key == null && live != null) { liveResult(live, "I can't read the saved API key.", false); return; }
         if (key == null) { fail("I can't read the saved API key. Add it again in the Krys app."); return; }
         set(Figure.THINKING);
-        show(q, false);
+        if (far == null) brain.mind.heardName(q);
+        show(far == null ? q : "From your " + far.from() + ": " + q, false);
         answerDone = false;
-        if (prefs.on("speak", true) && live == null) voice.prepare(heard);
+        if (prefs.on("speak", true) && live == null && far == null) voice.prepare(heard);
         final String model = prefs.model(provider);
-        final PhoneTools tools = new PhoneTools(this, prefs.actions(), host(mine));
+        final PhoneTools tools = new PhoneTools(this, prefs.actions(), host(mine, far, q));
+        tools.words = far == null ? q : far.said() + "\n" + q;
+        if (far == null && reach != null && prefs.actions()) { List<String> n = new ArrayList<>(); for (Reach.Device d : reach.devices) n.add(d.name); tools.devices = n.toArray(new String[0]); }
         final boolean search = provider.search && prefs.on("search", true);
         final ChatClient c = new ChatClient(provider, base);
         active[0] = c;
@@ -782,11 +853,11 @@ public final class CompanionService extends Service implements RecognitionListen
                 // whatever was said on another device counts here too
                 try { brain.pull().get(2500, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (java.util.concurrent.TimeoutException e) { /* go on with what is known */ }
                 c.seed(brain.mind.messages());
-                final String full = c.ask(key, model, system(), search, q, tools, new ChatClient.Listener() {
+                final String full = c.ask(key, model, system() + (far == null ? "" : " This request comes from the user, who is at their " + far.from() + " and can't see this screen. Do it here on this phone, then report the outcome in a sentence or two. Don't ask them to look."), search, q, tools, new ChatClient.Listener() {
                     public void onText(final String d) { post(mine, new Runnable() { public void run() {
                         shown.append(d);
                         show(Speech.clean(shown.toString()), false);
-                        say(speech.push(d));
+                        if (far == null) say(speech.push(d));
                     } }); }
                     public void onSearch() { post(mine, new Runnable() { public void run() {
                         if (shown.length() == 0) show("Looking that up…", false);
@@ -794,6 +865,7 @@ public final class CompanionService extends Service implements RecognitionListen
                 });
                 post(mine, new Runnable() { public void run() {
                     active[0] = null;
+                    if (far != null) { readNext = false; done.offer(new String[]{Speech.clean(full)}); set(Figure.IDLE); show(Speech.clean(full), false); main.postDelayed(hideCard, 12000); return; }
                     if (live != null && !readNext) { liveResult(live, Speech.clean(full), true); if (hideAfter != 0) { long h = hideAfter; stopAll(); hideAfter = h; finished(); } return; }
                     if (live != null) endTalk();
                     if (c.kept(q)) { brain.said(q, full); }
@@ -808,6 +880,7 @@ public final class CompanionService extends Service implements RecognitionListen
             } catch (final Exception e) {
                 post(mine, new Runnable() { public void run() {
                     active[0] = null;
+                    if (far != null) { done.offer(new String[]{null, e.getMessage() == null ? "something went wrong" : e.getMessage()}); set(Figure.IDLE); hideCard(); return; }
                     if (live != null) { liveResult(live, e.getMessage() == null ? "something went wrong" : e.getMessage(), false); return; }
                     voice.stop();
                     fail(e instanceof java.net.UnknownHostException ? "I can't reach the internet right now."

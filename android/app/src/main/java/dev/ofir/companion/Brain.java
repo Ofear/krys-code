@@ -36,7 +36,7 @@ final class Brain {
             in.readFully(b);
             in.close();
             d = new JSONObject(new String(b, "UTF-8"));
-        } catch (Exception e) { /* first run */ }
+        } catch (Exception e) { aside(file); }
         mind = new Mind(d);
         // this phone's own settings count only where nothing newer is known
         for (String k : Mind.SHARED) if (mind.get(k) == null && prefs.sp.contains(k)) mind.set(k, out(k), 1);
@@ -86,6 +86,8 @@ final class Brain {
         if (!error.isEmpty()) throw new IOException(error);
     }
 
+    /** A file that can't be read is put aside, never written over. */
+    private static void aside(File f) { if (f.exists() && f.length() > 0) f.renameTo(new File(f.getPath() + ".aside-" + System.currentTimeMillis())); }
     private static JSONObject read(File f) throws Exception {
         DataInputStream in = new DataInputStream(new FileInputStream(f));
         byte[] b = new byte[(int) f.length()];
@@ -136,7 +138,7 @@ final class Brain {
         t.renameTo(f);
     }
     /** Keeps an exchange. */
-    void said(String q, String a) { old.add(Collections.singletonList(mind.add(q, a, DEVICE)), 0); changed(); }
+    void said(String q, String a) { mind.heardName(q); old.add(Collections.singletonList(mind.add(q, a, DEVICE)), 0); changed(); }
     void wipeHistory() { mind.set("wiped", System.currentTimeMillis(), 0); mind.newChat(); gather(); written.clear(); changed(); }
 
     private Object out(String k) {
@@ -152,6 +154,8 @@ final class Brain {
         try { String s = prefs.secret("sync"); if (s != null && !s.isEmpty()) sync = new Sync(Sync.Link.from(s), null); } catch (JSONException e) { /* not connected */ }
     }
 
+    Sync sync() { return sync; }
+    boolean linked() { return sync != null; }
     void watch(Runnable r) { watcher = r; }
     private void tell() { main.post(new Runnable() { public void run() { if (watcher != null) watcher.run(); } }); }
 

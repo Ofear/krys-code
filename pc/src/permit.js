@@ -1,0 +1,47 @@
+'use strict';
+/** What the user said may be done without asking again. A permission covers one kind of action in one place, on this device only.
+ *  The rules sit in code: no model can grant one, and it counts only while doing what the user just asked for. The same rules as Permits.java. */
+const guard = require('./guard');
+const W = s => new RegExp(`(?<![\\p{L}\\p{N}])(?:${s})(?![\\p{L}\\p{N}])`, 'iu');
+/** Costly, public or hard to undo. These always ask. */
+const NEVER = new RegExp(W('pay|payments?|money|cash|invoice|buy|purchase|order|check ?out|transfer|withdraw|donate|book|reserve|subscribe|delete|remove|erase|clear|discard|trash|install|uninstall|reset|format|password|passcode|accept|agree|allow|authori[sz]e|approve|grant|enable|disable|sign out|log ?out|shut ?down|restart|block|report|confirm|post|publish|tweet|deploy|merge|push|run|execute|overwrite|replace|call|dial|invite|share').source + '|תשלום|כסף|שלם|לשלם|קנה|לקנות|קנייה|רכיש|הזמנ|הזמן|מחק|מחיק|הסר|העבר|אישור|אשר|התק|פרסמ|פרסם|פרסום|סיסמ|שתף|התקשר', 'iu');
+const KINDS = {
+  send: { is: new RegExp(W('send|reply|respond').source + '|שלח|שליח|השב', 'iu'), asked: new RegExp(W('send|text|message|reply|respond|answer|write|tell|say|ask|email|mail|dm|let (?:him|her|them) know').source + '|שלח|תכתב|תכתוב|כתוב|תגיד|תענה|תשיב|הודע|תודיע|תשאל|מייל', 'iu'), label: a => `sending in ${a}` },
+  save: { is: new RegExp(W('save').source + '|שמור|שמירה', 'iu'), asked: new RegExp(W('save|write|edit|change|fill|update|keep').source + '|שמור|תשמור|תכתוב|תערוך|תשנה|תמלא|תעדכן', 'iu'), label: a => `saving in ${a}` },
+};
+const tidy = s => String(s || '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40), same = s => tidy(s).toLowerCase();
+const ALIAS = { whatsapp: ['whatsapp', 'whats app', 'וואטסאפ', 'ווטסאפ', 'ווטצאפ', 'וואצאפ'], telegram: ['telegram', 'טלגרם'], slack: ['slack', 'סלאק'], gmail: ['gmail', "ג'ימייל", 'mail', 'מייל'], messages: ['messages', 'sms', 'הודעות'], signal: ['signal', 'סיגנל'], discord: ['discord', 'דיסקורד'] };
+const names = (text, app) => (ALIAS[same(app)] || [same(app)]).some(n => text.toLowerCase().includes(n));
+
+/** What pressing this would be, or null when it must always be asked. app: what the AI calls the app. title: what the system says is in front, '' when the desktop won't tell. enter: it is the Enter key in a text box. */
+function step({ what, app, title, enter }) {
+  app = tidy(app); if (!app || /^(browser|chrome|firefox|edge|window|desktop|app|web ?site)$/i.test(app)) return null;
+  if (title && !names(title, app)) return null; // the system names another app
+  if (guard.guarded(title) || guard.guarded(app) || guard.terminal(title) || guard.terminal(app) || NEVER.test(what)) return null;
+  for (const [k, d] of Object.entries(KINDS)) if (d.is.test(what) || (k === 'send' && enter)) return { key: `${k}@${same(app)}`, label: d.label(app), kind: k, app, sure: !!title };
+  return null;
+}
+const command = c => c.length < 200 ? { key: 'run:' + c, label: `running exactly “${c.length > 60 ? c.slice(0, 60) + '…' : c}”`, kind: 'run' } : null;
+const service = (server, tool) => tool.annotations?.destructiveHint === true || NEVER.test(tool.name.replace(/[_-]/g, ' ')) || NEVER.test(tool.title || '') ? null
+  : { key: `tool:${server.name}/${tool.name}`, label: `${server.name}: ${tool.title || tool.name.replace(/[_-]/g, ' ')}`, kind: 'tool', words: (server.name + ' ' + tool.name + ' ' + (tool.title || '')).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [] };
+const CONTROL = { key: 'control', label: 'using the mouse and keyboard for what you ask', kind: 'control' };
+
+/** Is this what the user just asked for, in their own words? Otherwise something on a screen could spend the permission. */
+function asked(scope, words) {
+  const t = String(words || '');
+  if (scope.kind === 'control' || scope.kind === 'run') return !!t.trim();
+  if (scope.kind === 'tool') return scope.words.some(w => t.toLowerCase().includes(w));
+  return scope.sure ? KINDS[scope.kind].asked.test(t) || names(t, scope.app) : names(t, scope.app); // where the desktop doesn't name the app, the user has to
+}
+
+class Permits {
+  /** get and set keep a plain list on this device. */
+  constructor({ get, set }) { this.get = get; this.set = set; }
+  list() { return this.get() || []; }
+  ok(scope, words) { const p = scope && this.list().find(p => p.key === scope.key); if (!p || !asked(scope, words)) return false; p.used = Date.now(); p.n = (p.n || 0) + 1; this.set(this.list()); return true; }
+  add(scope) { if (scope && !this.list().some(p => p.key === scope.key)) this.set([...this.list(), { key: scope.key, label: scope.label, t: Date.now(), n: 0 }].slice(-100)); }
+  drop(key) { this.set(this.list().filter(p => p.key !== key)); }
+}
+/** Did the user themselves ask for a standing permission? */
+const standing = t => /\balways\b|without asking|(?:don'?t|stop|no need to|never) (?:ask|check)/i.test(t) || /תמיד|בלי לשאול|אל תשאל|תפסיק לשאול|תפסיקי לשאול/.test(t);
+module.exports = { Permits, step, command, service, CONTROL, standing, asked, KINDS };

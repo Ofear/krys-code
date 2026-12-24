@@ -37,7 +37,7 @@ final class WebSocket implements Closeable {
     void send(String text) throws IOException { if (!socket.send(text)) throw new EOFException("Connection closed"); }
     /** The next message; throws when the connection ends. */
     String receive() throws IOException { return (String) take(20); }
-    @Override public void close() { socket.cancel(); }
+    @Override public void close() { in.clear(); in.add(new EOFException("Connection closed")); socket.cancel(); } // whoever is waiting is released at once
 
     static final class Base64 {
         static String encode(byte[] d) { return java.util.Base64.getEncoder().encodeToString(d); }

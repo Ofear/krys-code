@@ -136,7 +136,20 @@ public final class ScreenService extends AccessibilityService {
             AccessibilityNodeInfo c = n.getChild(i), f = c == null ? null : under(c, x, y, depth + 1);
             if (f != null) return f;
         }
+        if ("android.webkit.WebView".contentEquals(n.getClassName() == null ? "" : n.getClassName())) { AccessibilityNodeInfo[] f = new AccessibilityNodeInfo[1]; inPage(n, x, y, new long[]{Long.MAX_VALUE, 0}, f, 0); if (f[0] != null) return f[0]; }
         return n.isClickable() || !label(n).isEmpty() ? n : null;
+    }
+    /** On a web page something can sit outside the box of what contains it, as dialogs do. So everything is looked at, and the smallest match wins. */
+    private void inPage(AccessibilityNodeInfo n, int x, int y, long[] best, AccessibilityNodeInfo[] found, int depth) {
+        for (int i = 0; i < n.getChildCount() && depth < 60 && best[1] < 3000; i++) {
+            AccessibilityNodeInfo c = n.getChild(i);
+            if (c == null) continue;
+            best[1]++;
+            Rect b = new Rect(); c.getBoundsInScreen(b);
+            long area = (long) b.width() * b.height();
+            if (b.contains(x, y) && area < best[0] && c.isVisibleToUser() && (c.isClickable() || c.isEditable() || !label(c).isEmpty())) { best[0] = area; found[0] = c; }
+            inPage(c, x, y, best, found, depth + 1);
+        }
     }
 
     /** The main text of the page, line by line, without buttons and menus. */

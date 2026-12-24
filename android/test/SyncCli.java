@@ -3,7 +3,7 @@ import java.io.*; import org.json.*;
 /** Lets a test drive the phone's own Mind and Sync, one command per line. */
 public class SyncCli {
     public static void main(String[] a) throws Exception {
-        Mind m = new Mind(null); Sync s = null; JSONObject g = null, seen = new JSONObject(); String t = null; History h = new History(); Links.Server sv = null; Links.Agent ag = null; java.util.List<Sync.Request> waiting = null;
+        Mind m = new Mind(null); Sync s = null; JSONObject g = null, seen = new JSONObject(); String t = null; History h = new History(); Links.Server sv = null; Links.Agent ag = null; java.util.List<Sync.Request> waiting = null; Reach reach = null;
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, "UTF-8")); PrintStream out = new PrintStream(System.out, true, "UTF-8");
         for (String l; (l = in.readLine()) != null; ) {
             JSONArray c = new JSONArray(l); Object r = null;
@@ -16,6 +16,12 @@ public class SyncCli {
                     case "answer": s.answer(waiting.get(0), c.getBoolean(1)); break;
                     case "secrets": r = s.secrets(c.getJSONObject(1)); break;
                     case "run": r = s.run(m); break;
+                    case "name": r = Mind.nameIn(c.getString(1)); break;
+                    case "about": r = m.about(java.util.Arrays.asList(c.getString(1))).size(); break;
+                    case "permit": { Permits.Scope p = Permits.step(c.getString(1), c.getString(2), c.getString(3), false); r = p == null ? "" : p.key + "|" + p.label + "|" + Permits.asked(p, c.getString(4)); break; }
+                    case "reach": { final Sync s2 = s; final boolean on = c.getBoolean(1); final java.util.Set<String> did = new java.util.HashSet<>(); reach = new Reach(new Reach.Me() { public Sync sync() { return s2; } public String id() { return "ph"; } public String name() { return "phone"; } public boolean allowed() { return on; } public boolean firstTime(String x) { return did.add(x); }
+                        public String work(final Reach.Task t) throws Exception { System.err.println("DID " + t.q() + "|" + t.said() + "|" + t.from()); t.status("Opening WhatsApp"); final java.util.concurrent.SynchronousQueue<Integer> q = new java.util.concurrent.SynchronousQueue<>(); t.ask("Tap Send?", "sending in WhatsApp", v -> { try { q.put(v); } catch (InterruptedException e) { } }); int v = q.take(); t.settled(); if (v == 0) throw new Exception("the user said no."); return "Sent" + (v == 2 ? " for good" : ""); } }); reach.beat = 60; reach.wait = 3000; reach.look(); final Reach rr = reach; if (on) { Thread z = new Thread(() -> { while (true) try { rr.look(); Thread.sleep(60); } catch (Exception e) { } }); z.setDaemon(true); z.start(); } break; }
+                    case "send": { final int v = c.getInt(3); final StringBuilder log = new StringBuilder(); r = reach.send(c.getString(1), c.getString(2), "said it", new Reach.Host() { public void status(String x) { log.append(x).append(';'); } public int confirm(String x, String al) { log.append(x).append('[').append(al).append("];"); return v; } public boolean stopped() { return false; } }) + " <" + log + ">"; break; }
                     case "hadd": h.add(java.util.Arrays.asList(new JSONObject().put("id", c.getString(1)).put("t", c.getLong(2)).put("d", "phone").put("q", c.getString(3)).put("a", c.getString(4))), 0); break;
                     case "hsync": r = s.history(h, seen, c.getLong(1)); break;
                     case "hwipe": h.wipe(c.getLong(1)); break;

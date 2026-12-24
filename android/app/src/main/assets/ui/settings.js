@@ -144,13 +144,21 @@ function together() {
     : [row(S.joining === 'browser' ? (phone() ? 'Choose your Google account' : 'Finish in your browser') : 'Looking for your other devices…', 'This page notices by itself', button('Cancel', stopGoogle))]));
   else kids.push(el('div', { className: 'btns' }, el('button', { className: 'btn need big', onclick: () => google() }, 'Continue with Google')));
   return group(null, m.on ? `The same conversations, memories, voice and AI keys on every device you allow. They travel through ${m.where === 'Google' ? 'a hidden folder in your Google Drive' : 'a hidden page in your GitHub account'}, locked so that only your devices can read them.`
-    : 'One Krys on your phone and computers, with the same memory. It keeps a hidden folder in your Google Drive, locked so that only devices you allow can read it.', ...kids);
+    : 'One Krys on your phone and computers, with the same memory. It keeps a hidden folder in your Google Drive, locked so that only devices you allow can read it.', ...kids,
+    S.reach !== undefined && m.on && m.where === 'Google' && toggle('reach', 'Let my other devices use this one', S.reach ? `On your other devices, ask Krys to do something on ${S.myName}. Risky steps ask you there. It doesn't work while this one is locked` : 'So you can ask from there to have something done here'),
+    ...(S.devices || []).map(d => row(d.name, Date.now() - d.t < 900000 ? 'Ready. Just ask for something on it' : 'Not seen lately. It may be off or asleep')));
 }
 const google = async fresh => { try { S = await call('google', fresh); toast(S.mind.on ? 'Connected. Krys is the same here now.' : ''); } catch { /* shown */ } render(); }, stopGoogle = async () => { S = await call('googleCancel'); render(); };
+/** What may be done without asking. */
+function allowed() {
+  if (!S.permits) return null;
+  return group('Allowed without asking', S.permits.length ? 'Only on this device, and only when you ask for it yourself.' : 'Nothing. When Krys asks, choose “Always allow” or say it. Paying, deleting, installing, publishing and passwords always need your yes.',
+    ...S.permits.map(p => el('div', { className: 'row' }, el('div', { dir: 'auto' }, cap(p.label), el('small', {}, `Since ${new Date(p.t).toLocaleDateString()}${p.n ? `, used ${p.n} time${p.n === 1 ? '' : 's'}` : ', not used yet'}`)), el('button', { className: 'btn', ariaLabel: 'Stop allowing ' + p.label, onclick: async () => { S = await call('dropPermit', p.key); render(); } }, 'Ask again'))));
+}
 function memory() {
   const add = el('input', { ariaLabel: 'Something to remember', dir: 'auto', placeholder: 'Something Krys should always know', onkeydown: e => e.key === 'Enter' && save() });
   const save = async () => { if (add.value.trim()) { S = await call('remember', add.value.trim()); render(); } };
-  return group('What Krys remembers', S.mind.memories.length ? null : 'Nothing yet. Say "remember that…", or add something here.',
+  return group('What Krys remembers', S.mind.locked ? 'Some of its memory was locked when Krys started, because your system’s password store was closed. Nothing is lost: quit Krys and open it again.' : S.mind.memories.length ? null : 'Nothing yet. Say "remember that…", or add something here.',
     ...S.mind.memories.map(x => el('div', { className: 'row' }, el('div', { dir: 'auto' }, x.text, (x.learned || x.before) && el('small', {}, [x.learned && 'Worked out from what you said', x.before && 'Before: ' + x.before].filter(Boolean).join('. '))), el('button', { className: 'btn', ariaLabel: 'Forget: ' + x.text, onclick: async () => { S = await call('forget', x.id); render(); } }, 'Forget'))),
     el('div', { className: 'field', style: 'margin-top:14px' }, add, button('Add', save)),
     S.learn !== undefined && toggle('learn', 'Learn from conversations', 'After a few exchanges, your AI picks lasting facts from your own words. It uses one short extra request'),
@@ -184,7 +192,7 @@ const PAGES = {
   think: { title: 'Thinking', view: who, now: () => { const p = S.providers.find(x => x.id === S.provider); return p.ready ? `${p.name}, ${p.model}` : 'Not set up'; }, icon: 'M12 3.5l7 5.5-7 11.5L5 9zM5 9h14M9.5 9L12 20.5 14.500 9' },
   voice: { title: 'Voice and character', view: voice, now: () => [['Neutral', 'Female', 'Male'][S.gender], /^(phone|system)$/.test(S.voice) ? (phone() ? "phone's voice" : "computer's voice") : cap(S.voice)].join(', '), icon: 'M4 10v4M8 7v10M12 4v16M16 8v8M20 10.500v3' },
   look: { title: 'Appearance', view: look, now: () => 'Size, text window' + (phone() ? ', videos' : ''), icon: 'M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6' },
-  reach: { title: 'Abilities', view: reach, now: () => !S.actions ? 'Answers only' : (phone() ? S.perms.screen : S.hands && S.control) ? 'Can see and use the screen' : 'Media, apps and timers', icon: 'M6 3.5l12.500 8-5.500 1.500 3.500 6-2.500 1.500-3.500-6-4.500 3.500z' },
+  reach: { title: 'Abilities', view: () => [reach(), S.actions && allowed()], now: () => !S.actions ? 'Answers only' : (phone() ? S.perms.screen : S.hands && S.control) ? 'Can see and use the screen' : 'Media, apps and timers', icon: 'M6 3.5l12.500 8-5.500 1.500 3.500 6-2.500 1.500-3.500-6-4.500 3.500z' },
   links: { title: 'Connections', view: links, now: () => { const n = S.servers.length, a = S.agents.length; return n || a ? [n && `${n} service${n === 1 ? '' : 's'}`, a && `${a} agent${a === 1 ? '' : 's'}`].filter(Boolean).join(', ') : phone() ? 'Services and agents' : 'Services, commands and agents'; }, icon: 'M9 7V3M15 7V3M6.500 7h11v4.500a5.500 5.500 0 0 1-11 0zM12 17v4' },
   memory: { title: 'Memory', view: () => [about(), memory()], now: () => S.mind.memories.length ? `${S.mind.memories.length} thing${S.mind.memories.length === 1 ? '' : 's'} remembered` : 'About you, and what Krys remembers', icon: 'M6 4h12v16l-6-4-6 4z' },
   devices: { title: 'Your devices', view: together, now: () => S.mind.on ? (S.mind.error ? 'Not in sync' : 'In sync') : 'Only this one', icon: 'M3 5h12v9H3zM7 18h4M16 9h5v10h-5z' },

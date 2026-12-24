@@ -2,8 +2,8 @@
 // The PC's code and the phone's real Java code, sharing one encrypted copy.
 const test = require('node:test'), assert = require('node:assert'), path = require('node:path'), { spawn, execSync } = require('node:child_process'), readline = require('node:readline');
 const { Mind } = require('../src/mind'), { Sync, Google } = require('../src/sync'), mock = require('./gist-mock');
-const J = path.join(__dirname, '../../companion'), CP = '/usr/share/java/com.android.json.jar', PASS = 'correct horse battery staple';
-execSync(`mkdir -p /tmp/ksync && javac -nowarn -cp ${CP} -d /tmp/ksync ${['Mind', 'Sync', 'WebSocket', 'History', 'Links'].map(c => `${J}/app/src/main/java/dev/ofir/companion/${c}.java`).join(' ')} ${J}/test/SyncCli.java`, { stdio: 'ignore' });
+const J = ['../../android', '../../krys-code/android'].map(d => path.join(__dirname, d)).find(d => require('node:fs').existsSync(d)), CP = '/usr/share/java/com.android.json.jar', PASS = 'correct horse battery staple';
+execSync(`mkdir -p /tmp/ksync && javac -nowarn -cp ${CP} -d /tmp/ksync ${['Mind', 'Sync', 'History', 'Links', 'Guard', 'Permits', 'Reach'].map(c => `${J}/app/src/main/java/dev/ofir/companion/${c}.java`).join(' ')} ${__dirname}/stub/WebSocket.java ${J}/test/SyncCli.java`, { stdio: ['ignore', 'ignore', 'inherit'] });
 const phone = url => { const p = spawn('java', ['-cp', `/tmp/ksync:${CP}`, 'dev.ofir.companion.SyncCli', url], { stdio: ['pipe', 'pipe', 'pipe'] }), q = [], codes = []; p.stderr.on('data', d => { const m = /CODE (.+)/.exec(d); if (m) codes.shift()?.(m[1].trim()); }); readline.createInterface({ input: p.stdout }).on('line', l => q.shift()(JSON.parse(l)));
   const f = (...a) => new Promise((ok, no) => { q.push(x => x.e !== undefined ? no(new Error(x.e)) : ok(x.r)); p.stdin.write(JSON.stringify(a) + '\n'); }); f.stop = () => p.kill(); f.code = () => new Promise(r => codes.push(r)); return f; };
 const texts = d => [d.turns.map(t => t.q), d.mem.filter(m => !m.gone).map(m => m.x).sort(), Object.fromEntries(Object.entries(d.set).map(([k, v]) => [k, v.v]))];
@@ -80,4 +80,25 @@ test('the phone keeps, finds and shares the same full history', async () => {
     const w = g.counts().writes; await P('hsync', 0); await y.history(o, seen); assert.equal(g.counts().writes, w); await P('hwipe', T + 1e12); await P('hsync', T + 1e12); o.wipe(T + 1e12); await y.history(o, seen, T + 1e12); assert.equal(o.size, 0); assert.ok(g.dump().every(d => d.length < 1200), 'erased everywhere');
     await P('remember', 'Lives in Haifa'); const id = (await P('doc')).mem[0].id; await P('revise', 'Lives in Eilat', id); assert.match(await P('prompt'), /Lives in Eilat \(.*before that: Lives in Haifa/);
   } finally { P.stop(); g.close(); }
+});
+
+test('the phone and the PC work for each other', async () => {
+  const g = await mock.google(), key = require('node:crypto').randomBytes(32), { Reach } = require('../src/reach'); void key; const TOKEN = JSON.stringify({ client: 'c', secret: 's', refresh: 'rt' }), P = phone(g.url), m = new Mind();
+  const link = await Sync.connect(TOKEN, PASS, m, g.url), s = new Sync(link, g.url), seen = [], did = []; await P('connectGoogle', PASS);
+  const pc = new Reach({ sync: () => s, me: { id: 'pc', name: 'Linux PC' }, allowed: () => true, seen: { get: () => seen, set: v => { seen.length = 0; seen.push(...v); } }, beat: 60, wait: 3000, work: async j => { did.push([j.q, j.said, j.from]); j.say('Opening Chrome'); const v = await j.ask('Click Save?', 'saving in Docs'); return v ? { text: 'Saved' + (v === 'always' ? ' for good' : '') } : { failed: 'the user said no.' }; } });
+  let run = true; const loop = (async () => { while (run) { await pc.look().catch(() => {}); await new Promise(r => setTimeout(r, 60)); } })();
+  await P('reach', false); assert.match(await pc.send('phone', 'x', '', { status() {}, confirm: async () => true }), /isn't there/, 'the phone is off limits until its switch is on');
+  // the phone asks the PC
+  let r = await P('send', 'Linux PC', 'Save the file', 2); assert.match(r, /^On Linux PC: Saved for good </); assert.match(r, /On your Linux PC: Click Save\?\[saving in Docs\]/); assert.match(await P('send', 'Linux PC', 'Save it', 0), /NOT done\. Linux PC says: the user said no/); assert.deepEqual(did[0], ['Save the file', 'said it', 'phone']);
+  // the PC asks the phone
+  await P('reach', true); const st = [], ask = v => pc.send('phone', 'Send Dana hi', 'on my phone, send Dana hi', { status: x => st.push(x), confirm: async (t, a) => { st.push(t + '|' + a); return v; } }); await new Promise(r => setTimeout(r, 400));
+  assert.equal(await ask(true), 'On phone: Sent'); assert.ok(st.includes('On your phone: Tap Send?|sending in WhatsApp'), st.join()); assert.equal(await ask('always'), 'On phone: Sent for good'); assert.match(await ask(false), /said no/); assert.ok(!g.dump().some(t => /Dana|WhatsApp/.test(t)));
+  run = false; await loop; P.stop();
+});
+test('the phone knows names and permissions by the same rules', async () => {
+  const P = phone('http://127.0.0.1:9'), { nameIn } = require('../src/mind'), { step, asked } = require('../src/permit');
+  for (const t of ['My name is Ofir', 'hi, my name is Ofir Hadad.', 'קוראים לי אופיר', 'Call me Ofir please', 'call me later', 'what is my name', 'her name is Dana']) assert.equal(await P('name', t), nameIn(t), t);
+  await P('remember', "The user's name is Ofir."); assert.equal(await P('about', 'user name'), 1); assert.match(await P('prompt'), /WHAT YOU KNOW[^]*Ofir/);
+  for (const what of ['Send', 'שלח', 'Send payment', 'Delete', 'Save', 'Post', 'מחק', 'Reply']) for (const w of ['Send Dana a whatsapp', 'what is on this page', 'תשלח לדנה הודעה']) { const s = step({ what, app: 'WhatsApp', title: 'WhatsApp' }); assert.equal(await P('permit', what, 'WhatsApp', 'com.whatsapp', w), s ? `${s.kind}@com.whatsapp|${s.label}|${asked(s, w)}` : '', what + ' / ' + w); }
+  assert.equal(await P('permit', 'Send', 'Bank', 'com.leumi.app', 'send'), ''); P.stop();
 });

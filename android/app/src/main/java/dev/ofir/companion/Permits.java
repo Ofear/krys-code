@@ -1,0 +1,65 @@
+package dev.ofir.companion;
+
+import java.util.*;
+import java.util.regex.Pattern;
+import org.json.*;
+
+/** What the user said may be done without asking again. A permission covers one kind of action in one app, on this device only.
+ *  No model can grant one, and it counts only while doing what the user just asked for. The same rules as permit.js. */
+public final class Permits {
+    public interface Store { String get(); void set(String s); }
+    public static final class Scope { public String key, label, kind, app; public List<String> words = new ArrayList<>(); }
+
+    private static Pattern w(String s, String he) { return Pattern.compile("(?iu)(?<![\\p{L}\\p{N}])(?:" + s + ")(?![\\p{L}\\p{N}])" + (he.isEmpty() ? "" : "|" + he)); }
+    /** Costly, public or hard to undo. These always ask. */
+    private static final Pattern NEVER = w("pay|payments?|money|cash|invoice|buy|purchase|order|check ?out|transfer|withdraw|donate|book|reserve|subscribe|delete|remove|erase|clear|discard|trash|install|uninstall|reset|format|password|passcode|accept|agree|allow|authori[sz]e|approve|grant|enable|disable|sign out|log ?out|shut ?down|restart|block|report|confirm|post|publish|tweet|deploy|merge|push|run|execute|overwrite|replace|call|dial|invite|share",
+            "תשלום|כסף|שלם|לשלם|קנה|לקנות|קנייה|רכיש|הזמנ|הזמן|מחק|מחיק|הסר|העבר|אישור|אשר|התק|פרסמ|פרסם|פרסום|סיסמ|שתף|התקשר");
+    private static final Pattern SEND = w("send|reply|respond", "שלח|שליח|השב"), SAVE = w("save", "שמור|שמירה"),
+            SEND_ASKED = w("send|text|message|reply|respond|answer|write|tell|say|ask|email|mail|dm|let (?:him|her|them) know", "שלח|תכתב|תכתוב|כתוב|תגיד|תענה|תשיב|הודע|תודיע|תשאל|מייל"),
+            SAVE_ASKED = w("save|write|edit|change|fill|update|keep", "שמור|תשמור|תכתוב|תערוך|תשנה|תמלא|תעדכן"),
+            STANDING = Pattern.compile("(?iu)\\balways\\b|without asking|(?:don'?t|stop|no need to|never) (?:ask|check)|תמיד|בלי לשאול|אל תשאל|תפסיק לשאול|תפסיקי לשאול");
+    private static final String[][] ALIAS = {{"whatsapp", "whats app", "וואטסאפ", "ווטסאפ", "ווטצאפ", "וואצאפ"}, {"telegram", "טלגרם"}, {"slack", "סלאק"}, {"gmail", "ג'ימייל", "mail", "מייל"}, {"messages", "sms", "הודעות"}, {"signal", "סיגנל"}, {"discord", "דיסקורד"}};
+
+    private static boolean names(String text, String app) {
+        text = text.toLowerCase(Locale.ROOT); app = app.toLowerCase(Locale.ROOT);
+        for (String[] a : ALIAS) if (app.equals(a[0])) { for (String n : a) if (text.contains(n)) return true; return false; }
+        return !app.isEmpty() && text.contains(app);
+    }
+
+    private static Scope scope(String kind, String app, String pkg, String label) { Scope s = new Scope(); s.kind = kind; s.app = app; s.key = kind + "@" + pkg; s.label = label; return s; }
+    /** What this tap would be, or null when it must always be asked. app is its name, pkg what Android says it is. enter: the Enter key in a text box. */
+    public static Scope step(String what, String app, String pkg, boolean enter) {
+        if (app.isEmpty() || Guard.guarded(pkg) || Guard.guarded(app) || NEVER.matcher(what).find()) return null;
+        if (enter || SEND.matcher(what).find()) return scope("send", app, pkg, "sending in " + app);
+        if (SAVE.matcher(what).find()) return scope("save", app, pkg, "saving in " + app);
+        return null;
+    }
+    public static Scope service(String server, String tool, String title, boolean destructive) {
+        String t = tool.replaceAll("[_-]", " ");
+        if (destructive || NEVER.matcher(t).find() || NEVER.matcher(title).find()) return null;
+        Scope s = new Scope(); s.kind = "tool"; s.key = "tool:" + server + "/" + tool; s.label = server + ": " + (title.isEmpty() ? t : title);
+        for (String x : (server + " " + t + " " + title).toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) if (x.length() > 2) s.words.add(x);
+        return s;
+    }
+
+    /** Is this what the user just asked for, in their own words? Otherwise something on a screen could spend the permission. */
+    static boolean asked(Scope s, String words) {
+        if (s.kind.equals("tool")) { String t = words.toLowerCase(Locale.ROOT); for (String x : s.words) if (t.contains(x)) return true; return false; }
+        return (s.kind.equals("send") ? SEND_ASKED : SAVE_ASKED).matcher(words).find() || names(words, s.app);
+    }
+    /** Did the user themselves ask for a standing permission? */
+    public static boolean standing(String t) { return STANDING.matcher(t).find(); }
+
+    private final Store store;
+    public Permits(Store s) { store = s; }
+    public synchronized JSONArray list() { try { String s = store.get(); return s == null || s.isEmpty() ? new JSONArray() : new JSONArray(s); } catch (JSONException e) { return new JSONArray(); } }
+    private int at(JSONArray l, String key) { for (int i = 0; i < l.length(); i++) if (l.optJSONObject(i).optString("key").equals(key)) return i; return -1; }
+    public synchronized boolean ok(Scope s, String words) {
+        JSONArray l = list(); int i = s == null ? -1 : at(l, s.key);
+        if (i < 0 || !asked(s, words)) return false;
+        try { l.getJSONObject(i).put("n", l.getJSONObject(i).optInt("n") + 1); } catch (JSONException e) { /* never */ }
+        store.set(l.toString()); return true;
+    }
+    public synchronized void add(Scope s) { JSONArray l = list(); if (s == null || at(l, s.key) >= 0) return; try { l.put(new JSONObject().put("key", s.key).put("label", s.label).put("t", System.currentTimeMillis()).put("n", 0)); } catch (JSONException e) { return; } store.set(l.toString()); }
+    public synchronized void drop(String key) { JSONArray l = list(), o = new JSONArray(); for (int i = 0; i < l.length(); i++) if (!l.optJSONObject(i).optString("key").equals(key)) o.put(l.optJSONObject(i)); store.set(o.toString()); }
+}

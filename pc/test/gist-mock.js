@@ -48,5 +48,5 @@ module.exports.google = async () => {
     send(400, {});
   });
   await new Promise(r => s.listen(0, '127.0.0.1', r)); s.unref();
-  return { url: 'http://127.0.0.1:' + s.address().port, set: o => { if ('deny' in o) deny = o.deny; if ('forge' in o) forge = o.forge; }, expire: () => access = 'old', revoke: () => { gone = true; access = 'old'; }, names: () => [...files.keys()].map(id => names.get(id)), copy: (id, name) => { const k = 'dup' + ++n; files.set(k, [...files.entries()].find(([i]) => names.get(i) === name)[1]); names.set(k, name); }, dump: () => [...files.values()], counts: () => ({ writes, refreshes }), close: () => { s.close(); s.closeAllConnections(); } };
+  return { url: 'http://127.0.0.1:' + s.address().port, set: o => { if ('deny' in o) deny = o.deny; if ('forge' in o) forge = o.forge; }, expire: () => access = 'old', revoke: () => { gone = true; access = 'old'; }, texts: () => [...files.values()], names: () => [...files.keys()].map(id => names.get(id)), copy: (id, name) => { const k = 'dup' + ++n; files.set(k, [...files.entries()].find(([i]) => names.get(i) === name)[1]); names.set(k, name); }, dump: () => [...files.values()], counts: () => ({ writes, refreshes }), close: () => { s.close(); s.closeAllConnections(); } };
 };

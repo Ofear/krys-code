@@ -1,0 +1,160 @@
+package dev.ofir.companion;
+
+import java.io.IOException;
+import java.security.SecureRandom;
+import java.util.*;
+import org.json.*;
+
+/** Lets the user's own devices do things for each other, through the same hidden Drive folder and key as everything else. The same protocol as reach.js. Blocking; call off the main thread. */
+public final class Reach {
+    public static final class Device { public String id, name, tag; public long t; }
+    /** A task from another device. ask puts a question to the user there; the answer comes to the callback: 0 no, 1 yes, 2 always. */
+    public interface Task { String q(); String said(); String from(); void status(String s); void ask(String text, String always, Answer a); void settled(); boolean stopped(); }
+    public interface Answer { void is(int v); }
+    public interface Me { Sync sync(); String id(); String name(); boolean allowed(); boolean firstTime(String task); String work(Task t) throws Exception; }
+    public interface Host { void status(String s); int confirm(String text, String always); boolean stopped(); }
+
+    private static final String DEV = "krys-dev-", DO = "krys-do-";
+    private static final long FRESH = 600000;
+    private final Me me;
+    public volatile List<Device> devices = new ArrayList<>();
+    public volatile boolean busy;
+    long beat = 1200, wait = 45000;
+    private long told;
+
+    public Reach(Me me) { this.me = me; }
+    private static String put(Sync s, JSONObject o) throws Exception { return Sync.seal(o.toString(), s.link.key, s.link.salt); }
+    private static JSONObject take(Sync s, String id) throws Exception { return Sync.open(s.drive().read(id, "")[0], s.link.key); }
+    private static void del(Sync s, String id) { if (id != null) try { s.drive().q("DELETE", "/drive/v3/files/" + id, null, null); } catch (Exception e) { /* it runs out by itself */ } }
+
+    /** One look at the folder: says this device is here, learns who else is, and does a task meant for it. */
+    public synchronized void look() throws Exception {
+        Sync s = me.sync();
+        if (s == null || !s.google()) { devices = new ArrayList<>(); return; }
+        Sync.Google g = s.drive();
+        JSONArray all = g.files("krys-d");
+        String mine = null, my = DEV + me.id() + ".json";
+        for (int i = 0; i < all.length(); i++) if (all.getJSONObject(i).getString("name").equals(my)) mine = all.getJSONObject(i).getString("id");
+        boolean on = me.allowed();
+        if (on && (mine == null || System.currentTimeMillis() - told > 240000)) {
+            String t = put(s, new JSONObject().put("v", 1).put("id", me.id()).put("name", me.name()).put("t", System.currentTimeMillis()));
+            if (mine != null) g.write(mine, t); else g.create(t, my);
+            told = System.currentTimeMillis();
+        } else if (!on && mine != null) { del(s, mine); told = 0; }
+        List<Device> out = new ArrayList<>();
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject f = all.getJSONObject(i);
+            String n = f.getString("name");
+            if (!n.startsWith(DEV) || n.equals(my)) continue;
+            Device d = null;
+            for (Device k : devices) if (k.tag.equals(f.optString("md5Checksum"))) d = k;
+            if (d == null) try {
+                JSONObject o = take(s, f.getString("id"));
+                d = new Device(); d.id = o.getString("id"); d.name = cut(o.getString("name"), 40); d.t = o.optLong("t"); d.tag = f.optString("md5Checksum");
+                if (System.currentTimeMillis() - d.t > 30L * 86400000) { del(s, f.getString("id")); d = null; }
+            } catch (Exception e) { continue; /* another key, or gone */ }
+            if (d != null) out.add(d);
+        }
+        devices = out;
+        if (!on || busy) return;
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject f = all.getJSONObject(i), j;
+            String n = f.getString("name");
+            if (!n.startsWith(DO) || !n.endsWith("-a.json")) continue;
+            try { j = take(s, f.getString("id")); } catch (Exception e) { continue; }
+            long age = System.currentTimeMillis() - j.optLong("t");
+            if (age > FRESH * 6) { del(s, f.getString("id")); continue; }
+            if (!j.optString("to").equals(me.id()) || Math.abs(age) > FRESH || !n.equals(DO + j.optString("id") + "-a.json") || !me.firstTime(j.optString("id"))) continue;
+            serve(s, f.getString("id"), j);
+            return;
+        }
+    }
+    private static String cut(String s, int n) { return s.length() > n ? s.substring(0, n) : s; }
+
+    /** The working side. */
+    private void serve(final Sync s, final String file, final JSONObject j) throws Exception {
+        busy = true;
+        final JSONObject state = new JSONObject().put("v", 1).put("id", j.getString("id")).put("state", "working").put("status", "");
+        final boolean[] stop = {false}, over = {false}, dirty = {false};
+        final Answer[] waiting = {null};
+        final int[] n = {0};
+        final String mine = s.drive().create(put(s, state), DO + j.getString("id") + "-b.json");
+        Thread pump = new Thread(new Runnable() { public void run() {
+            while (!over[0]) try {
+                Thread.sleep(beat);
+                String send = null;
+                synchronized (state) { if (dirty[0]) { dirty[0] = false; send = put(s, state); } }
+                if (send != null) s.drive().write(mine, send);
+                JSONObject a = take(s, file);
+                if (a.optInt("stop") != 0) stop[0] = true;
+                Answer w = null; int v = 0;
+                synchronized (state) {
+                    JSONObject q = state.optJSONObject("ask"), l = a.optJSONObject("answers");
+                    if (q != null && l != null && l.has(q.getString("n"))) { Object x = l.get(q.getString("n")); v = "always".equals(x) ? 2 : Boolean.TRUE.equals(x) ? 1 : 0; w = waiting[0]; waiting[0] = null; state.remove("ask"); dirty[0] = true; }
+                    else if (stop[0] && waiting[0] != null) { w = waiting[0]; waiting[0] = null; }
+                }
+                if (w != null) w.is(v);
+            } catch (Sync.Failure e) { if (e.status == 404) stop[0] = true; } catch (InterruptedException e) { return; } catch (Exception e) { /* next time */ }
+        } });
+        pump.start();
+        String text; boolean ok = true;
+        try {
+            text = me.work(new Task() {
+                public String q() { return cut(j.optString("q"), 4000); }
+                public String said() { return cut(j.optString("said"), 2000); }
+                public String from() { return cut(j.optString("name", "other device"), 40); }
+                public void status(String t) { synchronized (state) { try { state.put("status", cut(t, 300)); } catch (JSONException e) { /* never */ } dirty[0] = true; } }
+                public void ask(String t, String always, Answer a) { synchronized (state) { try { state.put("ask", new JSONObject().put("n", String.valueOf(++n[0])).put("text", cut(t, 1200)).put("always", always)); } catch (JSONException e) { /* never */ } waiting[0] = a; dirty[0] = true; } }
+                public void settled() { synchronized (state) { if (state.has("ask")) { state.remove("ask"); dirty[0] = true; } waiting[0] = null; } }
+                public boolean stopped() { return stop[0]; }
+            });
+        } catch (Exception e) { ok = false; text = e.getMessage() == null ? "something went wrong" : e.getMessage(); }
+        over[0] = true;
+        pump.join(30000);
+        busy = false;
+        try { s.drive().write(mine, put(s, new JSONObject().put("v", 1).put("id", j.getString("id")).put("state", ok ? "done" : "failed").put("text", cut(text, 12000)))); } catch (Exception e) { /* the asking side gives up by itself */ }
+        Thread t = new Thread(new Runnable() { public void run() { try { Thread.sleep(90000); } catch (InterruptedException e) { /* now */ } del(s, mine); } });
+        t.setDaemon(true); t.start();
+    }
+
+    /** The asking side. Returns what to tell the AI. */
+    public String send(String name, String q, String said, Host host) throws Exception {
+        final Sync s = me.sync();
+        if (s == null || !s.google()) return "NOT done: this device isn't linked to others. The user can link them in the settings, under Your devices.";
+        if (!busy) try { look(); } catch (IOException e) { /* the last list will do */ }
+        Device d = null;
+        for (Device x : devices) if (x.name.equals(name)) d = x;
+        if (d == null) return "NOT done: " + name + " isn't there. On that device, under Your devices, \"Let my other devices use this one\" must be on.";
+        byte[] r = new byte[9]; new SecureRandom().nextBytes(r);
+        StringBuilder id = new StringBuilder();
+        for (byte b : r) id.append(String.format("%02x", b));
+        JSONObject answers = new JSONObject(), a = new JSONObject().put("v", 1).put("id", id.toString()).put("to", d.id).put("from", me.id()).put("name", me.name()).put("t", System.currentTimeMillis()).put("q", q).put("said", said).put("answers", answers);
+        String fa = s.drive().create(put(s, a), DO + id + "-a.json"), fb = null, asked = "", last = "";
+        try {
+            host.status("Asking your " + name + "…");
+            long began = System.currentTimeMillis();
+            while (System.currentTimeMillis() - began < 900000) {
+                Thread.sleep(beat);
+                if (host.stopped()) { s.drive().write(fa, put(s, a.put("stop", 1))); Thread.sleep(beat * 3); return "The user stopped it."; }
+                JSONObject b = null;
+                try {
+                    if (fb == null) { JSONArray l = s.drive().files(DO + id + "-b"); if (l.length() > 0) fb = l.getJSONObject(0).getString("id"); }
+                    if (fb != null) b = take(s, fb);
+                } catch (Sync.Failure e) { if (e.status == 404) return "NOT done: " + name + " stopped answering."; continue; } catch (IOException e) { continue; }
+                if (b == null) { if (System.currentTimeMillis() - began > wait) return "NOT done: " + name + " didn't answer. It may be off, asleep or offline."; continue; }
+                String st = b.optString("state");
+                if (st.equals("done")) return "On " + name + ": " + b.optString("text");
+                if (st.equals("failed")) return "NOT done. " + name + " says: " + b.optString("text");
+                JSONObject k = b.optJSONObject("ask");
+                if (k != null && !k.optString("n").equals(asked)) {
+                    asked = k.optString("n");
+                    int v = host.confirm("On your " + name + ": " + k.optString("text"), k.optString("always"));
+                    answers.put(asked, v == 2 ? (Object) "always" : (Object) (v == 1));
+                    s.drive().write(fa, put(s, a));
+                } else if (!b.optString("status").isEmpty() && !b.optString("status").equals(last)) host.status(name + ": " + (last = b.optString("status")));
+            }
+            s.drive().write(fa, put(s, a.put("stop", 1)));
+            return "NOT done: it took " + name + " too long.";
+        } finally { del(s, fa); del(s, fb); }
+    }
+}

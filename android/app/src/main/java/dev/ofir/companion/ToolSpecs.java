@@ -33,6 +33,14 @@ public final class ToolSpecs {
         add(a, "ask_agent", "Ask another AI agent and wait for its reply. Send only what it needs. Agents: " + b, "agent,message", "agent", p("string", "Which one", names.toArray(new String[0])), "message", p("string", "What to say to it"));
     }
 
+    /** Standing permissions, and the user's other devices. */
+    static void own(JSONArray a, boolean screen, String[] devices) throws JSONException {
+        if (screen) add(a, "always_allow", "Only when the user says you may always do something without asking, or to stop asking about it. The app shows them exactly what they would allow. Paying, deleting, installing, publishing and passwords can never be allowed for good.",
+                "action,app", "action", p("string", "send: sending messages in one app. save: saving in one app", "send", "save"), "app", p("string", "Which app"));
+        if (devices.length > 0) add(a, "use_device", "Do something on another of the user's own devices: " + String.join(", ", devices) + ". The Krys there sees its screen, uses its apps and reports back. Use it whenever they ask for something on that device.",
+                "device,task", "device", p("string", "Which one", devices), "task", p("string", "The whole request in plain words, with every detail needed; it knows nothing of this conversation"));
+    }
+
     /** @param screen whether screen access is on, @param pictures whether screenshots work on this Android version */
     public static JSONArray build(boolean screen, boolean pictures) throws JSONException { return build(true, screen, pictures); }
 

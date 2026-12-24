@@ -101,6 +101,7 @@ public final class SettingsActivity extends Activity {
                 return;
             }
             case "hear": hear(a.getString(0)); reply(id, null, null); return;
+            case "dropPermit": PhoneTools.permits(this).drop(a.getString(0)); reply(id, state(), null); return;
             case "phoneVoices": phoneVoices(id, a.getString(0)); return;
             case "pickPhoneVoice": prefs.sp.edit().putString("phoneVoice_" + a.getString(0), a.getString(1)).apply(); reply(id, null, null); return;
             case "permission": permission(a.getString(0)); reply(id, null, null); return;
@@ -116,7 +117,7 @@ public final class SettingsActivity extends Activity {
                     for (int i = 0; i < 12 && (n == null || !n.isEditable()); i++) { Thread.sleep(300); n = s.at(s.px(x), s.px(y)); } // a web page takes a moment to describe itself
                     String found = n == null ? "nothing" : n.getClassName() + " " + n.getViewIdResourceName();
                     if (n == null || !n.isEditable()) { s.tapShot(x, y); Thread.sleep(900); android.view.accessibility.AccessibilityNodeInfo f = s.focused(); if (f != null) { found += ", focus " + f.getClassName(); if (f.isEditable()) n = f; } }
-                    reply(id, n == null || !n.isEditable() ? "It can see the field but can't get hold of it. (" + found + ")" : s.fill(n, a.getString(2)) ? "" : "The field didn't accept the text.", null);
+                    reply(id, n == null || !n.isEditable() ? "It can see the field but can't get hold of it. (" + found + ")" + (BuildConfig.DEBUG ? " SEES " + s.describe() : "") : s.fill(n, a.getString(2)) ? "" : "The field didn't accept the text.", null);
                 } catch (Exception e) { reply(id, null, String.valueOf(e.getMessage())); }
             } }).start(); return;
             case "google": {
@@ -279,12 +280,13 @@ public final class SettingsActivity extends Activity {
     private static final List<String> BOOLS = Arrays.asList("speak", "captions", "follow", "search", "actions"), INTS = Arrays.asList("style", "size", "video", "lang");
     private void set(String k, Object v) {
         SharedPreferences.Editor e = prefs.sp.edit();
-        if (BOOLS.contains(k)) e.putBoolean(k, (Boolean) v).apply();
+        if (BOOLS.contains(k) || k.equals("reach")) e.putBoolean(k, (Boolean) v).apply();
         else if (INTS.contains(k)) e.putInt(k, ((Number) v).intValue()).apply();
         else if (k.equals("gender")) prefs.setGender(((Number) v).intValue());
         else if (k.equals("provider") || k.equals("voice") || k.equals("talk") || k.equals("liveVoice") || k.equals("about") || k.matches("(model|base)_[a-z]+")) { e.putString(k, ((String) v).trim()).apply(); if (k.startsWith("model_")) prefs.touch(k, System.currentTimeMillis()); }
     }
 
+    private static JSONArray devices() throws JSONException { JSONArray a = new JSONArray(); Reach k = CompanionService.known; if (k != null) for (Reach.Device d : k.devices) a.put(new JSONObject().put("id", d.id).put("name", d.name).put("t", d.t)); return a; }
     private JSONObject state() throws JSONException {
         JSONArray ps = new JSONArray();
         for (Provider p : Provider.ALL) ps.put(new JSONObject().put("id", p.id).put("name", p.name).put("search", p.search).put("custom", p.custom()).put("keyHint", p.keyHint)
@@ -298,7 +300,7 @@ public final class SettingsActivity extends Activity {
         Links l = PhoneTools.links(this);
         for (Links.Server x : new ArrayList<>(l.servers)) sv.put(new JSONObject().put("name", x.name).put("where", x.url).put("ask", x.ask).put("tools", x.tools.size()).put("error", x.error).put("on", x.ready));
         for (Links.Agent x : new ArrayList<>(l.agents)) ag.put(new JSONObject().put("name", x.name).put("url", x.url).put("about", x.about).put("ask", x.ask));
-        s.put("servers", sv).put("agents", ag).put("joining", joining).put("update", Updates.ready == null ? "" : Updates.ready.optString("version")).put("version", BuildConfig.VERSION_NAME);
+        s.put("permits", PhoneTools.permits(this).list()).put("reach", prefs.sp.getBoolean("reach", false)).put("myName", CompanionService.myName()).put("devices", devices()).put("servers", sv).put("agents", ag).put("joining", joining).put("update", Updates.ready == null ? "" : Updates.ready.optString("version")).put("version", BuildConfig.VERSION_NAME);
         for (String k : BOOLS) s.put(k, prefs.on(k, !k.equals("follow")));
         return s;
     }

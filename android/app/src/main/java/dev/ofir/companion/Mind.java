@@ -74,6 +74,32 @@ public final class Mind {
         catch (JSONException e) { throw new IllegalStateException(e); }
         return "Remembered on all devices.";
     }
+    private static final Pattern NAME = Pattern.compile("(?iu)(?:^|[.!?,]\\s*|\\b(?:hi|hey|hello)[,!]?\\s+)(?:my name is|my name's|call me|קוראים לי|שמי|השם שלי הוא|תקרא לי|תקראי לי)\\s+(\\p{L}[\\p{L}'’-]{1,24}(?:\\s+\\p{L}[\\p{L}'’-]{1,24})?)(?=$|[\\s.,!?])"),
+            NOT = Pattern.compile("(?iu)(?:not|a|an|the|when|if|back|later|what|tomorrow|crazy|please|לא|מה|מחר|אחר)");
+    /** "My name is…", said outright. Empty when it isn't. */
+    static String nameIn(String t) {
+        java.util.regex.Matcher m = NAME.matcher(t);
+        if (!m.find()) return "";
+        String[] w = m.group(1).trim().split("\\s+");
+        if (NOT.matcher(w[0]).matches()) return "";
+        return w.length > 1 && Character.isUpperCase(w[1].charAt(0)) ? w[0] + " " + w[1] : w[0];
+    }
+    /** Notes the user's name from their own words, at once; it is too basic to depend on an AI choosing to. True if something changed. */
+    public synchronized boolean heardName(String text) {
+        String n = nameIn(text), old = "", x = "The user's name is " + n + ".";
+        if (n.isEmpty()) return false;
+        for (JSONObject m : memories()) if (m.optString("x").startsWith("The user's name is ")) { if (m.optString("x").equals(x)) return false; old = m.optString("id"); }
+        remember(x, old);
+        return true;
+    }
+    /** Memories that share a word with any of the queries. */
+    public List<JSONObject> about(List<String> queries) {
+        java.util.Set<String> w = new java.util.HashSet<>();
+        for (String q : queries) w.addAll(History.words(q));
+        List<JSONObject> out = new ArrayList<>();
+        for (JSONObject m : memories()) for (String k : History.words(m.optString("x") + " " + m.optString("w"))) if (w.contains(k)) { out.add(m); break; }
+        return out;
+    }
     public synchronized String forget(String which) {
         for (JSONObject m : memories()) if (m.optString("id").equals(which)) {
             try { m.remove("w"); m.put("gone", 1).put("x", "").put("t", Math.max(System.currentTimeMillis(), m.optLong("t") + 1)); } catch (JSONException e) { throw new IllegalStateException(e); }
@@ -144,9 +170,11 @@ public final class Mind {
     }
 
     /** The part of the instructions that makes it the same Krys everywhere. */
-    public synchronized String prompt(String device) {
+    public String prompt(String device) { return prompt(device, true); }
+    public synchronized String prompt(String device, boolean linked) {
         SimpleDateFormat f = new SimpleDateFormat("EEE, MMM d, HH:mm", Locale.US);
-        StringBuilder b = new StringBuilder(" You are one being on all of the user's devices, with one memory and one ongoing conversation, whichever AI model is doing the thinking; "
+        StringBuilder b = new StringBuilder(!linked ? " You are on the user's " + device + ". This device is not linked to their other devices yet, so what they told you elsewhere is not here. If they expect you to know something from another device, say that, and that pressing Continue with Google under Your devices in the Krys app links them."
+                : " You are one being on all of the user's devices, with one memory and one ongoing conversation, whichever AI model is doing the thinking; "
                 + "carry on naturally from what was said elsewhere. Right now you are on the " + device + ".");
         List<JSONObject> r = recent(), m = memories();
         if (!r.isEmpty()) {
@@ -155,11 +183,12 @@ public final class Mind {
             b.append('.');
         }
         b.append(" Use the remember tool when the user asks you to remember something, or states a lasting fact or preference about themselves that will clearly help later; "
-                + "when a memory has changed, call remember with its id in replaces; use forget when they ask. Only recent exchanges are shown to you, but everything ever said is kept: when they refer to something you don't see here, use recall before saying you don't know.");
+                + "when a memory has changed, call remember with its id in replaces; use forget when they ask. Only recent exchanges are shown to you, but everything ever said is kept: when they refer to something you don't see here, use recall before saying you don't know. The same goes for anything about the user themselves.");
         SimpleDateFormat day = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
-        if (m.isEmpty()) return b.append(" You have no memories yet.").toString();
-        b.append(" What you remember (id in brackets, never say it aloud):");
+        if (m.isEmpty()) return b.append(" You have no memories about the user yet.").toString();
+        b.append("\n\nWHAT YOU KNOW ABOUT THE PERSON YOU ARE TALKING TO. These facts are yours; use them as a friend would, without being asked, and never say you don't know something that is here (id in brackets, never say it aloud):");
+        for (JSONObject x : new ArrayList<>(m)) if (x.optString("x").startsWith("The user's name is ")) { m.remove(x); m.add(0, x); }
         for (JSONObject x : m) b.append("\n[").append(x.optString("id")).append("] ").append(x.optString("x")).append(" (").append(day.format(new Date(x.optLong("t")))).append(x.optString("w").isEmpty() ? "" : "; before that: " + x.optString("w")).append(')');
-        return b.toString();
+        return b.append("\n\n").toString();
     }
 }

@@ -3,7 +3,7 @@ const fs = require('node:fs'), path = require('node:path');
 const { PROVIDERS, checkBase, byId } = require('./providers');
 const FEMALE = ['marin', 'coral', 'sage', 'shimmer', 'alloy'], MALE = ['cedar', 'ash', 'ballad', 'echo', 'verse'];
 const DEFAULTS = { provider: 'openai', about: '', gender: 0, voice: 'system', style: 0, size: 150, captions: true, speak: true, follow: false, talk: 'live', liveVoice: '',
-  search: true, actions: true, control: true, ask: 'task', cli: 'read', learn: true, door: false, doorLan: false, doorKnows: false, screenToken: '', checked: null, shortcut: 'Control+Alt+Space', startup: false };
+  search: true, actions: true, control: true, ask: 'task', cli: 'read', learn: true, door: false, doorLan: false, doorKnows: false, reach: false, screenToken: '', checked: null, shortcut: 'Control+Alt+Space', startup: false };
 /** Settings in one JSON file; keys go through the system keychain. */
 class Store {
   constructor(dir, safe) {
@@ -21,7 +21,10 @@ class Store {
   hasKey(id) { return !!this.d.keys?.[id]; }
   key(id) { const k = this.d.keys?.[id]; if (!k) return ''; try { return this.safe.decryptString(Buffer.from(k, 'base64')); } catch { return ''; } }
   /** A key saved under another keychain entry can't be read back; asking for it again beats failing later. */
-  dropUnreadableKeys() { for (const id of Object.keys(this.d.keys || {})) if (!this.key(id)) { delete this.d.keys[id]; this.save(); } }
+  dropUnreadableKeys() {
+    for (const id of Object.keys(this.d.aside || {})) { const was = this.d.keys?.[id]; this.d.keys = { ...this.d.keys, [id]: this.d.aside[id] }; if (this.key(id) && !was) { delete this.d.aside[id]; this.save(); } else if (was) this.d.keys[id] = was; else delete this.d.keys[id]; } // the keychain was only locked last time
+    for (const id of Object.keys(this.d.keys || {})) if (!this.key(id)) { (this.d.aside ||= {})[id] = this.d.keys[id]; delete this.d.keys[id]; this.save(); }
+  }
   /** What approved devices share: AI keys, and which model goes with each. */
   shared() {
     const o = {}, t = this.d.times || {}; for (const p of PROVIDERS) { if (p.custom) continue; if (this.hasKey(p.id) && this.key(p.id)) o['key_' + p.id] = { t: t['key_' + p.id] || 1, v: this.key(p.id) }; else if (t['key_' + p.id]) o['key_' + p.id] = { t: t['key_' + p.id], v: '' }; const m = 'model_' + p.id; if (this.d[m]) o[m] = { t: t[m] || 1, v: this.d[m] }; } return o;
@@ -32,6 +35,7 @@ class Store {
     if (this.missing(this.provider())) { const p = PROVIDERS.find(p => !this.missing(p)); if (p) this.d.provider = p.id; } this.save();
   }
   setKey(id, key) {
+    if (this.d.aside) delete this.d.aside[id];
     if (!this.safe.isEncryptionAvailable()) throw new Error('This computer has no keychain to store the key in. On Linux, install gnome-keyring or KWallet.');
     this.d.keys = { ...this.d.keys, [id]: this.safe.encryptString(key).toString('base64') }; (this.d.times ||= {})['key_' + id] = Date.now(); this.save();
   }

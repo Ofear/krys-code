@@ -1,7 +1,7 @@
 {
   "name": "krys",
   "productName": "Krys",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "A floating crystal that answers and helps you use your computer",
   "author": "Ofir <krys@localhost>",
   "license": "UNLICENSED",
@@ -93,7 +93,7 @@
     "publish": {
       "provider": "github",
       "owner": "Ofear",
-      "repo": "krys"
+      "repo": "krys-code"
     },
     "nsis": {
       "oneClick": true,

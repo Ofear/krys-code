@@ -50,6 +50,7 @@ public final class Sync {
 
     /** @param base null for the real services */
     public Sync(Link link, String base) { this.link = link; place = place(link.token, base); }
+    Google drive() { return (Google) place; }
     boolean google() { return place instanceof Google; }
     private static Place place(String token, String base) { return token.startsWith("{") ? new Google(token, base) : new GitHub(token, base == null ? "https://api.github.com" : base); }
 
@@ -180,7 +181,7 @@ public final class Sync {
         }
         private static String why(JSONObject r) { return "Google said no: " + r.optString("error_description", r.optString("error", String.valueOf(r.optInt("status")))); }
 
-        private Reply q(String method, String path, String body, String type) throws IOException, JSONException {
+        Reply q(String method, String path, String body, String type) throws IOException, JSONException {
             for (boolean again = false; ; again = true) {
                 if (c.has("account")) { // on the phone, Android itself holds the sign-in
                     if (access.isEmpty() || System.currentTimeMillis() > until) { access = tokens.get(c.getString("account")); until = System.currentTimeMillis() + 1800000; }

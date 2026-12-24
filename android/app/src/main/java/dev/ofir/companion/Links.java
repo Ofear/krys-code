@@ -64,7 +64,7 @@ public final class Links {
 
     // ---- MCP ----
 
-    public static final class Tool { public String name, title, about; public boolean reads; public JSONObject schema; public Server server; String raw; Map<String, String[]> heads = new LinkedHashMap<>(); }
+    public static final class Tool { public String name, title, about; public boolean reads, destroys; public JSONObject schema; public Server server; String raw; Map<String, String[]> heads = new LinkedHashMap<>(); }
 
     public static final class Server {
         public final String name, url;
@@ -129,7 +129,7 @@ public final class Links {
                         x.title = t.optString("title", notes == null ? "" : notes.optString("title"));
                         if (x.title.isEmpty()) x.title = x.raw.replaceAll("[_-]", " ");
                         x.about = "[" + name + "] " + t.optString("description", x.title);
-                        x.reads = notes != null && notes.optBoolean("readOnlyHint");
+                        x.reads = notes != null && notes.optBoolean("readOnlyHint"); x.destroys = notes != null && notes.optBoolean("destructiveHint") && notes.has("destructiveHint");
                         x.schema = s != null && s.has("type") ? s : new JSONObject().put("type", "object").put("properties", new JSONObject());
                         if (old || heads(x.schema, new String[0], x.heads)) l.add(x);
                     }

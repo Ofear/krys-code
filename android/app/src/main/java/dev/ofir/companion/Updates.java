@@ -43,7 +43,7 @@ public final class Updates extends BroadcastReceiver {
         new Thread(new Runnable() { public void run() {
             try {
                 JSONObject a = new JSONObject(new String(all(open(FEED), 100000), "UTF-8")).getJSONObject("android");
-                if (a.getInt("code") > BuildConfig.VERSION_CODE && a.getString("url").startsWith("https://github.com/Ofear/krys/")) { ready = a; found.run(); }
+                if (a.getInt("code") > BuildConfig.VERSION_CODE && a.getString("url").startsWith("https://github.com/Ofear/krys-code/releases/")) { ready = a; found.run(); }
             } catch (Exception e) { /* next time */ }
         } }).start();
     }
