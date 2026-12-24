@@ -1,7 +1,7 @@
 {
   "name": "krys",
   "productName": "Krys",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "A floating crystal that answers and helps you use your computer",
   "author": "Ofir <krys@localhost>",
   "license": "UNLICENSED",
@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "5.3.1",
+    "@hyzyla/pdfium": "^3.0.1",
     "@noble/curves": "2.5.2",
     "dbus-next": "0.10.2",
     "electron-updater": "6.8.11",
@@ -40,6 +41,8 @@
       "src/**",
       "!src/*.src.mjs",
       "ui/**",
+      "!node_modules/@hyzyla/pdfium/dist/*base64*",
+      "!node_modules/@hyzyla/pdfium/dist/*.esm.*",
       "package.json"
     ],
     "electronVersion": "45.8.2",

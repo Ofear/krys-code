@@ -56,6 +56,19 @@ public final class ChatClient {
         if (c != null) new Thread(new Runnable() { public void run() { c.disconnect(); } }).start();
     }
 
+    /** What goes along with this question only; the conversation keeps the question alone. */
+    String extra = ""; List<String> images = new ArrayList<>();
+    private Object shown(String q) throws JSONException {
+        if (images.isEmpty()) return q;
+        JSONArray a = new JSONArray(); int f = provider.format; JSONObject t = new JSONObject().put("type", f == Provider.RESPONSES ? "input_text" : "text").put("text", q);
+        if (f != Provider.MESSAGES) a.put(t);
+        for (String j : images) a.put(f == Provider.RESPONSES ? new JSONObject().put("type", "input_image").put("detail", "high").put("image_url", "data:image/jpeg;base64," + j)
+                : f == Provider.MESSAGES ? new JSONObject().put("type", "image").put("source", new JSONObject().put("type", "base64").put("media_type", "image/jpeg").put("data", j))
+                : new JSONObject().put("type", "image_url").put("image_url", new JSONObject().put("url", "data:image/jpeg;base64," + j)));
+        if (f == Provider.MESSAGES) a.put(t);
+        return a;
+    }
+
     /** Returns the whole answer. The turn is only remembered once it has completed. */
     public String ask(String key, String model, String system, boolean search, String question, Listener l)
             throws IOException, JSONException { return ask(key, model, system, search, question, null, l); }
@@ -77,7 +90,7 @@ public final class ChatClient {
         JSONArray messages = new JSONArray();
         synchronized (history) { for (JSONObject m : history) messages.put(m); }
         JSONObject user = new JSONObject().put("role", "user").put("content", question);
-        messages.put(user);
+        messages.put(extra.isEmpty() && images.isEmpty() ? user : new JSONObject().put("role", "user").put("content", shown(question + extra)));
 
         StringBuilder answer = new StringBuilder();
         String stop = provider.format == Provider.MESSAGES ? messages(key, model, system, search, messages, answer, l)

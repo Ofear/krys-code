@@ -86,6 +86,7 @@ public final class CompanionService extends Service implements RecognitionListen
         if (figure != null) foreground();
         if (BuildConfig.DEBUG && i != null && "ASK".equals(i.getAction()) && figure != null) { ask(i.getStringExtra("q")); return START_NOT_STICKY; } // for the emulator tests
         if (BuildConfig.DEBUG && i != null && "LIVE".equals(i.getAction()) && figure != null) { liveUrl = i.getStringExtra("url"); quietSeconds = 8; tap(); return START_NOT_STICKY; }
+        if (BuildConfig.DEBUG && i != null && "ATTACH".equals(i.getAction()) && figure != null) { attach(); return START_NOT_STICKY; }
         if (BuildConfig.DEBUG && i != null && "NO".equals(i.getAction())) { reply.add(0); return START_NOT_STICKY; }
         if (BuildConfig.DEBUG && i != null && "ALWAYS".equals(i.getAction())) { reply.add(2); return START_NOT_STICKY; }
         if (BuildConfig.DEBUG && i != null && "YES".equals(i.getAction())) { reply.add(1); return START_NOT_STICKY; }
@@ -262,11 +263,16 @@ public final class CompanionService extends Service implements RecognitionListen
             public boolean onEditorAction(TextView v, int a, KeyEvent e) {
                 if (e != null && e.getAction() != KeyEvent.ACTION_DOWN) return true;
                 String q = input.getText().toString().trim();
+                if (q.isEmpty()) for (Files.Item f : files) if (f.fresh) q = "What is in this?";
                 if (!q.isEmpty()) ask(q);
                 return true;
             }
         });
         card.addView(input);
+        names = new LinearLayout(this);
+        HorizontalScrollView side = new HorizontalScrollView(this); side.setHorizontalScrollBarEnabled(false); side.addView(names);
+        card.addView(side, new LinearLayout.LayoutParams(-1, -2));
+        list();
         yesNo = new LinearLayout(this);
         yesNo.setPadding(0, (int) (12 * dp), (int) (10 * dp), (int) (4 * dp));
         choice(yesNo, "Yes, go ahead", 0xFF8FF0F2, 0xFF04161C, 1);
@@ -276,6 +282,7 @@ public final class CompanionService extends Service implements RecognitionListen
         always.setPadding(0, 0, (int) (10 * dp), (int) (4 * dp));
         choice(always, "", 0xFF0E1424, 0xFFEEF4FF, 2);
         card.addView(always, new LinearLayout.LayoutParams(-1, -2));
+        icon(head, R.drawable.ic_attach, "Attach files", new Runnable() { public void run() { attach(); } });
         icon(head, R.drawable.ic_mic, "Ask by voice", new Runnable() { public void run() { tap(); } });
         icon(head, R.drawable.ic_keys, "Type", new Runnable() { public void run() { type(); } });
         icon(head, R.drawable.ic_new, "New chat", new Runnable() { public void run() { newChat(); } });
@@ -291,7 +298,7 @@ public final class CompanionService extends Service implements RecognitionListen
         b.setContentDescription(name);
         b.setScaleType(ImageView.ScaleType.CENTER);
         b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { r.run(); } });
-        row.addView(b, new LinearLayout.LayoutParams((int) (42 * dp), (int) (48 * dp)));
+        row.addView(b, new LinearLayout.LayoutParams((int) (40 * dp), (int) (48 * dp)));
     }
 
     private void choice(LinearLayout row, String name, int back, int ink, final int yes) {
@@ -326,7 +333,32 @@ public final class CompanionService extends Service implements RecognitionListen
         cp.y = above ? s.y - fp.y : fp.y + fp.height;
     }
 
-    private void newChat() { trusted = 0; stopAll(); brain.mind.newChat(); brain.changed(); hideCard(); }
+    // ---- files the user hands over; they stay with this chat until it is closed or they are taken off ----
+
+    private final List<Files.Item> files = new ArrayList<>();
+    private LinearLayout names;
+    private void attach() {
+        PickActivity.taker = new PickActivity.Taker() { public void take(List<Files.Item> l, String problem) { if (figure != null) CompanionService.this.take(l, problem); } };
+        hideCard();
+        startActivity(new Intent(this, PickActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+    private void take(List<Files.Item> l, String problem) {
+        StringBuilder b = new StringBuilder();
+        for (Files.Item f : l) if (files.size() < Files.COUNT) { files.add(f); b.append(b.length() > 0 ? ", " : "").append(f.name); } else problem = "Only " + Files.COUNT + " files fit in one chat.";
+        list();
+        if (talk != null) { if (b.length() > 0) talk.line.tell("thinking", "The user attached " + b + ". You can't see the contents yourself: delegate any question about them.", null); show(problem.isEmpty() ? "Attached: " + b : problem, false); return; }
+        type(); if (!problem.isEmpty()) show(problem, true);
+    }
+    private void list() {
+        names.removeAllViews(); names.setVisibility(files.isEmpty() ? View.GONE : View.VISIBLE);
+        for (final Files.Item f : files) {
+            TextView t = new TextView(this); t.setText(f.name + "  \u2715"); t.setContentDescription("Remove " + f.name); t.setTextColor(0xFFEEF4FF); t.setTextSize(14); t.setSingleLine(true); t.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE); t.setMaxWidth((int) (220 * dp));
+            t.setGravity(Gravity.CENTER_VERTICAL); t.setMinHeight((int) (40 * dp)); t.setPadding((int) (12 * dp), 0, (int) (12 * dp), 0); GradientDrawable g = new GradientDrawable(); g.setColor(0xFF182036); g.setCornerRadius(12 * dp); t.setBackground(g);
+            t.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { files.remove(f); list(); } });
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2); p.rightMargin = (int) (6 * dp); p.topMargin = (int) (4 * dp); names.addView(t, p);
+        }
+    }
+    private void newChat() { files.clear(); list(); trusted = 0; stopAll(); brain.mind.newChat(); brain.changed(); hideCard(); }
 
     /** Applies size and text-window changes from the settings while the crystal is up. */
     private final SharedPreferences.OnSharedPreferenceChangeListener changes = new SharedPreferences.OnSharedPreferenceChangeListener() {
@@ -1112,6 +1144,9 @@ public final class CompanionService extends Service implements RecognitionListen
         if (far == null && reach != null && prefs.actions()) { List<String> n = new ArrayList<>(); for (Reach.Device d : reach.devices) n.add(d.name); tools.devices = n.toArray(new String[0]); }
         final boolean search = provider.search && prefs.on("search", true);
         final ChatClient c = new ChatClient(provider, base);
+        final List<Files.Item> given = far == null ? new ArrayList<>(files) : new ArrayList<Files.Item>();
+        for (Files.Item f : given) f.fresh = false;
+        tools.attach(given);
         active[0] = c;
         final StringBuilder shown = new StringBuilder();
         final Speech speech = new Speech();
@@ -1120,6 +1155,7 @@ public final class CompanionService extends Service implements RecognitionListen
                 // whatever was said on another device counts here too
                 try { brain.pull().get(2500, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (java.util.concurrent.TimeoutException e) { /* go on with what is known */ }
                 c.seed(brain.mind.messages());
+                c.extra = Files.told(given, c.images);
                 final String full = c.ask(key, model, system() + (far == null ? "" : " This request comes from the user, who is at their " + far.from() + " and can't see this screen. Do it here on this phone, then report the outcome in a sentence or two. Don't ask them to look."), search, q, tools, new ChatClient.Listener() {
                     public void onText(final String d) { post(mine, new Runnable() { public void run() {
                         shown.append(d);

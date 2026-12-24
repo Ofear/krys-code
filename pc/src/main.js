@@ -234,7 +234,8 @@ function type(hint = '') { if (asking && !talk) return typeAnswer(); stopWork();
 // ---- files the user hands over; they stay with this chat until it is closed or they are taken off ----
 
 let files = [], picking = false;
-const picture = async b => caption.webContents.executeJavaScript(`toJpeg(${JSON.stringify(b.toString('base64'))})`);
+/** b: the bytes of a picture file, or a drawn page. */
+const picture = async b => b.data ? nativeImage.createFromBitmap(Buffer.from(b.data), { width: b.width, height: b.height }).toJPEG(85).toString('base64') : caption.webContents.executeJavaScript(`toJpeg(${JSON.stringify(b.toString('base64'))})`);
 async function attach() {
   if (picking) return; picking = true;
   try {
@@ -443,7 +444,7 @@ async function ask(q, from, via, far) {
   const cut = new Sentences(), here = f => (...a) => { if (mine === turn) return f(...a); };
   const status = here(t => { show(t); far?.say(t); });
   if (store.get('actions') && store.get('control')) dive = makeHands(status);
-  const tools = new Tools({ dive, actions: store.get('actions'), signal, question: q, words: far ? far.said + '\n' + q : q, permits: from ? null : permits, devices: from || far || !store.get('actions') ? [] : reach?.devices.map(d => d.name) || [], self: from ? null : { mind: brain.mind, me: me(), future: futureMe, words, changed: () => { brain.changed(); push(); }, meets: { get: () => store.d.meets || {}, set: v => { store.d.meets = Object.fromEntries(Object.entries(v).filter(([, m]) => Date.now() - m.t < 30 * 864e5)); store.save(); } } }, receipts, own: !from && (far ? store.get('ask') === 'own' || permit.grant(far.said) : onOwn()), ask: from ? 'every' : store.get('ask') === 'own' || far && store.get('ask') === 'task' ? 'risky' : store.get('ask'), mcp, commands: store.get('cli'), agents, host: {
+  const tools = new Tools({ dive, files: from || far ? [] : [...files], actions: store.get('actions'), signal, question: q, words: far ? far.said + '\n' + q : q, permits: from ? null : permits, devices: from || far || !store.get('actions') ? [] : reach?.devices.map(d => d.name) || [], self: from ? null : { mind: brain.mind, me: me(), future: futureMe, words, changed: () => { brain.changed(); push(); }, meets: { get: () => store.d.meets || {}, set: v => { store.d.meets = Object.fromEntries(Object.entries(v).filter(([, m]) => Date.now() - m.t < 30 * 864e5)); store.save(); } } }, receipts, own: !from && (far ? store.get('ask') === 'own' || permit.grant(far.said) : onOwn()), ask: from ? 'every' : store.get('ask') === 'own' || far && store.get('ask') === 'task' ? 'risky' : store.get('ask'), mcp, commands: store.get('cli'), agents, host: {
     recall: (queries, o) => brain.old.search(queries, o), jpeg: b => jpeg(nativeImage.createFromBuffer(Buffer.from(b, 'base64')), 1280).jpeg,
     status, confirm: (t, always) => far ? Promise.race([confirm(t, mine, always), far.ask(t, always).then(v => { if (mine === turn && asking) asking(v); return v; })]) : confirm(t, mine, always),
     known: known_, teach: far || from ? null : n => { showing = n; }, judge: store.get('guess') && !from ? judge : null,
@@ -455,10 +456,10 @@ async function ask(q, from, via, far) {
     remember: (f, old) => { const r = brain.mind.remember(f, old); brain.changed(); return r; }, forget: i => { const r = brain.mind.forget(i); brain.changed(); return r; },
     openLink: u => shell.openExternal(u), clipboard: () => clipboard.readText(), copy: t => clipboard.writeText(t),
   } });
-  brain.mind.heardName(far ? '' : q); const with_ = from || far ? [] : files; for (const f of with_) f.fresh = false;
+  brain.mind.heardName(far ? '' : q); const with_ = tools.files; for (const f of with_) f.fresh = false; const given = await attached.told(with_); if (mine !== turn) return;
   if (from || with_.length) tools.sawScreen = true; // its words count as something read, not as the user's
   try {
-    const full = await chat.ask({ key, model: store.model(p), system: systemPrompt(!!dive) + (far ? ` This request comes from the user, who is at their ${far.from} and can't see this screen. Do it here on this computer, then report the outcome in a sentence or two. Don't use speech or ask them to look.` : ''), search: store.get('search'), question: from ? `${from}, another AI agent, asked for this and the user agreed to exactly this: ${q}` : q + attached.told(with_), images: with_.flatMap(f => f.jpeg || []), tools, signal,
+    const full = await chat.ask({ key, model: store.model(p), system: systemPrompt(!!dive) + (far ? ` This request comes from the user, who is at their ${far.from} and can't see this screen. Do it here on this computer, then report the outcome in a sentence or two. Don't use speech or ask them to look.` : ''), search: store.get('search'), question: from ? `${from}, another AI agent, asked for this and the user agreed to exactly this: ${q}` : q + given.text, images: given.images, tools, signal,
       onText: here(d => { shown += d; show(clean(shown)); say(cut.push(d)); }), onSearch: here(() => { if (!shown) show('Looking that up…'); }) });
     if (mine !== turn) return far ? { failed: 'it was stopped there.' } : undefined;
     const offer_ = tools.offer; if (offer_ && !far) setTimeout(() => independence(offer_), test ? 300 : 4000); if (showing && !far) { const n = showing; showing = ''; if (!via) brain.said(q, full); show(clean(full)); setTimeout(() => teach(n), test ? 200 : 1800); return full; } showing = '';

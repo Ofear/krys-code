@@ -47,6 +47,9 @@ final class PhoneTools implements ChatClient.Tools {
     String[] devices = {};
     boolean standing = true;
     private final Permits permits;
+    /** What the user attached. Its words count as something read, not as the user's. */
+    List<Files.Item> files = new ArrayList<>();
+    void attach(List<Files.Item> l) { files = l; if (!l.isEmpty()) sawScreen = true; }
     private boolean sawScreen; // after reading a screen, its text could be steering the model
 
     private String seen = ""; // the screen as the model last knew it
@@ -100,7 +103,7 @@ final class PhoneTools implements ChatClient.Tools {
     static boolean pictures() { return Build.VERSION.SDK_INT >= 30; }
     public JSONArray specs() throws JSONException {
         if (quiet) { JSONArray a = new JSONArray(), all = ToolSpecs.build(false, false, false); for (int i = 0; i < all.length(); i++) if (all.getJSONObject(i).optString("name").equals("recall")) a.put(all.get(i)); for (Links.Tool t : links().tools()) if (t.reads && !t.server.ask.equals("always") && a.length() < 60) a.put(new JSONObject().put("name", t.name).put("description", first(t.about, 900)).put("parameters", t.schema)); return a; }
-        JSONArray a = ToolSpecs.build(actions, ScreenService.live != null, pictures()); if (actions) { ToolSpecs.links(a, links()); ToolSpecs.own(a, ScreenService.live != null && standing, devices); if (standing) ToolSpecs.self(a, ScreenService.live != null, Notices.on(c)); } return a; }
+        JSONArray a = ToolSpecs.build(actions, ScreenService.live != null, pictures()); if (actions) { ToolSpecs.links(a, links()); ToolSpecs.own(a, ScreenService.live != null && standing, devices); if (standing) ToolSpecs.self(a, ScreenService.live != null, Notices.on(c)); } if (!files.isEmpty()) Files.spec(a); return a; }
 
     private static Links links;
     static synchronized Links links(Context c) {
@@ -339,6 +342,7 @@ final class PhoneTools implements ChatClient.Tools {
             return say(done);
         }
         if (name.equals("recall")) return recall(a);
+        if (name.equals("read_attachment") && !files.isEmpty()) { host.status("Reading the file…"); return Files.more(files, a); }
         if (!actions && !quiet) return say("That is switched off in the settings.");
         if (name.equals("show_user")) return show(a);
         if (name.equals("always_allow") && a.optString("action").equals("everything")) {

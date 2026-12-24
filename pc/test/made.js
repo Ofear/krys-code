@@ -14,3 +14,6 @@ module.exports = () => {
   return [{ name: 'report.pdf', data: pdf_() }, { name: 'letter.docx', data: fs.readFileSync(d + '/a.docx') }, { name: 'הערות.txt', data: Buffer.from('שלום מהקובץ') }, { name: 'gem.png', data: fs.readFileSync(__dirname + '/../ui/icon-192.png') }];
 };
 module.exports.pdf = pdf_;
+/** Two scanned pages (fax compression, no text inside): "Scanned invoice 9921" and a second page. */
+module.exports.scan = () => fs.readFileSync(__dirname + '/scan.pdf');
+module.exports.long = () => Buffer.from(Array.from({ length: 9000 }, (_, i) => `Line ${i} of the log.`).join('\n') + '\nThe gate opens at 05:42.\n' + 'x '.repeat(500));

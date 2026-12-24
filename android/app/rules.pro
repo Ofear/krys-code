@@ -1,2 +1,6 @@
 -keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
 -keepattributes SourceFile,LineNumberTable
+-keep class com.tom_roush.** { *; }
+-dontwarn com.gemalto.jp2.**
+-dontwarn com.tom_roush.**
+-dontwarn org.bouncycastle.**
