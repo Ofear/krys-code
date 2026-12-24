@@ -331,6 +331,7 @@ public final class CompanionService extends Service implements RecognitionListen
         boolean above = fp.y + fp.height / 2 > s.y / 2;
         cp.gravity = Gravity.LEFT | (above ? Gravity.BOTTOM : Gravity.TOP);
         cp.y = above ? s.y - fp.y : fp.y + fp.height;
+        if (cp.softInputMode != 0) { cp.gravity = Gravity.LEFT | Gravity.TOP; cp.y = (int) (s.y * .06f); } // the keyboard covers the lower half, and would cover the buttons and file names too
     }
 
     // ---- files the user hands over; they stay with this chat until it is closed or they are taken off ----
@@ -402,7 +403,7 @@ public final class CompanionService extends Service implements RecognitionListen
                 dropCard();
                 try { wm.addView(card, cp); cardShown = true; } catch (RuntimeException again) { buildCard(); if (figure != null) placeCard(); main.post(new Runnable() { public void run() { show(text, typing); } }); return; }
             }
-        } else if (changed) moveCard();
+        } else if (changed) { placeCard(); moveCard(); }
     }
     private ScreenService cardHost;
     private WindowManager cardWm() { return cardHost != null ? (WindowManager) cardHost.getSystemService(WINDOW_SERVICE) : wm; }

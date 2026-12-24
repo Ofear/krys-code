@@ -93,8 +93,17 @@ public class PickActivity extends Activity {
             com.tom_roush.pdfbox.text.PDFTextStripper s = new com.tom_roush.pdfbox.text.PDFTextStripper(); s.setSortByPosition(true);
             for (int i = 1; i <= p.getNumberOfPages(); i++) { s.setStartPage(i); s.setEndPage(i); String t = ""; try { t = s.getText(p).trim(); } catch (IOException | RuntimeException e) { /* it can still be looked at */ } pages.add(t); }
         } catch (com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException e) { throw new IOException(name + " is locked with a password."); }
-        catch (IOException | RuntimeException e) { throw new IOException(name + " can't be read. It may be damaged."); }
+        catch (IOException | RuntimeException e) { // its text can't be had, but the phone may still be able to draw it
+            pages.clear(); int n = count(app, d); if (n == 0) throw new IOException(name + " can't be read. It may be damaged."); for (int i = 0; i < n; i++) pages.add("");
+        }
         return Files.Item.pdf(name, pages, new Files.Look() { public String page(int n) { return draw(app, d, n); } });
+    }
+    private static int count(Context c, byte[] d) {
+        File f = null;
+        try {
+            f = File.createTempFile("page", ".pdf", c.getCacheDir()); try (FileOutputStream o = new FileOutputStream(f)) { o.write(d); }
+            try (ParcelFileDescriptor p = ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY); PdfRenderer r = new PdfRenderer(p)) { return r.getPageCount(); }
+        } catch (IOException | RuntimeException e) { return 0; } finally { if (f != null) f.delete(); }
     }
     private static String draw(Context c, byte[] d, int n) {
         File f = null;

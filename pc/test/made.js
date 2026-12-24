@@ -2,7 +2,7 @@
 const { execFileSync } = require('node:child_process'), fs = require('node:fs');
 const pdf_ = () => {
   const text = 'BT /F1 24 Tf 60 700 Td (The code is 4417) Tj ET', o = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>', `<</Length ${text.length}>>stream\n${text}\nendstream`, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];
-  let pdf = '%PDF-1.4\n'; const at = o.map((x, i) => { const n = pdf.length; pdf += `${i + 1} 0 obj${x}endobj\n`; return n; }), x = pdf.length; pdf += `xref\n0 6\n0000000000 65535 f \n${at.map(n => String(n).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;
+  let pdf = '%PDF-1.4\n'; const at = o.map((x, i) => { const n = pdf.length; pdf += `${i + 1} 0 obj${x}\nendobj\n`; return n; }), x = pdf.length; pdf += `xref\n0 6\n0000000000 65535 f \n${at.map(n => String(n).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;
   return Buffer.from(pdf, 'latin1');
 };
 module.exports = () => {
