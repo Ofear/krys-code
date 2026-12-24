@@ -17,6 +17,10 @@ jobs:
       - shell: bash
         env: { GH_TOKEN: '${{ github.token }}', KRYS_GOOGLE: '${{ secrets.KRYS_GOOGLE }}' }
         run: bash ci/pc.sh
+      - name: Add the tested Mac app to the release
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: V=v$(node -p "require('./pc/package.json').version"); gh release upload "$V" pc/dist/Krys-mac-*.dmg pc/dist/Krys-mac-*.zip pc/dist/latest-mac.yml --clobber -R "$GITHUB_REPOSITORY"; gh release edit "$V" --notes-file ci/notes.md -R "$GITHUB_REPOSITORY"
       - uses: actions/upload-artifact@v4
         with: { name: 'mac', path: "pc/dist/Krys-*\npc/dist/latest*.yml", retention-days: 5 }
       - name: Keep the results
