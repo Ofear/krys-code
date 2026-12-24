@@ -92,7 +92,7 @@ public final class CompanionService extends Service implements RecognitionListen
         if (BuildConfig.DEBUG && i != null && "YES".equals(i.getAction())) { reply.add(1); return START_NOT_STICKY; }
         if (i != null && "TEACH".equals(i.getAction())) { if (figure != null) { if (ScreenService.live == null) fail("Turn on screen access first, under Abilities."); else teach(i.getStringExtra("name")); } return START_NOT_STICKY; }
         if (i != null && TICK.equals(i.getAction())) { if (figure != null) tick(); return START_NOT_STICKY; }
-        if (BuildConfig.DEBUG && i != null && "TEST".equals(i.getAction())) { if (i.hasExtra("shift")) shift = i.getLongExtra("shift", 0); if (i.hasExtra("away")) awayTest = i.getBooleanExtra("away", false) ? 1 : 0; if (i.hasExtra("tap")) tap(); else tick(); return START_NOT_STICKY; }
+        if (BuildConfig.DEBUG && i != null && "TEST".equals(i.getAction())) { if (i.hasExtra("hide")) { hideCard(); return START_NOT_STICKY; } if (i.hasExtra("shift")) shift = i.getLongExtra("shift", 0); if (i.hasExtra("away")) awayTest = i.getBooleanExtra("away", false) ? 1 : 0; if (i.hasExtra("tap")) tap(); else tick(); return START_NOT_STICKY; }
         if (i != null && STOP.equals(i.getAction())) stopSelf();
         else if (i != null && NEW.equals(i.getAction()) && figure != null) newChat();
         else if (i != null && SHOW.equals(i.getAction()) && figure != null) comeBack();
