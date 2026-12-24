@@ -30,7 +30,7 @@ public class VoiceTest {
     mode="fail2";s=new S();v=new RealtimeVoice(u,"key","marin","",s);v.start();v.say("A");v.say("B");v.say("C");v.finish();v.join(5000);ok(s.log.toString().equals("[a60001/37, end, fail no quota [B, C]]"),"failure hands the rest to the phone: "+s.log);
     mode="drop";s=new S();v=new RealtimeVoice(u,"key","marin","",s);v.start();v.say("A");v.say("B");v.finish();v.join(5000);ok(s.log.toString().equals("[a60001/37, end, a60001/74, end]"),"reconnects after a dropped line: "+s.log);
     mode="401";s=new S();v=new RealtimeVoice(u,"key","marin","",s);v.start();v.say("A");v.join(5000);ok(s.log.toString().equals("[fail bad key [A]]"),"refused key: "+s.log);
-    mode="hang";s=new S();v=new RealtimeVoice(u,"key","marin","",s);v.start();v.say("A");Thread.sleep(600);v.cancel();v.join(1500);ok(!v.isAlive()&&s.log.size()==1,"stop is immediate and silent");
+    mode="hang";s=new S();v=new RealtimeVoice(u,"key","marin","",s);v.start();v.say("A");Thread.sleep(600);v.cancel();v.join(1500);ok(!v.isAlive()&&s.log.size()==1,"stop is immediate and silent: "+v.isAlive()+" "+s.log);
     boolean r=false;try{new WebSocket("ws://example.com/","k");}catch(IOException e){r=e.getMessage().contains("secure");}ok(r,"never sends a key unencrypted");
     Echo e=new Echo();byte[] p=new byte[96000];new Random(1).nextBytes(p);double in=0,out=0;for(int i=0;i<p.length;i+=2){int q=(p[i]&255)|p[i+1]<<8;in+=(double)q*q;}e.apply(p);for(int i=0;i<p.length;i+=2){int q=(p[i]&255)|p[i+1]<<8;out+=(double)q*q;}double g=Math.sqrt(out/in);ok(g>.6&&g<1.1,"futuristic effect keeps its loudness: "+Math.round(g*100)+"%");
     System.exit(bad);}

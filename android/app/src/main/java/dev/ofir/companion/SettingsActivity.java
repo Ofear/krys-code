@@ -113,11 +113,13 @@ public final class SettingsActivity extends Activity {
                     if (name.equals("checkLook")) { reply(id, android.util.Base64.encodeToString(s.shot(), android.util.Base64.NO_WRAP), null); return; }
                     int x = a.getInt(0), y = a.getInt(1);
                     if (name.equals("checkTap")) { reply(id, s.tapShot(x, y), null); return; }
-                    android.view.accessibility.AccessibilityNodeInfo n = s.at(s.px(x), s.px(y));
-                    for (int i = 0; i < 12 && (n == null || !n.isEditable()); i++) { Thread.sleep(300); n = s.at(s.px(x), s.px(y)); } // a web page takes a moment to describe itself
-                    String found = n == null ? "nothing" : n.getClassName() + " " + n.getViewIdResourceName();
-                    if (n == null || !n.isEditable()) { s.tapShot(x, y); Thread.sleep(900); android.view.accessibility.AccessibilityNodeInfo f = s.focused(); if (f != null) { found += ", focus " + f.getClassName(); if (f.isEditable()) n = f; } }
-                    reply(id, n == null || !n.isEditable() ? "It can see the field but can't get hold of it. (" + found + ")" + (BuildConfig.DEBUG ? " SEES " + s.describe() : "") : s.fill(n, a.getString(2)) ? "" : "The field didn't accept the text.", null);
+                    // the same way a real request does it: read the screen, take the field by its number, fill it, and look at what it says now
+                    s.tapShot(x, y);
+                    android.view.accessibility.AccessibilityNodeInfo n = null;
+                    String seen = "";
+                    for (int i = 0; i < 20 && n == null; i++) { Thread.sleep(300); seen = s.describe(); n = s.field(); } // a web page takes a moment to describe itself
+                    if (n == null) { reply(id, "It can see the field but can't get hold of it." + (BuildConfig.DEBUG ? " SEES " + seen : ""), null); return; }
+                    reply(id, s.fill(n, a.getString(2)) ? "" : "The field didn't accept the text.", null);
                 } catch (Exception e) { reply(id, null, String.valueOf(e.getMessage())); }
             } }).start(); return;
             case "google": {

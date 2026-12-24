@@ -115,6 +115,12 @@ public final class ScreenService extends AccessibilityService {
         for (int i = 0; i < n.getChildCount(); i++) walk(n.getChild(i), b, depth + 1);
     }
 
+    /** The first text field of the latest reading, the one with the cursor if there is one. */
+    synchronized AccessibilityNodeInfo field() {
+        AccessibilityNodeInfo first = null;
+        for (AccessibilityNodeInfo n : items) if (n.isEditable() && !n.isPassword()) { if (n.isFocused()) return n; if (first == null) first = n; }
+        return first;
+    }
     /** The control with this number from the latest reading, or null if it is gone. */
     synchronized AccessibilityNodeInfo item(int id) {
         if (id < 1 || id > items.size()) return null;
