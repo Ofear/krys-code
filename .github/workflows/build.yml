@@ -72,17 +72,3 @@ jobs:
         run: |
           D=$(mktemp -d); cp -r results/. "$D"; cd "$D"; git init -q -b results-linux; git config user.name krys; git config user.email krys@users.noreply.github.com; git add -A; git commit -qm Results
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" results-linux
-  release:
-    needs: [phone, windows, linux]
-    runs-on: ubuntu-latest
-    env: { GH_TOKEN: '${{ github.token }}', READY: '${{ secrets.KRYS_GOOGLE != '' }}' }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { path: files, merge-multiple: true }
-      - run: |
-          if [ -f inbox/source.tgz ]; then rm -rf android pc ci; tar xzf inbox/source.tgz; fi
-          V=v$(node -p "require('./pc/package.json').version"); ls -la files
-          [ "$READY" = true ] || { echo "The Google key is not in the repository secrets yet, so nothing is published."; exit 0; }
-          gh release view "$V" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && { echo "$V is already out."; exit 0; }
-          gh release create "$V" files/* -R "$GITHUB_REPOSITORY" --draft --title "Krys ${V#v}" --notes-file ci/notes.md
