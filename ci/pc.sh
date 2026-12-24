@@ -7,4 +7,4 @@ if [ "$OS" = Windows_NT ]; then T=--win; else T="--linux ${PC_TARGETS:-}"; fi
 npx electron-builder $T --x64 --publish never > "$R/build.txt" 2>&1 || { tail -30 "$R/build.txt"; exit 1; }
 npx electron-builder $T --x64 --publish never -c.extraMetadata.version=99.0.0 -c.directories.output=next >> "$R/build.txt" 2>&1 || exit 1
 ls -la dist next | grep -iE "krys|yml" | tee "$R/files.txt"
-if [ "$OS" = Windows_NT ]; then node ../ci/pc.js "$R"; else sudo apt-get install -y openbox imagemagick libfuse2t64 >/dev/null 2>&1; xvfb-run -a -s "-screen 0 1280x860x24" dbus-run-session bash -c "openbox & sleep 1; node ../ci/pc.js '$R'"; fi
+if [ "$OS" = Windows_NT ]; then timeout 400 node ../ci/probe.js "$R" bin/win/deskdive.exe; node ../ci/pc.js "$R"; else sudo apt-get install -y openbox imagemagick libfuse2t64 >/dev/null 2>&1; xvfb-run -a -s "-screen 0 1280x860x24" dbus-run-session bash -c "openbox & sleep 1; node ../ci/pc.js '$R'"; fi
