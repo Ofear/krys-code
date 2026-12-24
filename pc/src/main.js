@@ -3,6 +3,10 @@ const { dialog, app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, globalShor
 const path = require('node:path'), fs = require('node:fs'), { spawn, execFile } = require('node:child_process');
 const linux = process.platform === 'linux', test = !app.isPackaged && process.env.COMPANION_TEST;
 
+// Started by the Claude app to pass questions on: no window, no screen, just the link to the Krys that is already open.
+if (process.argv.includes('--ask-krys')) {
+  app.setPath('userData', path.join(require('node:os').tmpdir(), 'krys-ask-' + process.pid)); app.disableHardwareAcceleration(); process.stdin.on('end', () => app.exit(0)); import('./ask-krys.mjs').catch(e => { console.error(e.message); app.exit(1); });
+} else
 // Wayland doesn't let apps place themselves or stay on top, so the crystal runs through XWayland there.
 if (linux && process.env.WAYLAND_DISPLAY && process.env.DISPLAY && !process.argv.some(a => a.startsWith('--ozone-platform'))) {
   spawn(process.env.APPIMAGE || process.execPath, [...process.argv.slice(1), '--ozone-platform=x11'], { detached: true, stdio: 'ignore' }).unref();
@@ -459,7 +463,8 @@ const googleBase = () => test ? process.env.COMPANION_TEST_GIST : undefined;
 const claudeFile = () => path.join(app.getPath('appData'), 'Claude', 'claude_desktop_config.json');
 function helperConfig() {
   const f = path.join(app.getPath('userData'), 'ask-krys.mjs'); fs.writeFileSync(f, fs.readFileSync(path.join(__dirname, 'ask-krys.mjs')));
-  return { command: process.env.APPIMAGE || process.execPath, args: [f], env: { ELECTRON_RUN_AS_NODE: '1', KRYS_DOOR: path.join(app.getPath('userData'), 'door.json') } };
+  const KRYS_DOOR = path.join(app.getPath('userData'), 'door.json'); // an AppImage puts its own flags in front, which plain Node refuses, so there Krys itself answers, without a screen
+  return process.env.APPIMAGE ? { command: process.env.APPIMAGE, args: ['--ozone-platform=headless', '--ask-krys'], env: { KRYS_DOOR } } : { command: process.execPath, args: [f], env: { ELECTRON_RUN_AS_NODE: '1', KRYS_DOOR } };
 }
 function helper(on) {
   openDoor(); const f = claudeFile(); let j = {}; try { j = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') { store.set('helper', false); openDoor(); throw new Error("Claude's settings file can't be read, so Krys left it alone."); } }
