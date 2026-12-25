@@ -19,7 +19,7 @@ const second = [
   T('what_i_did', 'List what you did on this device lately, with ids for undo.'),
   T('undo', 'Take back something you did. Without an id, the last thing that can be taken back.', { id: s('Its id') }),
   T('teach_me', 'Only when the user wants to show you how to do something. You then watch the screen until they click the crystal, and keep the steps as a routine.', { name: s('A short name for the routine') }, ['name']),
-], WRITES = new Set(['note_promise', 'note_decision', 'decision_outcome', 'watch_for', 'do_tonight', 'done_with']), QUIET = new Set(['recall', 'run_command', 'find_tools', 'use_tool']);
+], WRITES = new Set(['note_promise', 'note_decision', 'decision_outcome', 'watch_for', 'do_tonight', 'done_with', 'change_routine', 'use_idea']), HANDS = new Set(['click', 'drag', 'type_text', 'press_keys']), QUIET = new Set(['recall', 'run_command', 'find_tools', 'use_tool']);
 function specs(hands, actions = true) {
   if (!actions) return memory;
   const list = [
@@ -45,14 +45,16 @@ function specs(hands, actions = true) {
   return list;
 }
 
+/** An idea about itself is only taken up on the user's own words. */
+const AGREES = /\b(?:yes|yeah|yep|ok(?:ay)?|sure|use it|do it|go ahead|drop it|no|agreed)\b|כן|בסדר|אוקיי|תשתמש|לך על זה|מאשר|לא|תוותר/i;
 /** Runs the model's requests for one question. host: { confirm, status, hideForLook, letThrough, hide, timer, openLink, clipboard, copy } */
 class Tools {
-  constructor({ dive, host, ask = 'task', signal, question = '', actions = true, mcp = null, commands = 'off', agents = [], permits = null, words = question, devices = [], self = null, receipts = null, quiet = false, own = false, files = [] }) {
-    Object.assign(this, { dive, host, ask, signal, question, commands, agents, permits, words, devices, self, receipts, quiet, own, files });
+  constructor({ dive, host, ask = 'task', signal, question = '', actions = true, mcp = null, commands = 'off', agents = [], permits = null, words = question, devices = [], self = null, receipts = null, quiet = false, own = false, files = [], better = null }) {
+    Object.assign(this, { dive, host, ask, signal, question, commands, agents, permits, words, devices, self, receipts, quiet, own, files, better }); if (self && better) self.better = better;
     this.specs = specs(!!dive, actions); if (actions && permits && dive) this.specs.push(standing);
     if (actions && host.show) this.specs.push(T('show_user', 'Show the user a picture or a video next to you: from the web, from a file, or this screen. Use it whenever they ask to see something, such as a place, a person, a product or a clip. For the web, first search, then give an address you really found: a direct picture or video file, a YouTube link, or a page whose main picture fits. Never invent one. For a screenshot of another device, use use_device and ask it to show its screen.', { source: s('https address, full file path, or the word screen for a screenshot of this device'), title: s('A short caption') }, ['source']));
     if (files.length) this.specs.push(T('read_attachment', 'Read more of a file the user attached: search it with find, read on with from, or look at one page of a PDF as a picture with page. Give one of the three.', { file: s('Its name'), find: s('Words to look for'), from: i('The character to start at'), page: i('Page number, from 1') }, ['file']));
-    if (devices.length) this.specs.push(T('use_device', `Do something on another of the user's own devices: ${devices.join(', ')}. The Krys there sees its screen, uses its apps and reports back. Use it whenever they ask for something on that device.`, { device: { type: 'string', enum: devices, description: 'Which one' }, task: s('The whole request in plain words, with every detail needed; it knows nothing of this conversation') }, ['device', 'task'])); this.extra = actions && mcp ? mcp.specs() : []; this.okay = new Set();
+    if (devices.length) this.specs.push(T('use_device', `Do something on another of the user's own devices: ${devices.join(', ')}. The Krys there sees its screen, uses its apps and reports back. Use it whenever they ask for something on that device.`, { device: { type: 'string', enum: devices, description: 'Which one' }, task: s('The whole request in plain words, with every detail needed; it knows nothing of this conversation') }, ['device', 'task'])); this.extra = actions && mcp ? mcp.specs() : []; this.okay = new Set(); this.id = require('node:crypto').randomBytes(5).toString('hex');
     if (actions && commands !== 'off') this.specs.push(T('run_command', `Run a ${process.platform === 'win32' ? 'PowerShell' : 'bash'} command on the user's computer and read what it prints. Any installed program works. The user sees the exact command. Nothing can be typed into it while it runs.`, { command: s('The whole command'), why: s('What it does, in a few plain words'), folder: s('Where to run it; the home folder if left out') }, ['command', 'why']));
     if (actions && agents.length) this.specs.push(T('ask_agent', 'Ask another AI agent and wait for its reply. Send only what it needs. Agents: ' + agents.map(a => `${a.name}${a.about ? ` (${a.about.slice(0, 160)})` : ''}`).join('; '), { agent: { type: 'string', enum: agents.map(a => a.name), description: 'Which one' }, message: s('What to say to it') }, ['agent', 'message']));
     if (self) this.specs.push(...second.filter(t => (t.name !== 'teach_me' || dive && host.teach) && (receipts || !/^(undo|what_i_did)$/.test(t.name))));
@@ -65,8 +67,9 @@ class Tools {
 
   async run(name, a) {
     try {
-      a ||= {}; const back = await this.before(name, a), r = await this.act(name, a), out = typeof r === 'string' ? { text: r } : r;
-      if (this.receipts && !/^(NOT done|The user said no|The user has to|That (didn't|kind|is|can't)|There (is|was) no|Say |Look before|It FAILED|YOU CANNOT|Passwords|No )/i.test(out.text)) { const w = this.told(name, a); if (w) this.receipts.add(w, { back: typeof back === 'function' ? back(out) : back, asked: this.how || '', q: this.words }); } this.how = '';
+      a ||= {}; const back = await this.before(name, a); if (HANDS.has(name)) this.shots ||= { before: this.dive?.view?.jpeg };
+      const r = await this.act(name, a), out = typeof r === 'string' ? { text: r } : r; this.better?.tool(name, out.text, this.words); if (out.jpeg && this.shots) this.shots.after = out.jpeg;
+      if (this.receipts && !/^(NOT done|The user said no|The user has to|That (didn't|kind|is|can't)|There (is|was) no|Say |Look before|It FAILED|YOU CANNOT|Passwords|No )/i.test(out.text)) { const w = this.told(name, a); if (w) this.receipts.add(w, { back: typeof back === 'function' ? back(out) : back, asked: this.how || '', q: this.words, run: HANDS.has(name) ? this.id : '' }); } this.how = '';
       return out;
     }
     catch (e) { if (this.signal?.aborted) throw e; return { text: "That didn't work: " + e.message }; }
@@ -90,6 +93,7 @@ class Tools {
       case 'volume': return a.level !== undefined ? `Set the volume to ${a.level}%` : `Changed the volume by ${a.change}%`; case 'brightness': return `Set the brightness to ${a.level}%`; case 'media': return `Pressed ${a.action} on what was playing`; case 'open_app': return `Opened ${c(a.name)}`; case 'open_link': return `Opened ${c(a.url, 160)}`; case 'set_timer': return `Started a timer${a.label ? `: ${c(a.label)}` : ''}`; case 'show_user': return `Showed you ${c(a.title || a.source, 120)}`; case 'copy_text': return `Copied “${c(a.text, 60)}”`;
       case 'click': return `Clicked “${c(a.what)}”${app}`; case 'drag': return `Dragged ${c(a.what)}${app}`; case 'type_text': return `Typed “${c(a.text, 120)}”${app}`; case 'press_keys': return `Pressed ${this.keys(a).join('+')}${app}`; case 'run_command': return cli.reads(String(a.command || '')) ? '' : `Ran ${c(a.command, 200)}`;
       case 'remember': return `Remembered: ${c(a.fact, 160)}`; case 'forget': return 'Forgot something it remembered'; case 'note_promise': return `Kept your promise: ${c(a.what, 140)}`; case 'note_decision': return `Kept your decision: ${c(a.what, 140)}`; case 'watch_for': return `Started watching for: ${c(a.what, 140)}`; case 'do_tonight': return `Put on tonight's list: ${c(a.task, 140)}`; case 'done_with': return 'Took something off your lists';
+      case 'change_routine': return `Brought the routine “${c(a.name)}” up to date: ${c(a.why, 120)}`; case 'use_idea': return a.yes === true ? 'Took up a new way of working' : 'Dropped an idea for getting better';
       case 'use_device': return `Asked your ${c(a.device)}: ${c(a.task, 140)}`; case 'ask_agent': return `Wrote to ${c(a.agent)}: ${c(a.message, 140)}`; case 'always_allow': return `Was allowed to act without asking: ${c(a.action)}${app}`;
     }
     const t = this.extra.find(x => x.name === (name === 'use_tool' ? a.name : name)); return t && t.tool.annotations?.readOnlyHint !== true ? `Used ${t.server.name}: ${t.tool.title || t.tool.name}` : '';
@@ -108,6 +112,7 @@ class Tools {
     if (!this.specs.some(t => t.name === name)) return 'That is switched off in the settings.';
     if (this.quiet && name === 'run_command' && !cli.reads(String(a.command || ''))) return 'Nobody is there to allow that now. Only looking is possible.';
     if (this.self) {
+      if (name === 'use_idea' && (this.sawScreen || !AGREES.test(this.words)) && !await this.host.confirm(`${a.yes === true ? 'Use' : 'Drop'} this idea for getting better? “${this.self.mind.item(a.id)?.title || a.id}”`)) return 'The user said no.';
       if (WRITES.has(name) && this.sawScreen && !this.own && !await this.host.confirm(`${this.told(name, a) || 'Change your lists'}?`)) return 'The user said no.';
       const done = await life.run(name, a, this.self); if (done !== undefined) { if (WRITES.has(name)) this.self.changed(); return done; }
       if (name === 'what_i_did') { const l = this.receipts.view().slice(0, 25); return l.length ? l.map(x => `[${x.id}] ${life.day(x.t)}: ${x.what}${x.undone ? ' (undone)' : x.can ? ' (can be undone)' : ''}`).join('\n') : 'Nothing yet.'; }

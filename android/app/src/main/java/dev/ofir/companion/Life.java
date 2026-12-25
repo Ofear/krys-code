@@ -7,9 +7,9 @@ import org.json.*;
 
 /** The tools and rules behind promises, decisions, routines and standing tasks. The same as life.js. Everything is kept in the shared mind, so it is the same on every device. */
 public final class Life {
-    static final Set<String> WRITES = new HashSet<>(Arrays.asList("note_promise", "note_decision", "decision_outcome", "watch_for", "do_tonight", "done_with"));
-    static final Set<String> NAMES = new HashSet<>(Arrays.asList("note_promise", "note_decision", "decision_outcome", "watch_for", "do_tonight", "done_with", "use_routine", "ask_future_me", "brief_me"));
-    static final String[] KINDS = {"promise", "watch", "night", "routine", "decision"};
+    static final Set<String> WRITES = new HashSet<>(Arrays.asList("note_promise", "note_decision", "decision_outcome", "watch_for", "do_tonight", "done_with", "change_routine", "use_idea", "note_slip"));
+    static final Set<String> NAMES = new HashSet<>(Arrays.asList("note_promise", "note_decision", "decision_outcome", "watch_for", "do_tonight", "done_with", "use_routine", "ask_future_me", "brief_me", "change_routine", "use_idea", "note_slip"));
+    static final String[] KINDS = {"promise", "watch", "night", "routine", "decision", "idea", "slip"};
     public interface Future { String ask(String question) throws Exception; }
 
     static long when(String s, long other) {
@@ -81,8 +81,19 @@ public final class Life {
                 List<String> names = new ArrayList<>();
                 for (JSONObject r : mind.items("routine")) { String n = r.optString("name").toLowerCase(Locale.ROOT); names.add(r.optString("name")); if (n.equals(w) || x == null && !w.isEmpty() && (n.contains(w) || w.contains(n))) x = r; }
                 if (x == null) return "There is no routine by that name. Routines: " + (names.isEmpty() ? "none" : String.join(", ", names));
-                return "The user taught you this on their " + x.optString("on") + ". Do the same, adapting to what is on the screen and to what they ask for now. Steps that send, pay or delete still ask them.\n" + x.optString("steps");
+                return "The user taught you this on their " + x.optString("on") + ". Do the same, adapting to what is on the screen and to what they ask for now. Steps that send, pay or delete still ask them. If a step no longer fits, find the new way, check that it worked, and then use change_routine.\n" + x.optString("steps");
             }
+            case "change_routine": {
+                String w = a.optString("name").trim(), steps = a.optString("steps").trim();
+                for (JSONObject x : mind.items("routine")) if (x.optString("name").equalsIgnoreCase(w)) {
+                    if (steps.length() < 10 || a.optString("why").trim().isEmpty()) return "Give all the steps, and what had changed.";
+                    mind.change(x.optString("id"), "was", x.optString("steps"), "steps", cut(steps, 6000), "fixed", System.currentTimeMillis(), "whyFixed", cut(a.optString("why"), 200));
+                    return "The routine is up to date. Tell the user in one sentence what had changed.";
+                }
+                return "There is no routine by that name.";
+            }
+            case "note_slip": Slips.add(mind, "gave up", what, ""); return "Noted. Now tell the user plainly what did not work.";
+            case "use_idea": return Slips.answer(mind, a.optString("id").trim(), a.optBoolean("yes"));
             case "ask_future_me": return "The user, a year from now, says:\n" + future.ask(a.optString("question").trim());
             case "brief_me": {
                 String p = a.optString("person").trim();
@@ -118,7 +129,7 @@ public final class Life {
         add(b, "On the list for tonight:", n, 20);
         add(b, "Routines the user taught you (get the steps with use_routine):", mind.items("routine"), 60);
         add(b, "Their latest decisions:", newest(mind.items("decision")), 12);
-        return b.toString();
+        return b.append(Slips.prompt(mind)).toString();
     }
     public static List<String> search(Mind mind, List<String> queries) {
         Set<String> w = new HashSet<>();

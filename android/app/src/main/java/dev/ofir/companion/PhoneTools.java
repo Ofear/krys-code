@@ -203,6 +203,7 @@ final class PhoneTools implements ChatClient.Tools {
             how = "";
             Object was = before(name);
             ChatClient.Result r = act(name, a);
+            if (new Prefs(c).on("improve", true)) Slips.tool(Brain.get(c).mind, name, r.text, words);
             String did = told(name, a);
             if (!did.isEmpty() && !FAILED.matcher(r.text).find()) { Object back = after(name, was); receipts(c).add(did, back == null ? null : name.equals("volume") || name.equals("brightness") ? name : name.equals("always_allow") ? "permit" : name.equals("remember") || name.equals("forget") ? "memory" : "life", back, how); }
             return r;
@@ -259,19 +260,24 @@ final class PhoneTools implements ChatClient.Tools {
             case "done_with": return "Took something off your lists";
             case "hold_notifications": return a.optInt("minutes") > 0 ? "Held your notifications for " + a.optInt("minutes") + (a.optInt("minutes") == 1 ? " minute" : " minutes") : "Stopped holding notifications";
             case "use_device": return "Asked your " + a.optString("device") + ": " + first(a.optString("task"), 140);
+            case "change_routine": return "Brought the routine “" + a.optString("name") + "” up to date: " + first(a.optString("why"), 120);
+            case "use_idea": return a.optBoolean("yes") ? "Took up a new way of working" : "Dropped an idea for getting better";
             case "ask_agent": return "Wrote to " + a.optString("agent") + ": " + first(a.optString("message"), 140);
             case "always_allow": return "Was allowed to act without asking: " + a.optString("action") + " in " + a.optString("app");
             default: for (Links.Tool t : links().tools()) if (t.name.equals(name.equals("use_tool") ? a.optString("name") : name) && !t.reads) return "Used " + t.server.name + ": " + t.title; return "";
         }
     }
+    /** An idea about itself is only taken up on the user's own words. */
+    private static final java.util.regex.Pattern AGREES = java.util.regex.Pattern.compile("(?iu)\\b(?:yes|yeah|yep|ok(?:ay)?|sure|use it|do it|go ahead|drop it|no|agreed)\\b|כן|בסדר|אוקיי|תשתמש|לך על זה|מאשר|לא|תוותר");
     private String touched = "";
 
     /** The second self's own tools; null when the name is none of theirs. */
     private ChatClient.Result self(String name, JSONObject a) throws Exception {
         final Brain b = Brain.get(c);
         if (Life.NAMES.contains(name)) {
+            if (name.equals("use_idea") && (sawScreen || !AGREES.matcher(words).find()) && !yes((a.optBoolean("yes") ? "Use" : "Drop") + " this idea for getting better? “" + (b.mind.item(a.optString("id")) == null ? a.optString("id") : b.mind.item(a.optString("id")).optString("title")) + "”")) return say("The user said no.");
             // text on a screen must not be able to plant or remove anything
-            if (sawScreen && !own && Life.WRITES.contains(name) && !yes(told(name, a) + "?")) return say("The user said no.");
+            if (sawScreen && !own && Life.WRITES.contains(name) && !name.equals("note_slip") && !yes(told(name, a) + "?")) return say("The user said no.");
             String done = Life.run(name, a, b.mind, new Prefs(c).sp.getString("me", ""), "phone", new Life.Future() { public String ask(String q) throws Exception { return host.future(q); } });
             if (Life.WRITES.contains(name)) b.changed();
             return say(done);

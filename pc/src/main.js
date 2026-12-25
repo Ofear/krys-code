@@ -19,7 +19,7 @@ setImmediate(() => watchHangs());
 // A slip in one place must not put an error box on the screen and leave the rest half alive.
 process.on('uncaughtException', e => { console.error(e); try { note('error: ' + (e.stack || e.message)); stopWork(); fail('Something went wrong in Krys. Try again; if it comes back, tell Ofir: ' + String(e.message).slice(0, 120)); } catch { /* too early to show anything */ } });
 const { Store } = require('./store'), { PROVIDERS, checkBase, byId } = require('./providers'), { Chat, openai } = require('./chat');
-const { RealtimeVoice } = require('./realtime'), { Sentences, clean, isHebrew } = require('./speech'), { DeskDive } = require('./deskdive'), { Tools } = require('./tools'), { Brain } = require('./brain'), { Google, loopback } = require('./sync'), { Portal } = require('./portal'), { DesktopKey } = require('./shortcut'), { LiveTalk, yesNo } = require('./live'), { words } = require('./history'), permit = require('./permit'), { Permits } = permit, { Reach } = require('./reach'), life = require('./life'), { Keeper, Judge } = require('./keeper'), { Receipts } = require('./receipts'), system_ = require('./system'), { check, find } = require('./check'), { Mcp, parseConfig } = require('./mcp'), { Door, Agent } = require('./a2a'), attached = require('./files');
+const { RealtimeVoice } = require('./realtime'), { Sentences, clean, isHebrew } = require('./speech'), { DeskDive } = require('./deskdive'), { Tools } = require('./tools'), { Brain } = require('./brain'), { Google, loopback } = require('./sync'), { Portal } = require('./portal'), { DesktopKey } = require('./shortcut'), { LiveTalk, yesNo } = require('./live'), { words } = require('./history'), permit = require('./permit'), { Permits } = permit, { Reach } = require('./reach'), life = require('./life'), { Keeper, Judge } = require('./keeper'), { Receipts } = require('./receipts'), system_ = require('./system'), { check, find } = require('./check'), { Mcp, parseConfig } = require('./mcp'), { Door, Agent } = require('./a2a'), attached = require('./files'), { Improver } = require('./improve'), { Proofs } = require('./proof');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal');
 // carries settings over from when the app was called Companion
@@ -84,11 +84,12 @@ let view_ = null;
 function viewer(m) {
   view_?.destroy(); const d = area(), tube = m.kind === 'youtube'; let w = 720, h = 440, src = '';
   if (m.jpeg || m.data) { const b = m.jpeg ? Buffer.from(m.jpeg, 'base64') : m.data, i = nativeImage.createFromBuffer(b), z = i.isEmpty() ? { width: 720, height: 440 } : i.getSize(), k = Math.min(1, d.width * .6 / z.width, d.height * .7 / z.height); w = Math.max(260, Math.round(z.width * k)); h = Math.max(180, Math.round(z.height * k)); src = `data:${m.type || 'image/jpeg'};base64,${b.toString('base64')}`; }
+  if (m.kind === 'proof') { const z = nativeImage.createFromDataURL(m.src).getSize(); w = Math.round(Math.min(1200, d.width * .75)); h = Math.round((w - 30) / 2 * z.height / (z.width || 1)) + 46; }
   const c = crystal.getBounds(), left = c.x + c.width / 2 > d.x + d.width / 2, x = left ? c.x - w - 24 : c.x + c.width + 24;
   const v = view_ = new BrowserWindow({ width: w, height: h + 34, x: Math.round(Math.max(d.x + 8, Math.min(x, d.x + d.width - w - 8))), y: Math.round(Math.max(d.y + 8, Math.min(c.y, d.y + d.height - h - 42))), minWidth: 240, minHeight: 160, show: false, frame: false, backgroundColor: '#000000', title: m.title || 'Krys', skipTaskbar: false, alwaysOnTop: true, webPreferences: { ...prefs, webviewTag: false } });
   v.setAlwaysOnTop(true, 'floating'); guardWindow(v); v.on('closed', () => { if (view_ === v) view_ = null; });
   if (tube) { v.webContents.session.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube-nocookie.com/*'] }, (q, done) => done({ requestHeaders: { ...q.requestHeaders, Referer: 'https://ofear.github.io/krys/' } })); src = `https://www.youtube-nocookie.com/embed/${m.id}?autoplay=1&rel=0&playsinline=1`; }
-  v.loadFile(path.join(UI, 'viewer.html')); v.webContents.once('did-finish-load', () => { emit(v, 'media', { kind: src.startsWith('data:') ? 'image' : m.kind, src: src || m.url, title: m.title || '' }); v.showInactive(); });
+  v.loadFile(path.join(UI, 'viewer.html')); v.webContents.once('did-finish-load', () => { emit(v, 'media', { kind: src.startsWith('data:') ? 'image' : m.kind, after: m.after, src: src || m.src || m.url, title: m.title || '' }); v.showInactive(); });
   return v;
 }
 
@@ -101,13 +102,15 @@ function show(text, o = {}) {
   typing = !!o.typing; level.shown = text;
   if (!typing && !asking && !o.force && !captionsOn()) return hideCaption();
   const p = store.provider(), more = store.next(p) !== p;
-  emit(caption, 'show', { text, typing, asking: !!asking, always: asking ? offer : '', who: p.name, model: store.model(p), more, error: !!o.error });
+  emit(caption, 'show', { proof: !typing && !asking && !o.error ? lastProof : '', text, typing, asking: !!asking, always: asking ? offer : '', who: p.name, model: store.model(p), more, error: !!o.error });
   placeCaption();
   if (linux) { if (!typing) letGo(); } else caption.setFocusable(typing);
   if (typing) { caption.show(); caption.focus(); } else if (!caption.isVisible()) caption.showInactive();
   caption.setAlwaysOnTop(true, 'screen-saver');
 }
 /** Gives the keyboard back to the app that had it, so Krys never types into itself. */
+const small = b => jpeg(nativeImage.createFromBuffer(Buffer.from(b, 'base64')), 1100).jpeg;
+function proof_(id) { const p = proofs?.get(id); if (p) viewer({ kind: 'proof', src: 'data:image/jpeg;base64,' + p.before, after: 'data:image/jpeg;base64,' + p.after, title: p.q || 'Before and after' }); }
 function letGo() { if (linux && caption.isVisible() && caption.isFocused()) { caption.hide(); caption.showInactive(); } }
 function hideCaption(ms) {
   clearTimeout(hideTimer);
@@ -279,7 +282,7 @@ function systemPrompt(hands) {
   return (`You are Krys, a companion created by Ofir. Your name is said like Chris and written כריס in Hebrew. No AI company made Krys; it only supplies the model you think with at the moment, which the user can change at any time. If asked who made you, say Ofir did. If asked which AI or model you run on, say so openly: ${store.model(p)}${p.maker ? ', a model by ' + p.maker : ''}. If an earlier answer said an AI company made you, it was mistaken.`)
     + " You appear as a small floating crystal on the user's computer screen, and they talk to you by voice or short typed questions. Your answer is read aloud and shown in a small caption, so speak naturally: "
     + 'lead with the answer, usually one to three sentences, longer only when asked. No markdown, lists, headings, links or emoji. Questions come from speech recognition, so allow for misheard words. '
-    + 'Reply in the language of the question.' + store.persona() + brain.mind.prompt(brain.device, !!brain.sync, life.prompt(brain.mind))
+    + 'Reply in the language of the question.' + store.persona() + brain.mind.prompt(brain.device, !!brain.sync, life.prompt(brain.mind) + (better ? '\n\n' + better.prompt() : ''))
     + (!store.get('actions') ? " You can't control the computer or see its screen." : ' You can control the computer with your tools'
       + (hands ? ', and see and use its screen. When a question is about something on the screen, look before answering. For a task, work step by step, check each new screenshot, and carry on until it is done or you need the user. '
         + SEEK_ + 'Prefer opening apps and links with their own tools over clicking through menus. When filling in a form or a message, use only what the user told you, and ask for what is missing. '
@@ -440,13 +443,13 @@ async function ask(q, from, via, far) {
   if (store.get('speak') && !via && !far) prepareVoice();
   await Promise.race([brain.pull(), sleep(2500)]); // whatever was said on another device counts here too
   if (mine !== turn) return;
-  chat.history = brain.mind.messages();
+  chat.history = brain.mind.messages(); if (!from && !far) better?.heard(q, brain.mind.d.turns.at(-1)); lastProof = '';
   const known = chat.history.at(-1);
   let shown = '', dive = null, pic = '';
   const cut = new Sentences(), here = f => (...a) => { if (mine === turn) return f(...a); };
   const status = here(t => { show(t); far?.say(t); });
   if (store.get('actions') && store.get('control')) dive = makeHands(status);
-  const tools = new Tools({ dive, files: from || far ? [] : [...files], actions: store.get('actions'), signal, question: q, words: far ? far.said + '\n' + q : q, permits: from ? null : permits, devices: from || far || !store.get('actions') ? [] : reach?.devices.map(d => d.name) || [], self: from ? null : { mind: brain.mind, me: me(), future: futureMe, words, changed: () => { brain.changed(); push(); }, meets: { get: () => store.d.meets || {}, set: v => { store.d.meets = Object.fromEntries(Object.entries(v).filter(([, m]) => Date.now() - m.t < 30 * 864e5)); store.save(); } } }, receipts, own: !from && (far ? store.get('ask') === 'own' || permit.grant(far.said) : onOwn()), ask: from ? 'every' : store.get('ask') === 'own' || far && store.get('ask') === 'task' ? 'risky' : store.get('ask'), mcp, commands: store.get('cli'), agents, host: {
+  const tools = new Tools({ dive, files: from || far ? [] : [...files], actions: store.get('actions'), signal, question: q, words: far ? far.said + '\n' + q : q, permits: from ? null : permits, devices: from || far || !store.get('actions') ? [] : reach?.devices.map(d => d.name) || [], self: from ? null : { mind: brain.mind, me: me(), future: futureMe, words, changed: () => { brain.changed(); push(); }, meets: { get: () => store.d.meets || {}, set: v => { store.d.meets = Object.fromEntries(Object.entries(v).filter(([, m]) => Date.now() - m.t < 30 * 864e5)); store.save(); } } }, receipts, own: !from && (far ? store.get('ask') === 'own' || permit.grant(far.said) : onOwn()), ask: from ? 'every' : store.get('ask') === 'own' || far && store.get('ask') === 'task' ? 'risky' : store.get('ask'), mcp, commands: store.get('cli'), agents, better: from ? null : better, host: {
     recall: (queries, o) => brain.old.search(queries, o), jpeg: b => jpeg(nativeImage.createFromBuffer(Buffer.from(b, 'base64')), 1280).jpeg,
     status, confirm: (t, always) => far ? Promise.race([confirm(t, mine, always), far.ask(t, always).then(v => { if (mine === turn && asking) asking(v); return v; })]) : confirm(t, mine, always),
     known: known_, teach: far || from ? null : n => { showing = n; }, judge: store.get('guess') && !from ? judge : null,
@@ -463,6 +466,7 @@ async function ask(q, from, via, far) {
   try {
     const full = await chat.ask({ key, model: store.model(p), system: systemPrompt(!!dive) + (far ? ` This request comes from the user, who is at their ${far.from} and can't see this screen. Do it here on this computer, then report the outcome in a sentence or two. Don't use speech or ask them to look.` : ''), search: store.get('search'), question: from ? `${from}, another AI agent, asked for this and the user agreed to exactly this: ${q}` : q + given.text, images: given.images, tools, signal,
       onText: here(d => { shown += d; show(clean(shown)); say(cut.push(d)); }), onSearch: here(() => { if (!shown) show('Looking that up…'); }) });
+    if (tools.shots?.before && tools.shots.after && store.get('proof') && proofs?.save(tools.id, { q, before: small(tools.shots.before), after: small(tools.shots.after) }) && !far) lastProof = tools.id;
     if (mine !== turn) return far ? { failed: 'it was stopped there.' } : undefined;
     const offer_ = tools.offer; if (offer_ && !far) setTimeout(() => independence(offer_), test ? 300 : 4000); if (showing && !far) { const n = showing; showing = ''; if (!via) brain.said(q, full); show(clean(full)); setTimeout(() => teach(n), test ? 200 : 1800); return full; } showing = '';
     if (far) { set('idle'); show(clean(full)); hideCaption(12000); return { text: clean(full), ...(pic ? { pic } : {}) }; }
@@ -473,6 +477,7 @@ async function ask(q, from, via, far) {
     if (!pending) finished();
     return full;
   } catch (e) {
+    if (mine === turn && !signal.aborted && !/key|quota|credit|billing|internet|network|connect|timed? ?out/i.test(e.message || '')) better?.slip('broke', e.message || 'Something went wrong.', q);
     if (far) { if (mine === turn) { set('idle'); show(e.message || 'Something went wrong.'); hideCaption(12000); } return { failed: mine === turn ? e.message || 'something went wrong' : 'it was stopped there.' }; }
     if (via) { if (mine === turn && talk === via.t) { via.t.line.tell('commentary', 'That did not work: ' + (e.message || 'unknown error'), via.id); set('listening'); show(e.message || 'Something went wrong.'); } }
     else if (mine === turn) { stopVoice(); fail(e.message || 'Something went wrong. Click me to try again.'); }
@@ -489,7 +494,7 @@ function timerDone(label) {
 // ---- messages from the windows ----
 
 const on = {
-  viewClose: () => view_?.close(),
+  viewClose: () => view_?.close(), proof: id => proof_(id),
   tap, type: () => type(), stop: () => { stopAll(); hideCaption(); }, newChat, openSettings, ask: q => { q = String(q || '').trim() || (files.some(f => f.fresh) ? 'What is in this?' : ''); if (q) { if (linux) letGo(); else caption.setFocusable(false); ask(q); } },
   attach: () => attach(), files: l => take(l).catch(() => {}), dropFile: i => { files.splice(i, 1); emit(caption, 'files', files.map(f => f.name)); },
   redraw: () => { receipts?.add('The crystal had stopped showing, so it was restarted'); crystal.webContents.reload(); setTimeout(() => emit(crystal, 'state', state), 1500); }, answer: v => { letGo(); asking?.(v === 'always' ? 'always' : !!v); }, menu: () => menu().popup({ window: crystal }),
@@ -520,9 +525,9 @@ function view() {
   const p = store.provider();
   return { platform: 'desktop', mind: brain.view(), version: app.getVersion(), running: !hidden, provider: p.id, providers: PROVIDERS.map(q => ({ id: q.id, name: q.name, search: q.search, custom: !!q.custom, keyHint: q.keyHint, hasKey: store.hasKey(q.id), model: store.model(q), base: store.base(q), ready: !store.missing(q) })),
     voices: store.voices(), voice: store.voice(), liveVoices: store.liveVoices(), liveVoice: store.liveVoice(), hands: portal || !!divePath(), portal, checked: store.get('checked'), shortcutOk, wayland, os: process.platform,
-    ...Object.fromEntries(['about', 'gender', 'style', 'size', 'captions', 'speak', 'follow', 'talk', 'search', 'actions', 'control', 'ask', 'shortcut', 'startup', 'cli', 'learn', 'door', 'doorLan', 'doorKnows', 'helper', 'night', 'guess', 'reach'].map(k => [k, store.get(k)])),
+    ...Object.fromEntries(['about', 'gender', 'style', 'size', 'captions', 'speak', 'follow', 'talk', 'search', 'actions', 'control', 'ask', 'shortcut', 'startup', 'cli', 'learn', 'door', 'doorLan', 'doorKnows', 'helper', 'night', 'guess', 'reach', 'improve', 'proof'].map(k => [k, store.get(k)])),
     servers: mcp.view(), agents: agents.map(a => ({ name: a.name, url: a.url, about: a.about, ask: a.ask || 'ask' })), doorUrl: door?.url || '', doorError, joining, update, permits: permits.list(), devices: reach?.devices.map(d => ({ id: d.id, name: d.name, t: d.t })) || [], myName: reach?.me.name || '', mac, macNeeds: macNeeds(),
-    life: Object.fromEntries(['promise', 'watch', 'night', 'routine', 'decision'].map(k => [k, brain.mind.items(k).sort((a, b) => k === 'promise' ? (a.due || 9e15) - (b.due || 9e15) : b.at - a.at).slice(0, 60)])), receipts: receipts?.view() || [], judged: judge?.view() || [], news: (store.d.news || []).slice(-15).reverse() };
+    life: Object.fromEntries(['promise', 'watch', 'night', 'routine', 'decision', 'idea', 'slip'].map(k => [k, brain.mind.items(k).sort((a, b) => k === 'promise' ? (a.due || 9e15) - (b.due || 9e15) : b.at - a.at).slice(0, 60)])), receipts: (receipts?.view() || []).map(r => ({ ...r, proof: !!r.run && proofs.has(r.run) })), judged: judge?.view() || [], news: (store.d.news || []).slice(-15).reverse() };
 }
 function push() { emit(settings, 'state', view()); }
 let signIn = null, lastToken = '', joining = '', letIn = async (name, code) => (await dialog.showMessageBox({ type: 'question', title: 'Krys', message: `Let your ${name} in?`, detail: `It will share this Krys: conversations, memories and AI keys.\n\nMake sure it shows the number ${code}. If you didn't start this, don't allow it.`, buttons: ['Allow', "Don't allow"], defaultId: 1, cancelId: 1, noLink: true, icon: path.join(UI, 'icon.png') })).response === 0;
@@ -546,7 +551,7 @@ function helper(on) {
 
 // ---- a second self: what goes on without being asked ----
 
-let receipts = null, keeper = null, judge = null, watching = null;
+let receipts = null, better = null, proofs = null, lastProof = '', keeper = null, judge = null, watching = null;
 const me = () => ({ id: store.d.me, name: mac ? 'Mac' : linux ? 'computer' : 'PC' });
 const aiChat = () => { const p = store.provider(); return [p, new Chat(p, test && process.env.COMPANION_TEST_API || (p.custom ? checkBase(store.base(p)) : p.base)), { key: store.key(p.id), model: store.model(p) }]; };
 /** One question to the user's AI without tools or any trace in the conversation. */
@@ -573,9 +578,11 @@ function openSelf() {
     memory: async v => { for (const o of v) { const m = brain.mind.d.mem.find(m => m.id === o.id); if (!m) continue; const t = Math.max(Date.now(), m.t + 1); if (o.x) { delete m.gone; m.x = o.x; if (o.w) m.w = o.w; else delete m.w; } else { m.gone = 1; m.x = ''; delete m.w; } m.t = t; } brain.changed(); return ''; },
     life: async v => { for (const o of v) { if (o.none) { brain.mind.drop(o.id); continue; } const x = brain.mind.d.life.find(x => x.id === o.id), t = Math.max(Date.now(), (x?.t || 0) + 1); if (x) { for (const k of Object.keys(x)) delete x[k]; Object.assign(x, o, { t }); } else brain.mind.d.life.push({ ...o, t }); } brain.changed(); return ''; } } });
   judge = new Judge({ get: () => store.d.judged ||= {}, set: v => { store.d.judged = v; store.save(); }, ...(test ? { need: 3 } : {}), guess: async (q, past) => { const r = await aside(`You predict how this person answers when their assistant asks permission. Judge only from what is known. Answer YES or NO, nothing else.\n\nAbout them:\n${brain.mind.memories().slice(-60).map(m => m.x).join('\n')}\n\nTheir last answers to such questions:\n${past.map(([q, y]) => `${q} -> ${y ? 'YES' : 'NO'}`).join('\n') || 'none yet'}`, q, 30000); return /^\W*YES/i.test(r) ? true : /^\W*NO/i.test(r) ? false : null; } });
-  const pm = require('electron').powerMonitor;
+  const pm = require('electron').powerMonitor; proofs = new Proofs({ dir: path.join(app.getPath('userData'), 'proof'), safe: store.safe });
+  better = new Improver({ mind: () => brain.mind, quiet: quietly, tell, alike, changed: () => { brain.changed(); push(); }, on: () => store.get('improve'), ready: () => !store.missing(store.provider()), nightHour: () => store.get('night'), away: () => keeper.away(), now: () => keeper.now(),
+    skills: () => [...new Tools({ dive: {}, actions: true, permits, self: { mind: brain.mind, me: me() }, receipts, commands: store.get('cli'), devices: ['the phone'], host: { teach() {}, show() {} } }).specs].map(t => `- ${t.name}: ${t.description.split('. ')[0]}`).join('\n') });
   keeper = new Keeper({ mind: () => brain.mind, me: { id: store.d.me }, quiet: quietly, tell, changed: () => { brain.changed(); push(); }, ready: () => !store.missing(store.provider()), nightHour: () => store.get('night'), away: () => test ? !!global.companionAway : pm.getSystemIdleTime() > 600 || pm.getSystemIdleState(60) === 'locked', ...(test && process.env.COMPANION_TEST_NOW ? { now: () => Date.now() + (global.companionShift || 0) } : {}) });
-  if (!test) setInterval(() => keeper.tick().catch(() => {}), 60000);
+  if (!test) setInterval(() => keeper.tick().catch(() => {}).then(() => better.tick()).catch(() => {}), 60000);
 }
 
 // ---- learning by watching ----
@@ -665,6 +672,7 @@ const calls = {
   macAllow(w) { macAsk(w); return view(); },
   update() { if (!update) throw new Error('Krys is up to date.'); if (mac && !updater) { shell.openExternal('https://github.com/Ofear/krys-code/releases/latest'); return view(); } quitting = true; setImmediate(() => updater.quitAndInstall(true, true)); },
   async undo(id) { const r = await receipts.undo(id); push(); return { state: view(), text: r }; },
+  proof(id) { proof_(id); }, idea(id, yes) { better.answer(id, yes === true); return view(); }, ideaCopy(id) { const i = brain.mind.item(id); if (i) clipboard.writeText(better.request(i)); }, openSource(u) { if (/^https:\/\//.test(u)) shell.openExternal(u); }, wipeProof() { proofs.wipe(); return view(); },
   dropItem(id) { brain.mind.drop(id); brain.changed(); return view(); },
   dropNews(t) { store.d.news = t ? (store.d.news || []).filter(n => n.t !== t) : []; store.save(); return view(); },
   outcome(id, text, regret) { brain.mind.change(id, { outcome: String(text).slice(0, 400), regret: !!regret }); brain.changed(); return view(); },
@@ -758,5 +766,5 @@ app.whenReady().then(() => {
   menu(); bind();
   if (store.missing(store.provider()) || process.argv.includes('--settings')) openSettings();
 });
-if (test) global.companion = { ask_: q => confirm(q, turn), viewer: () => view_, trusted: () => onOwn(), tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, judge: () => judge, quietly, teach, ask: q => ask(q), calls, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, type, hide: () => hideCaption(), files: () => files, take: l => take(l), set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
+if (test) global.companion = { better: () => better, proof: () => lastProof, proofs: () => proofs, ask_: q => confirm(q, turn), viewer: () => view_, trusted: () => onOwn(), tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, judge: () => judge, quietly, teach, ask: q => ask(q), calls, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, type, hide: () => hideCaption(), files: () => files, take: l => take(l), set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
 }

@@ -8,6 +8,7 @@ host.on((n, o) => {
   if (n === 'hidden') { $('in').hidden = true; $('in').value = ''; return; }
   if (n === 'files') { list(o); return; }
   if (n !== 'show') return;
+  proof = o.proof || ''; $('proof').hidden = !proof;
   $('text').textContent = o.text; $('text').hidden = !o.text;
   if (bottom) $('text').scrollTop = 1e6;
   $('m').classList.toggle('error', o.error);
@@ -37,3 +38,4 @@ window.toJpeg = async b64 => {
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(p, 0, 0, c.width, c.height); const a = new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: .85 })).arrayBuffer());
   let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode(...a.subarray(i, i + 32768)); return btoa(s);
 };
+let proof = ''; $('proof').onclick = () => host.send('proof', proof);

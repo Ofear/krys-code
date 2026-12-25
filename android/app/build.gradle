@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'dev.ofir.companion'
     compileSdk 37
-    defaultConfig { applicationId 'dev.ofir.companion'; minSdk 26; targetSdk 36; versionCode 18; versionName '4.3' }
+    defaultConfig { applicationId 'dev.ofir.companion'; minSdk 26; targetSdk 36; versionCode 19; versionName '4.4' }
     buildFeatures { buildConfig true }
     buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'rules.pro' } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

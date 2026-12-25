@@ -1143,7 +1143,7 @@ public final class CompanionService extends Service implements RecognitionListen
         if (key == null && live != null) { liveResult(live, "I can't read the saved API key.", false); return; }
         if (key == null) { fail("I can't read the saved API key. Add it again in the Krys app."); return; }
         set(Figure.THINKING);
-        if (far == null) brain.mind.heardName(q);
+        if (far == null) { brain.mind.heardName(q); if (prefs.on("improve", true)) Slips.heard(brain.mind, q); }
         show(far == null ? q : "From your " + far.from() + ": " + q, false);
         answerDone = false;
         if (prefs.on("speak", true) && live == null && far == null) voice.prepare(heard);
