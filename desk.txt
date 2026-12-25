@@ -1,0 +1,108 @@
+PASS streams text and Hebrew
+PASS search and pause_turn: Checking. It is sunny.
+PASS paused turn sent back intact
+PASS follow-ups carry history
+PASS bad key: Claude didn't accept that API key. Check it in the app.
+PASS API message shown
+PASS dropped stream reported
+PASS refusal
+PASS failed turns not remembered
+PASS new question works right after a stop
+PASS stopped answer not remembered
+PASS OpenAI: answer, search, auth
+PASS OpenAI: failure message
+PASS Gemini: answer, no unsupported search
+PASS Gemini: list-shaped error
+PASS OpenRouter: keep-alives, search
+PASS OpenRouter: error mid-answer
+PASS Custom: works without a key
+PASS model list
+PASS address checks
+PASS transcription: Hebrew detected, upload well formed
+PASS transcription: uncertain language
+PASS question ends after a pause, room noise 30: 5.2 s
+PASS question ends after a pause, room noise 250: 5.2 s
+PASS question ends after a pause, room noise 700: 5.2 s
+PASS silence is ignored
+PASS OpenAI: three steps with a screenshot
+PASS screens aren't kept in the conversation
+PASS Claude: tool step with a screenshot: Looking. A cat.
+PASS Gemini: split call, two at once, signature returned
+PASS small models still answer without tools
+PASS risky buttons and apps are recognised
+PASS only safe kinds of link
+PASS sentence cutting
+PASS markdown and Hebrew detection
+PASS sentences spoken in order, large split messages: [a60001/37, end, a60001/74, end]
+PASS signs in, answers pings
+PASS voice and Hebrew text sent
+PASS failure hands the rest to the phone: [a60001/37, end, fail no quota [B, C]]
+PASS reconnects after a dropped line: [a60001/37, end, a60001/74, end]
+PASS refused key: [fail bad key [A]]
+PASS stop is immediate and silent: false [a60001/37]
+PASS never sends a key unencrypted
+PASS futuristic effect keeps its loudness: 79%
+PASS Kept [a5c2c5]. It will be prepared before Fri, Dec 25, 19:13.
+PASS too early, quiet
+PASS draft before due: [You promised Dana: send the numbers | Due Fri, Dec 25, 19:13.
+PASS only once
+PASS the other device has it
+PASS done there is done here
+PASS looked
+PASS told: It happened | It is green.
+PASS other notifications never reach the AI
+PASS the awaited one does
+PASS waits while in use
+PASS works at night
+PASS not to an empty room
+PASS Good morning | 1. compare hotels / Hotel B /  / One question: Parking?
+PASS one morning, once
+PASS why is kept
+PASS future me knows it
+PASS brief: [You promised Dana: call, Dana has a son named Noam]
+PASS undo after restart: volume30
+PASS trust after twelve
+PASS a no is respected
+PASS handed over: It's OK, just do it
+PASS handed over: don't ask me again
+PASS handed over: yes, it's ok
+PASS handed over: I trust you
+PASS handed over: work on your own from now on
+PASS handed over: זה בסדר, תעשה לבד
+PASS handed over: אל תשאל אותי
+PASS not handed over: Is it ok?
+PASS not handed over: It's not ok
+PASS not handed over: I don't approve
+PASS not handed over: What is on my calendar
+PASS not handed over: Write that the food was fine
+PASS slips: hears No, the other one
+PASS slips: hears you missed the last line
+PASS slips: hears לא, השני
+PASS slips: hears זה לא מה שביקשתי
+PASS slips: ignores No thanks
+PASS slips: ignores Notes for today
+PASS slips: ignores לא תודה
+PASS slips: ignores What is new
+PASS slips: the same one is counted, not repeated
+PASS slips: an idea is not used before the yes
+PASS slips: and is after it
+PASS slips: a routine repairs itself
+PASS seen: secrets are dropped: Your order is on its way / The meeting is at ten
+PASS seen: banks, private tabs and the user's own list stay out
+PASS seen: found, and kept once
+PASS seen: Hebrew too
+PASS seen: by time
+PASS seen: encrypted on disk
+PASS seen: still there after a restart
+PASS seen: erasing a stretch of time
+PASS seen: old days go
+PASS ahead: a goal is taken on and known
+PASS ahead: its question too
+PASS ahead: answered, it goes on
+PASS ahead: what matters and what was noticed are known
+PASS ahead: a no puts it away
+PASS files: a scan goes as a picture, a long file says there is more
+PASS files: searching finds the end
+PASS files: reads on
+PASS files: looks at a page
+ALL PASS
