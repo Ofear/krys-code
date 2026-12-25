@@ -103,7 +103,8 @@ public final class ToolSpecs {
                 "x", p("integer", "Pixels from the left of the screenshot"), "y", p("integer", "Pixels from its top"));
         add(a, "type_text", "Fill a text field, replacing what is there. Never works on password fields.", "id,text", "id", p("integer", "The field's number"),
                 "text", p("string", "The full new text"), "submit", p("boolean", "true to press Enter or Search afterwards"));
-        add(a, "scroll", "Scroll the main part of the screen.", "direction", "direction", p("string", "Where to go", "down", "up", "left", "right"));
+        add(a, "scroll", "Scroll to find what is not in view. You are told when there is nothing further that way.", "direction", "direction", p("string", "Which way to look. left and right are for rows of cards, tabs and wide tables", "down", "up", "left", "right"),
+                "until", p("string", "Words to look for: it keeps scrolling that way until they appear or it reaches the end"), "id", p("integer", "The number of something inside the row or list to scroll. Needed for left and right in a row; otherwise the main part of the screen scrolls"));
         add(a, "press", "Press a system button.", "button", "button", p("string", "Which one", "back", "home", "recent_apps", "notifications", "quick_settings"));
         add(a, "read_aloud", "Read the page on the screen aloud word for word, scrolling along. Starts once you finish; say nothing else in that turn. "
                 + "Use it when the user wants the whole text read, not a summary.", "");

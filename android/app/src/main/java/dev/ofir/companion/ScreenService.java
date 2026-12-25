@@ -208,6 +208,13 @@ public final class ScreenService extends AccessibilityService {
         for (int i = 0; i < n.getChildCount(); i++) lines(n.getChild(i), out, inButton, depth + 1);
     }
 
+    /** Pages and rows that only go sideways. Often they are the largest thing on the screen, with the list inside them. */
+    private static boolean across(AccessibilityNodeInfo n) {
+        List<AccessibilityNodeInfo.AccessibilityAction> l = n.getActionList(); String c = String.valueOf(n.getClassName());
+        if (l.contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN) || l.contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_UP)) return false;
+        return c.contains("ViewPager") || c.contains("HorizontalScrollView") || l.contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT) || l.contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT);
+    }
+
     private AccessibilityNodeInfo scroller(AccessibilityNodeInfo root) {
         AccessibilityNodeInfo best = null;
         long area = 0;
@@ -218,7 +225,7 @@ public final class ScreenService extends AccessibilityService {
             Rect b = new Rect();
             n.getBoundsInScreen(b);
             long a = (long) b.width() * b.height();
-            if (n.isScrollable() && n.isVisibleToUser() && a > area) { area = a; best = n; }
+            if (n.isScrollable() && n.isVisibleToUser() && a > area && !across(n)) { area = a; best = n; }
             for (int i = 0; i < n.getChildCount(); i++) { AccessibilityNodeInfo c = n.getChild(i); if (c != null) q.add(c); }
         }
         return best;
@@ -257,14 +264,15 @@ public final class ScreenService extends AccessibilityService {
         } catch (Exception e) { return false; }
     }
 
-    boolean scroll(String direction) {
+    boolean scroll(String direction) { return scroll(direction, null, null); }
+    /** in: something inside the row or list that should move, and at: where it was at first. Without them, the main part of the screen. */
+    boolean scroll(String direction, AccessibilityNodeInfo in, Rect at) {
         boolean forward = direction.equals("down") || direction.equals("right"), sideways = direction.equals("left") || direction.equals("right");
-        List<AccessibilityNodeInfo> r = roots();
-        AccessibilityNodeInfo s = r.isEmpty() || sideways ? null : scroller(r.get(0));
+        List<AccessibilityNodeInfo> r = roots(); AccessibilityNodeInfo s = null;
+        if (!sideways) { for (AccessibilityNodeInfo p = in; p != null && s == null; p = p.getParent()) if (p.isScrollable() && !across(p)) s = p; if (s == null && !r.isEmpty()) s = scroller(r.get(0)); }
         if (s != null) return s.performAction(forward ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD);
-        Point p = screen();
-        float a = forward ? 0.75f : 0.3f, b = forward ? 0.3f : 0.75f;
-        return sideways ? touch(p.x * a, p.y * 0.5f, p.x * b, p.y * 0.5f, 260) : touch(p.x * 0.5f, p.y * a, p.x * 0.5f, p.y * b, 320);
+        Point p = screen(); float a = forward ? 0.75f : 0.3f, b = forward ? 0.3f : 0.75f, y = at == null ? p.y * 0.5f : Math.max(1, Math.min(p.y - 1, at.centerY()));
+        return sideways ? touch(p.x * a, y, p.x * b, y, 260) : touch(p.x * 0.5f, p.y * a, p.x * 0.5f, p.y * b, 320);
     }
 
     /** The field with the cursor. */

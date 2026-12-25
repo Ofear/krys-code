@@ -4,6 +4,7 @@ import android.app.*;
 import android.content.*;
 import android.content.pm.*;
 import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.hardware.camera2.*;
 import android.media.AudioManager;
 import android.net.Uri;
@@ -548,7 +549,7 @@ final class PhoneTools implements ChatClient.Tools {
                 String now = ScreenService.label(n), want = a.getString("text").replaceAll("\\s+", " ").trim();
                 return after(now.contains(want) ? "The field now reads \"" + shorten(now) + "\"." : "NOT confirmed: the field reads \"" + shorten(now) + "\" instead.", 100);
             }
-            case "scroll": return s.scroll(a.getString("direction")) ? after("Scrolled.", 700) : say("It can't scroll further that way.");
+            case "scroll": if (a.has("id") && s.item(a.optInt("id")) == null) return stale(); return seek(s, a.getString("direction"), a.optString("until").trim(), a.has("id") ? s.item(a.optInt("id")) : null);
             case "press": {
                 String b = a.getString("button");
                 int g = b.equals("back") ? 1 : b.equals("home") ? 2 : b.equals("recent_apps") ? 3 : b.equals("notifications") ? 4 : 5;
@@ -575,6 +576,27 @@ final class PhoneTools implements ChatClient.Tools {
     }
 
     /** Waits for the screen to settle and adds what it shows, which saves the model a step. */
+    private static final String END = "There is nothing further %s here. If you haven't found what you need, try the other directions, a row's own number as id, or the app's search.";
+    /** One scroll, or, with words to look for, as many as it takes. */
+    private ChatClient.Result seek(ScreenService s, String way, String until, AccessibilityNodeInfo in) throws InterruptedException {
+        String was = s.describe(); int n = 0, still = 0; sawScreen = true;
+        if (!until.isEmpty() && has(was, until)) { seen = was; return say("It is already in view. Screen now:\n" + was); }
+        Rect at = null; if (in != null) { at = new Rect(); in.getBoundsInScreen(at); }
+        while (true) {
+            host.status(until.isEmpty() ? "Looking further " + way + "…" : "Looking for " + shorten(until) + "…");
+            boolean moved = s.scroll(way, in, at); Thread.sleep(700);
+            String now = s.describe(); boolean same = now.equals(was) || !moved; was = now; seen = now;
+            if (!same) { n++; still = 0; }
+            if (!until.isEmpty() && has(now, until)) return say("Found after " + n + (n == 1 ? " scroll" : " scrolls") + ". Screen now:\n" + now);
+            if (until.isEmpty()) return say((same ? String.format(END, way) : "Scrolled.") + " Screen now:\n" + now);
+            if (same && ++still > 1) return say("Not found. \"" + until + "\" did not appear in " + n + " scrolls, and there is nothing further " + way + ". It may be in another direction, worded differently, or inside a picture. Screen now:\n" + now);
+            if (same) Thread.sleep(1200); // a page may still be loading more
+            if (n >= 25) return say("Not found yet after " + n + " scrolls " + way + ", and there is more. Go on, or use a search. Screen now:\n" + now);
+        }
+    }
+    private static String plain(String s) { return s.toLowerCase(Locale.ROOT).replaceAll("[\\p{Mn}\u200e\u200f]", "").replaceAll("\\s+", " "); }
+    static boolean has(String screen, String words) { return plain(screen).contains(plain(words)); }
+
     private ChatClient.Result after(String done, long ms) throws InterruptedException {
         Thread.sleep(ms);
         ScreenService s = ScreenService.live;

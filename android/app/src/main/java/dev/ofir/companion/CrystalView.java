@@ -1,9 +1,10 @@
 package dev.ofir.companion;
 
+import android.app.KeyguardManager;
 import android.content.Context;
-import android.graphics.SurfaceTexture;
+import android.graphics.*;
 import android.opengl.*;
-import android.os.PowerManager;
+import android.os.*;
 import android.util.Log;
 import android.view.TextureView;
 import android.widget.FrameLayout;
@@ -20,22 +21,76 @@ final class CrystalView extends FrameLayout implements TextureView.SurfaceTextur
     private Renderer renderer;
     private FigureView fallback;
 
+    private final PowerManager power;
+    private final KeyguardManager guard;
+    private TextureView view;
+    private volatile long frames;       // drawn so far
+    private long seen, since, stalls;   // what the watch below last saw, since when nothing moved, and how often that happened
+    private int failures, blanks;
+    private long failedAt;
+    private boolean drew;               // this phone can draw it, so a failure is worth another try
+
+    /** Told when the crystal had stopped showing and was brought back. */
+    interface Healed { void healed(String why); }
+    Healed healed;
+
     CrystalView(Context c) {
         super(c);
-        TextureView t = new TextureView(c);
-        t.setOpaque(false);
-        t.setSurfaceTextureListener(this);
-        addView(t, new LayoutParams(-1, -1));
+        power = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+        guard = (KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE);
+        build();
     }
 
+    /** A fresh surface to draw on. The old one, if any, ends with its thread. */
+    private void build() {
+        removeAllViews(); fallback = null; blanks = 0; since = SystemClock.elapsedRealtime();
+        view = new TextureView(getContext());
+        view.setOpaque(false);
+        view.setSurfaceTextureListener(this);
+        addView(view, new LayoutParams(-1, -1));
+    }
+
+    @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); since = SystemClock.elapsedRealtime(); removeCallbacks(watch); postDelayed(watch, 2000); }
+    @Override protected void onDetachedFromWindow() { removeCallbacks(watch); removeCallbacks(again); super.onDetachedFromWindow(); }
+
+    /** The window can be there, and be dragged, with nothing drawn in it. So what is really shown is looked at, not only whether the drawing runs. */
+    private final Runnable watch = new Runnable() { public void run() {
+        postDelayed(this, 2000);
+        long now = SystemClock.elapsedRealtime();
+        if (asBefore || paused || fallback != null || !isShown() || getWindowVisibility() != VISIBLE || !power.isInteractive() || guard.isKeyguardLocked()) { since = now; seen = frames; blanks = 0; return; }
+        if (frames != seen) {
+            seen = frames; since = now; stalls = 0;
+            Bitmap b = view.isAvailable() ? view.getBitmap(24, 24) : null; if (b == null) return;
+            boolean blank = true; for (int i = 0; i < 576 && blank; i++) blank = Color.alpha(b.getPixel(i % 24, i / 24)) < 10;
+            b.recycle(); blanks = blank ? blanks + 1 : 0;
+            if (blanks >= 2) broken("it drew nothing");
+        } else if (now - since > Math.min(120000, 5000L << Math.min(5, stalls))) { stalls++; Log.w("Krys", "the crystal stood still"); build(); if (stalls == 1) tell("it stood still"); } // the system can also hold it back, so this alone never means giving up on the GPU
+    } };
+    private final Runnable again = new Runnable() { public void run() { build(); } };
+
+    /** The drawing failed. A graphics chip can drop everything at any time, so it starts over; if that keeps failing, the simple drawing takes its place for a while. */
+    private void broken(String why) {
+        long now = SystemClock.elapsedRealtime(); Log.w("Krys", "the crystal stopped: " + why);
+        failures = now - failedAt > 60000 ? 1 : failures + 1; failedAt = now;
+        if (drew && failures <= 3) { build(); tell(why); return; }
+        removeAllViews(); view = null;
+        fallback = new FigureView(getContext()); fallback.setState(state); addView(fallback, new LayoutParams(-1, -1));
+        if (drew) { removeCallbacks(again); postDelayed(again, 180000); tell(why); }
+    }
+    private void tell(String why) { if (healed != null) healed.healed(why); }
+
+    /** Only for the emulator tests: breaks the drawing on purpose. asBefore leaves it broken, as versions up to 4.2 did. */
+    volatile String breaking = "";
+    volatile boolean asBefore;
+
     void setState(int s) { state = s; if (s != Figure.SPEAKING) voice = -1; if (s != Figure.LISTENING) level = 0; if (fallback != null) fallback.setState(s); }
-    void setLevel(float l) { level = Math.max(0, Math.min(1, l)); if (fallback != null) fallback.setLevel(l); }
+    void setLevel(float l) { if (l != l) return; level = Math.max(0, Math.min(1, l)); if (fallback != null) fallback.setLevel(l); }
 
     /** Stops drawing while the crystal is out of sight. */
     volatile boolean paused;
 
     /** Loudness of the voice being played, when it is known; the glow then follows it. */
-    void setVoice(float v) { voice = v; }
+    void setVoice(float v) { if (v == v) voice = v; }
 
     private static float fit(SurfaceTexture s, int w, int h) {
         float k = Math.min(1, MAX / (float) Math.max(1, Math.max(w, h)));
@@ -46,37 +101,30 @@ final class CrystalView extends FrameLayout implements TextureView.SurfaceTextur
     public void onSurfaceTextureAvailable(SurfaceTexture s, int w, int h) {
         float k = fit(s, w, h);
         w = Math.round(w * k); h = Math.round(h * k);
-        if (fallback == null) { renderer = new Renderer(s, w, h); renderer.start(); }
+        if (view != null && view.getSurfaceTexture() == s) { renderer = new Renderer(s, w, h); renderer.start(); }
     }
     public void onSurfaceTextureSizeChanged(SurfaceTexture s, int w, int h) {
         float k = fit(s, w, h);
-        if (renderer != null) { renderer.w = Math.round(w * k); renderer.h = Math.round(h * k); }
+        if (renderer != null && renderer.surface == s) { renderer.w = Math.round(w * k); renderer.h = Math.round(h * k); }
     }
     public void onSurfaceTextureUpdated(SurfaceTexture s) { }
     public boolean onSurfaceTextureDestroyed(SurfaceTexture s) {
-        if (renderer != null) {
+        if (renderer != null && renderer.surface == s) {
             renderer.quit = true;
             renderer.interrupt();
             try { renderer.join(1000); } catch (InterruptedException ignored) { }
-            renderer = null;
+            boolean ended = !renderer.isAlive(); Renderer r = renderer; renderer = null;
+            if (!ended) { r.release = true; return false; } // it hangs in the graphics driver; it lets go of the surface itself if it ever returns
         }
         return true;
     }
 
-    private void fallBack() {
-        post(new Runnable() { public void run() {
-            if (fallback != null) return;
-            removeAllViews();
-            fallback = new FigureView(getContext());
-            fallback.setState(state);
-            addView(fallback, new LayoutParams(-1, -1));
-        } });
-    }
+    private void failed(final Renderer r, final String why) { post(new Runnable() { public void run() { if (renderer == r && fallback == null) broken(why); } }); }
 
     private final class Renderer extends Thread {
         final SurfaceTexture surface;
         volatile int w, h;
-        volatile boolean quit;
+        volatile boolean quit, release;
         private EGLDisplay display = EGL14.EGL_NO_DISPLAY;
         private EGLContext context = EGL14.EGL_NO_CONTEXT;
         private EGLSurface window = EGL14.EGL_NO_SURFACE;
@@ -86,7 +134,7 @@ final class CrystalView extends FrameLayout implements TextureView.SurfaceTextur
         @Override public void run() {
             try { begin(); loop(program()); }
             catch (InterruptedException e) { /* view went away */ }
-            catch (Exception e) { Log.w("Krys", "GPU crystal unavailable", e); if (!quit) fallBack(); }
+            catch (Exception e) { Log.w("Krys", "GPU crystal", e); if (!quit) failed(this, String.valueOf(e.getMessage())); }
             finally {
                 if (display != EGL14.EGL_NO_DISPLAY) {
                     EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
@@ -94,6 +142,7 @@ final class CrystalView extends FrameLayout implements TextureView.SurfaceTextur
                     if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context);
                     EGL14.eglReleaseThread();
                 }
+                if (release) surface.release();
             }
         }
 
@@ -107,6 +156,7 @@ final class CrystalView extends FrameLayout implements TextureView.SurfaceTextur
             if (n[0] < 1) throw new IllegalStateException("no ES3 config");
             context = EGL14.eglCreateContext(display, cfg[0], EGL14.EGL_NO_CONTEXT,
                     new int[]{EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE}, 0);
+            if (context == EGL14.EGL_NO_CONTEXT) throw new IllegalStateException("eglCreateContext");
             window = EGL14.eglCreateWindowSurface(display, cfg[0], surface, new int[]{EGL14.EGL_NONE}, 0);
             if (!EGL14.eglMakeCurrent(display, window, window, context)) throw new IllegalStateException("eglMakeCurrent");
         }
@@ -149,11 +199,11 @@ final class CrystalView extends FrameLayout implements TextureView.SurfaceTextur
                     uPixel = GLES30.glGetUniformLocation(p, "uPixel"), uState = GLES30.glGetUniformLocation(p, "uState"),
                     uLevel = GLES30.glGetUniformLocation(p, "uLevel"), uVoice = GLES30.glGetUniformLocation(p, "uVoice"),
                     uSamples = GLES30.glGetUniformLocation(p, "uSamples");
-            PowerManager power = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
 
             float[] mix = new float[4];
             float t = 0, spin = 0.4f, speed = Figure.spinSpeed(Figure.IDLE), loud = 0, glow = 0;
             int samples = 4, frames = 0;
+            boolean failing = false;
             double cost = 0;
             long last = System.nanoTime();
             while (!quit) {
@@ -182,10 +232,17 @@ final class CrystalView extends FrameLayout implements TextureView.SurfaceTextur
                 GLES30.glUniform1i(uSamples, samples);
                 GLES30.glClearColor(0, 0, 0, 0);
                 GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT);
-                GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4);
+                String test = breaking;
+                if (!test.isEmpty()) { if (test.equals("swap")) { breaking = ""; failing = true; } if (test.equals("hang")) { breaking = ""; if (asBefore) return; Thread.sleep(600000); } }
+                if (!test.equals("blank")) GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4);
                 GLES30.glFinish();
                 cost += (System.nanoTime() - now) / 1e6;
-                if (!EGL14.eglSwapBuffers(display, window)) return;
+                if (failing) EGL14.eglDestroySurface(display, window); // the next line then fails the way it does when the chip lets go
+                if (failing) EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
+                if (!EGL14.eglSwapBuffers(display, window)) { if (asBefore) return; throw new IllegalStateException("eglSwapBuffers 0x" + Integer.toHexString(EGL14.eglGetError())); }
+                int wrong = frames % 30 == 0 ? GLES30.glGetError() : 0;
+                if (wrong != 0) throw new IllegalStateException("GL 0x" + Integer.toHexString(wrong));
+                CrystalView.this.frames++; drew = true;
 
                 // slower phones get fewer samples per pixel rather than a choppy crystal
                 if (++frames % 40 == 0) {

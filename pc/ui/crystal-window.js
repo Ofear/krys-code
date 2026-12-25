@@ -1,5 +1,6 @@
 'use strict';
 const crystal = new Crystal(document.getElementById('c'));
+crystal.gone = () => host.send('redraw'); // the chip never came back to this page; a fresh one gets a new start
 
 // ---- click, hold to type, drag, menu ----
 let down = null;

@@ -22,6 +22,15 @@ const PASTE = FIELD.replace(/ out$/, `
 if (out === 'text') { ObjC.import('CoreGraphics'); [true, false].forEach(down => { const e = $.CGEventCreateKeyboardEvent($(), 9, down); $.CGEventSetFlags(e, $.kCGEventFlagMaskCommand); $.CGEventPost($.kCGHIDEventTap, e); delay(.05); }); } out`);
 async function pasteKey() { const { ok, out } = await run('osascript', ['-l', 'JavaScript', '-e', PASTE]); return ok && out === 'text'; }
 
+/** Turns the wheel sideways where the pointer is: right for a positive number of notches. Null when done, or why not. */
+async function across(n) {
+  n = Math.max(-30, Math.min(30, Math.round(Number(n) || 0))); if (!n) return null; let r;
+  if (win) r = await ps(`$m = Add-Type -PassThru -Name W -Namespace K -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, int d, System.UIntPtr e);'; for ($i = 0; $i -lt ${Math.abs(n)}; $i++) { $m::mouse_event(0x1000, 0, 0, ${n > 0 ? 120 : -120}, [System.UIntPtr]::Zero); Start-Sleep -Milliseconds 20 }`);
+  else if (mac) r = await run('osascript', ['-l', 'JavaScript', '-e', `ObjC.import('CoreGraphics'); for (let i = 0; i < ${Math.abs(n)}; i++) { $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateScrollWheelEvent2($(), $.kCGScrollEventUnitPixel, 2, 0, ${n > 0 ? -100 : 100}, 0)); delay(.02); }`]);
+  else r = await run('xdotool', ['click', '--repeat', String(Math.abs(n)), '--delay', '20', n > 0 ? '7' : '6']);
+  return r.ok ? null : 'The wheel could not be turned sideways here. Drag the bar at the bottom of the page or row, or press its arrow button.';
+}
+
 async function players() {
   const { out } = await run('busctl', ['--user', '--no-legend', 'list']);
   return out.split('\n').map(l => l.split(/\s+/)[0]).filter(n => n.startsWith('org.mpris.MediaPlayer2.'));
@@ -122,4 +131,4 @@ async function openApp(want) {
   p.unref();
   return ok ? { text: `Opened ${a.name}.`, opened: true } : { text: 'This system has no way to start apps by name (gtk-launch is missing). Use the screen instead.' };
 }
-module.exports = { media, volume, brightness, openApp, match, apps, level, light, field, pasteKey, PASTE };
+module.exports = { media, volume, brightness, openApp, match, apps, level, light, field, pasteKey, PASTE, across };

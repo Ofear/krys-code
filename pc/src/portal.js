@@ -9,6 +9,7 @@ for (let i = 1; i <= 12; i++) KEYS['f' + i] = 0xffbd + i;
 const keysym = k => KEYS[k] || ([...k].length === 1 ? sym(k) : 0), sym = c => { const n = c.codePointAt(0); return n < 0x100 ? n : 0x1000000 + n; };
 
 class Portal {
+  sideways = true; // its wheel also turns left and right
   /** tokens: { get(), set(v) }. encode(bgra, width, height, max) and shrink(file bytes, max) return { jpeg, width, height }. */
   constructor({ tokens, encode, shrink, onStatus = () => {} }) { Object.assign(this, { tokens, encode, shrink, onStatus }); this.n = 0; this.view = null; this.hands = false; }
 
@@ -109,8 +110,8 @@ class Portal {
         for (let i = 1; i <= 12; i++) { await move({ point: { x: f.x + (t.x - f.x) * i / 12, y: f.y + (t.y - f.y) * i / 12 } }); await sleep(25); }
         await press(0x110, 0);
       } else if (a.scroll) {
-        await move(a.scroll.target); await sleep(80); const d = -a.scroll.delta;
-        for (let i = 0; i < Math.abs(d); i++) { await this.rd.NotifyPointerAxisDiscrete(s, {}, 0, Math.sign(d)); await sleep(20); }
+        await move(a.scroll.target); await sleep(80); const across = a.scroll.across, d = across || -a.scroll.delta; // axis 0 is up and down, 1 is left and right
+        for (let i = 0; i < Math.abs(d); i++) { await this.rd.NotifyPointerAxisDiscrete(s, {}, across ? 1 : 0, Math.sign(d)); await sleep(20); }
       } else if (a.text !== undefined) for (const c of a.text.replace(/\r\n?/g, '\n')) { const k = c === '\n' ? 0xff0d : c === '\t' ? 0xff09 : sym(c); await key(k, 1); await key(k, 0); await sleep(12); }
       else if (a.key) {
         const ks = a.key.chord.map(keysym); if (ks.some(k => !k)) return `There is no key called ${a.key.chord.join('+')}.`;

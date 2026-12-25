@@ -1,7 +1,7 @@
 {
   "name": "krys",
   "productName": "Krys",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "A floating crystal that answers and helps you use your computer",
   "author": "Ofir <krys@localhost>",
   "license": "UNLICENSED",
@@ -69,6 +69,9 @@
       "maintainer": "Ofir <ofear123@gmail.com>"
     },
     "deb": {
+      "recommends": [
+        "xdotool"
+      ],
       "depends": [
         "libgtk-3-0t64 | libgtk-3-0",
         "libnotify4",

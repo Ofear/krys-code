@@ -86,6 +86,7 @@ public final class CompanionService extends Service implements RecognitionListen
         if (figure != null) foreground();
         if (BuildConfig.DEBUG && i != null && "ASK".equals(i.getAction()) && figure != null) { ask(i.getStringExtra("q")); return START_NOT_STICKY; } // for the emulator tests
         if (BuildConfig.DEBUG && i != null && "LIVE".equals(i.getAction()) && figure != null) { liveUrl = i.getStringExtra("url"); quietSeconds = 8; tap(); return START_NOT_STICKY; }
+        if (BuildConfig.DEBUG && i != null && "BREAK".equals(i.getAction()) && figure != null) { figure.asBefore = i.getBooleanExtra("before", false); figure.breaking = String.valueOf(i.getStringExtra("how")); return START_NOT_STICKY; }
         if (BuildConfig.DEBUG && i != null && "ATTACH".equals(i.getAction()) && figure != null) { attach(); return START_NOT_STICKY; }
         if (BuildConfig.DEBUG && i != null && "NO".equals(i.getAction())) { reply.add(0); return START_NOT_STICKY; }
         if (BuildConfig.DEBUG && i != null && "ALWAYS".equals(i.getAction())) { reply.add(2); return START_NOT_STICKY; }
@@ -158,6 +159,7 @@ public final class CompanionService extends Service implements RecognitionListen
         fp.y = prefs.sp.getInt("y", s.y / 3);
         clamp();
         figure = new CrystalView(this);
+        figure.healed = new CrystalView.Healed() { public void healed(String why) { PhoneTools.receipts(CompanionService.this).add("The crystal had stopped showing, so it was restarted (" + why + ")", null, null, ""); } };
         figure.setContentDescription("Krys. Tap to ask, long-press to type.");
         final int slop = ViewConfiguration.get(this).getScaledTouchSlop();
         figure.setOnTouchListener(new View.OnTouchListener() {
@@ -1055,7 +1057,9 @@ public final class CompanionService extends Service implements RecognitionListen
         if (!prefs.actions()) return " You can't control the phone or see its screen.";
         return " You can control the phone with your tools" + (ScreenService.live != null
                 ? ", and read and use whatever is on its screen. When a question is about something on the screen, look before answering. For a task, work "
-                + "step by step, check the screen after each step, and carry on until it is done or you need the user. When filling in a form or a message, use only what "
+                + "step by step, check the screen after each step, and carry on until it is done or you need the user. "
+                + "The screen shows only part of a page, a list or an app. If what you need is not in view, never conclude that it does not exist: look for it. Use scroll with until to search a long page or list by its words. Scroll down, then back up, and sideways through rows of cards, tabs, wide tables and maps. Pages such as YouTube load more as you go, so scroll again after new things appear. Use the page's or app's own search or menu when that is quicker. Stop when you find it, when nothing new appears in any direction, or after about fifteen scrolls; then say where you looked and that you did not find it there, not that it does not exist. For questions about a whole page or list, scroll through it first. "
+                + "When filling in a form or a message, use only what "
                 + "the user told you, and ask for what is missing. "
                 : ". You can't see or tap the screen, because screen access is off; if that is needed, say it can be turned on in the Krys app. ")
                 + "Never claim more than you have seen. Say something is done only when the newest screen reading, screenshot or tool result shows it; if a step failed or you can't tell, say exactly that and why. If you can't see the screen, say so and repeat the reason; never guess what is on it. "

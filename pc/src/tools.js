@@ -5,6 +5,8 @@ const s = d => ({ type: 'string', description: d }), i = d => ({ type: 'integer'
 const T = (name, description, properties = {}, required = []) => ({ name, description, parameters: { type: 'object', properties, required } });
 const WHAT = 'The exact words on the thing you are clicking, or a plain description if it has none';
 
+const END = 'It did not move: this is its end in that direction, or this spot does not scroll. If you have not found what you need, try the other directions, another spot, or a search. ';
+
 const memory = [
   T('remember', 'Keep a lasting fact about the user, on all their devices. One short sentence. Never passwords, card numbers or one-off details.', { fact: s('The fact, in the third person'), replaces: s('Id of an older memory this brings up to date') }, ['fact']),
   T('recall', 'Search everything ever said with the user, on any device. Give several phrasings, and both English and Hebrew words where they could differ. Leave the words out to browse by date.', { queries: { type: 'array', items: { type: 'string' }, description: 'Two to five short searches' }, after: s('Only from this date, YYYY-MM-DD'), before: s('Only before this date, YYYY-MM-DD') }),
@@ -39,7 +41,7 @@ function specs(hands, actions = true) {
     T('drag', 'Drag from one point to another.', { x: i('Start x'), y: i('Start y'), to_x: i('End x'), to_y: i('End y'), what: s('What is dragged, and where to') }, ['x', 'y', 'to_x', 'to_y', 'what']),
     T('type_text', 'Type into the field that has the cursor. Click the field first. Never use it for passwords.', { text: s('The text'), field: s('Which field this is'), app: s('The app or web site this happens in, such as WhatsApp or Gmail') }, ['text', 'field', 'app']),
     T('press_keys', 'Press one key or a shortcut, such as ["enter"], ["ctrl","c"] or ["pagedown"].', { keys: { type: 'array', items: { type: 'string' }, description: 'Keys held together' }, what: s('What this will do'), app: s('The app or web site this happens in, such as WhatsApp or Gmail') }, ['keys', 'what', 'app']),
-    T('scroll', 'Scroll at a point on the screenshot.', { x: i('x'), y: i('y'), amount: i('Notches: positive is down, negative is up; 5 is about half a screen') }, ['x', 'y', 'amount']));
+    T('scroll', 'Scroll the page, list or row under a point on the screenshot, to find what is not in view. You are told when it does not move any further.', { x: i('x'), y: i('y'), direction: { type: 'string', enum: ['down', 'up', 'left', 'right'], description: 'Which way to look. left and right are for rows of cards, tabs, wide tables and maps' }, amount: i('Notches, 1 to 20; 5 is about half a screen, and the default') }, ['x', 'y', 'direction']));
   return list;
 }
 
@@ -168,14 +170,18 @@ class Tools {
     else if (name === 'drag') action = { drag: { from: p(a.x, a.y), to: p(a.to_x, a.to_y) } };
     else if (name === 'type_text') { this.host.status('Typing…'); wait = 400; action = { text: String(a.text) }; }
     else if (name === 'press_keys') action = { key: { chord: this.keys(a) } };
-    else if (name === 'scroll') action = { scroll: { target: p(a.x, a.y), delta: -Math.max(-30, Math.min(30, Math.round(Number(a.amount) || 5))) } };
+    else if (name === 'scroll') {
+      const n = Math.max(1, Math.min(20, Math.abs(Math.round(Number(a.amount) || 5)))), way = ['down', 'up', 'left', 'right'].includes(a.direction) ? a.direction : Number(a.amount) < 0 ? 'up' : 'down'; this.host.status(`Looking further ${way}…`);
+      if (way === 'left' || way === 'right') return this.sideways(p(a.x, a.y), way === 'right' ? n : -n);
+      action = { scroll: { target: p(a.x, a.y), delta: way === 'down' ? -n : n } };
+    }
     else return 'There is no such tool.';
     let why;
     if (name === 'type_text') why = await this.write(action.text);
     else { await this.host.letThrough(true);
     try { why = await this.dive.act(action, this.signal); } finally { await this.host.letThrough(false); } }
     if (why && /Stop here/.test(why)) return why;
-    return this.after(why ? 'NOT done: ' + why : 'Sent.', why ? 100 : wait);
+    return this.after(why ? 'NOT done: ' + why : 'Sent.', why ? 100 : wait, name === 'scroll' && !why && END);
   }
 
   async time(a) {
@@ -251,7 +257,7 @@ class Tools {
     return null;
   }
 
-  async look(prefix, acted) {
+  async look(prefix, acted, still) {
     this.sawScreen = true;
     await this.host.hideForLook(true);
     let o;
@@ -260,8 +266,20 @@ class Tools {
     catch (e) { return { text: `${prefix}YOU CANNOT SEE THE SCREEN: ${e.message} Nothing is confirmed. Tell the user exactly this.` }; }
     finally { await this.host.hideForLook(false); }
     const same = acted && before && this.host.differ && this.host.differ(before, o.jpeg) < .0008;
-    return { text: `${prefix}${same ? 'Nothing on the screen visibly changed, so it probably did not work. ' : ''}Screenshot, ${o.width} x ${o.height} pixels.${this.dive.title() ? ' In front: ' + this.dive.title() + '.' : ''}`, jpeg: o.jpeg };
+    return { text: `${prefix}${same ? still || 'Nothing on the screen visibly changed, so it probably did not work. ' : ''}Screenshot, ${o.width} x ${o.height} pixels.${this.dive.title() ? ' In front: ' + this.dive.title() + '.' : ''}`, jpeg: o.jpeg };
   }
-  async after(text, ms) { await sleep(ms); this.signal?.throwIfAborted(); return this.look(text + ' The screen now. ', true); }
+  /** still: what to say instead when the picture stayed the same. */
+  async after(text, ms, still) { await sleep(ms); this.signal?.throwIfAborted(); return this.look(text + ' The screen now. ', true, still); }
+
+  /** n notches to the right, or to the left when negative. The desktop's own service can do it; DeskDive only moves the pointer there, and the system turns the wheel. */
+  async sideways(target, n) {
+    let why; await this.host.letThrough(true);
+    try {
+      if (this.dive.sideways) why = await this.dive.act({ scroll: { target, across: n } }, this.signal);
+      else { why = await this.dive.act({ move: { target } }, this.signal); if (!why) { this.signal?.throwIfAborted(); why = await system.across(n); } }
+    } finally { await this.host.letThrough(false); }
+    if (why && /Stop here/.test(why)) return why;
+    return this.after(why ? 'NOT done: ' + why : 'Sent.', why ? 100 : 700, !why && END);
+  }
 }
 module.exports = { Tools, specs };

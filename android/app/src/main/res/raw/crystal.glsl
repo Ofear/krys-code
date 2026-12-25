@@ -90,7 +90,7 @@ vec3 inside(vec3 o, vec3 d, vec3 n, float ior, mat3 toWorld, float energy) {
         if (dot(t, t) > 0.0) {
             float r0 = (ior - 1.0) / (ior + 1.0);
             r0 *= r0;
-            f = r0 + (1.0 - r0) * pow(1.0 - dot(t, m), 5.0);
+            f = r0 + (1.0 - r0) * pow(max(1.0 - dot(t, m), 0.0), 5.0);
             sum += through * (1.0 - f) * studio(toWorld * t);
         }
         through *= f;
@@ -126,7 +126,7 @@ vec4 gem(vec2 p, mat3 toObj, mat3 toWorld, float energy) {
     vec3 bn = normalize(n + nb * bevel * 0.95);
 
     float cosi = clamp(-dot(rd, bn), 0.0, 1.0);
-    float fr = 0.045 + 0.955 * pow(1.0 - cosi, 5.0);
+    float fr = 0.045 + 0.955 * pow(max(1.0 - cosi, 0.0), 5.0);
     vec3 refl = studio(toWorld * reflect(rd, bn));
     vec3 st = o - n * 1e-4, c;
     c.r = inside(st, rd, n, 1.50, toWorld, energy).r;
@@ -194,7 +194,8 @@ void main() {
 
     // speaking: soft waves leaving the gem
     float w = fract(uTime * 0.9);
-    air += aura * uState.z * exp(-pow((R - 0.45 - w * 0.5) * 16.0, 2.0)) * (1.0 - w) * 0.45 * (0.4 + uVoice);
+    float ripple = (R - 0.45 - w * 0.5) * 16.0; // pow of a negative number is undefined, and blank on some chips
+    air += aura * uState.z * exp(-ripple * ripple) * (1.0 - w) * 0.45 * (0.4 + uVoice);
 
     air *= edge;
     vec3 col = min(g.rgb, vec3(1)) + air * (1.0 - g.a * 0.72);
