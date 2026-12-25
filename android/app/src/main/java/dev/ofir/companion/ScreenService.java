@@ -51,7 +51,7 @@ public final class ScreenService extends AccessibilityService {
     }
     // ---- screen memory: only while the user has it on ----
     private HandlerThread reader; private Handler later; private long looked; private volatile boolean waiting; private String title = "", titleOf = "";
-    private final Runnable look = new Runnable() { public void run() { waiting = false; looked = SystemClock.elapsedRealtime(); try { remember(); } catch (RuntimeException e) { /* a window closed while being read */ } } };
+    private final Runnable look = new Runnable() { public void run() { waiting = false; looked = SystemClock.elapsedRealtime(); try { remember(); } catch (RuntimeException e) { note = "error: " + e; /* a window closed while being read */ } } };
     private void glance(AccessibilityEvent e) {
         if (!Brain.get(this).seeing()) return;
         if (reader == null) { reader = new HandlerThread("screen memory", android.os.Process.THREAD_PRIORITY_BACKGROUND); reader.start(); later = new Handler(reader.getLooper()); }
@@ -59,15 +59,18 @@ public final class ScreenService extends AccessibilityService {
         // once things settle, and at most every eight seconds
         if (!waiting) { waiting = true; later.postDelayed(look, Math.max(1500, looked + 8000 - SystemClock.elapsedRealtime())); }
     }
+    static volatile String note = ""; // names and sizes only, for finding faults
     private void remember() {
         Brain b = Brain.get(this);
-        if (!b.seeing() || !((PowerManager) getSystemService(POWER_SERVICE)).isInteractive() || ((android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isKeyguardLocked()) return;
-        android.content.pm.ResolveInfo h = getPackageManager().resolveActivity(new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME), 0); String home = h == null ? "" : h.activityInfo.packageName;
+        if (!b.seeing() || !((PowerManager) getSystemService(POWER_SERVICE)).isInteractive() || ((android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isKeyguardLocked()) { note = "locked, dark or off"; return; }
+        android.content.pm.ResolveInfo h = getPackageManager().resolveActivity(new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME), android.content.pm.PackageManager.MATCH_DEFAULT_ONLY); String home = h == null || h.activityInfo.packageName.equals("com.android.settings") ? "" : h.activityInfo.packageName; // Settings has a stand-in home screen
+        StringBuilder l = new StringBuilder();
         for (AccessibilityNodeInfo r : roots()) {
-            String pkg = name(r).toString(); if (pkg.equals(getPackageName()) || pkg.equals("com.android.systemui") || pkg.equals(home) || pkg.contains("inputmethod")) continue;
+            String pkg = name(r).toString(); if (pkg.equals(getPackageName()) || pkg.equals("com.android.systemui") || pkg.equals(home) || pkg.contains("inputmethod")) { l.append(pkg).append(" skipped; "); continue; }
             StringBuilder t = new StringBuilder(); words(r, t, 0); String app = app(pkg), w = pkg.equals(titleOf) && !title.equals(app) ? title : "";
-            b.screens.add(app, pkg, w, t.toString());
+            l.append(pkg).append(b.screens.add(app, pkg, w, t.toString()) == null ? " nothing new of " : " kept, ").append(t.length()).append("; ");
         }
+        note = l + ScreenNote.last;
     }
     private static void words(AccessibilityNodeInfo n, StringBuilder b, int depth) {
         if (n == null || depth > 60 || b.length() > 9000 || !n.isVisibleToUser() || n.isPassword()) return;

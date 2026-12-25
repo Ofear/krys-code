@@ -56,7 +56,7 @@ final class Seen {
             if (near && last.optString("w").equals(title) && (last.optString("x").length() + fresh.length() < TEXT || !some)) { x = last; x.put("e", t); if (some) x.put("x", x.optString("x") + "\n" + fresh); }
             else { if (!some) return null; x = new JSONObject().put("id", UUID.randomUUID().toString().substring(0, 8)).put("t", t).put("e", t).put("a", app).put("w", title).put("x", fresh.length() > TEXT ? fresh.substring(0, TEXT) : fresh); l.put(x); }
             save(n, doc, true); return x;
-        } catch (Exception e) { return null; }
+        } catch (Exception e) { ScreenNote.last = String.valueOf(e); return null; }
     }
 
     private static final class Hit { JSONObject x; Map<String, Integer> n = new HashMap<>(); double s; }
