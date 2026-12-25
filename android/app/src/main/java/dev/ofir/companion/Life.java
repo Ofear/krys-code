@@ -7,9 +7,9 @@ import org.json.*;
 
 /** The tools and rules behind promises, decisions, routines and standing tasks. The same as life.js. Everything is kept in the shared mind, so it is the same on every device. */
 public final class Life {
-    static final Set<String> WRITES = new HashSet<>(Arrays.asList("note_promise", "note_decision", "decision_outcome", "watch_for", "do_tonight", "done_with", "change_routine", "use_idea", "note_slip"));
-    static final Set<String> NAMES = new HashSet<>(Arrays.asList("note_promise", "note_decision", "decision_outcome", "watch_for", "do_tonight", "done_with", "use_routine", "ask_future_me", "brief_me", "change_routine", "use_idea", "note_slip"));
-    static final String[] KINDS = {"promise", "watch", "night", "routine", "decision", "idea", "slip"};
+    static final Set<String> WRITES = new HashSet<>(Arrays.asList("note_promise", "note_decision", "decision_outcome", "watch_for", "do_tonight", "done_with", "change_routine", "use_idea", "note_slip", "start_goal", "answer_goal", "note_aim", "answer_hint"));
+    static final Set<String> NAMES = new HashSet<>(Arrays.asList("note_promise", "note_decision", "decision_outcome", "watch_for", "do_tonight", "done_with", "use_routine", "ask_future_me", "brief_me", "change_routine", "use_idea", "note_slip", "start_goal", "answer_goal", "note_aim", "answer_hint"));
+    static final String[] KINDS = {"promise", "watch", "night", "routine", "decision", "idea", "slip", "goal", "aim", "hint", "risk"};
     public interface Future { String ask(String question) throws Exception; }
 
     static long when(String s, long other) {
@@ -29,9 +29,19 @@ public final class Life {
             case "watch": return "watching for: " + w + if_(". Last look: ", x.optString("last"));
             case "night": return "for tonight: " + w;
             case "routine": return "routine \"" + x.optString("name") + "\"" + if_(": ", x.optString("about"));
+            case "goal": {
+                String s = x.optString("state"), r = x.optString("result"); JSONArray l = x.optJSONArray("log"); JSONObject z = l == null || l.length() == 0 ? null : l.optJSONObject(l.length() - 1);
+                return "goal: " + w + " (" + (s.equals("active") ? "working on it" : s.equals("waiting") ? "waiting for the user: " + x.optString("ask") : s.equals("finished") ? "reached" : "paused") + ")" + (z == null ? "" : ". Last step: " + z.optString("did")) + (r.isEmpty() ? "" : ". Result: " + cut(r, 1500));
+            }
+            case "aim": return "matters now: " + w;
+            case "hint": return "noticed: " + x.optString("title") + ". " + x.optString("why") + " " + x.optString("offer");
+            case "risk": return "early warning: " + x.optString("title") + ", " + day(x.optLong("date")) + ". " + x.optString("why") + " To prevent it: " + x.optString("step");
             default: return "";
         }
     }
+    /** Something that takes days. A computer with Krys does the work; it is noted, shown and answered here. */
+    static JSONObject goal(Mind mind, String what, String done, long by, String me) throws JSONException { return mind.keep("goal", new JSONObject().put("what", cut(what, 1200)).put("done", cut(done, 400)).put("by", by).put("state", "active").put("next", System.currentTimeMillis()).put("dev", me)); }
+    static int openGoals(Mind mind) { int n = 0; for (JSONObject g : mind.items("goal")) if (!g.optString("state").equals("finished")) n++; return n; }
 
     public static String run(String name, JSONObject a, Mind mind, String me, String device, Future future) throws Exception {
         String what = a.optString("what").trim();
@@ -92,6 +102,25 @@ public final class Life {
                 }
                 return "There is no routine by that name.";
             }
+            case "start_goal": {
+                if (a.optString("goal").trim().isEmpty()) return "Say what the goal is.";
+                if (openGoals(mind) >= 5) return "There are five already. Ask which one to stop.";
+                return "Taken on [" + goal(mind, a.optString("goal"), a.optString("done_when"), when(a.optString("by"), 0), me).optString("id") + "]. The work is done on the user's computer while Krys is on there: up to six steps a day, only looking things up and preparing, with a report in the evening. Tell the user that in one sentence.";
+            }
+            case "answer_goal": {
+                JSONObject x = mind.item(a.optString("id").trim()); if (x == null || !x.optString("k").equals("goal")) return "There is no goal with that id.";
+                if (a.optBoolean("pause")) mind.change(x.optString("id"), "state", "paused"); else mind.change(x.optString("id"), "state", "active", "answered", cut(a.optString("answer"), 1500), "next", System.currentTimeMillis(), "fails", 0);
+                return a.optBoolean("pause") ? "Paused." : "Going on with it, on the computer.";
+            }
+            case "note_aim": {
+                if (what.isEmpty()) return "Say what matters."; List<JSONObject> l = mind.items("aim"); for (JSONObject x : l) if (x.optString("what").equalsIgnoreCase(what)) return "Already kept.";
+                return l.size() >= 7 ? "There are seven already. Ask which one matters less now." : "Kept [" + mind.keep("aim", new JSONObject().put("what", cut(what, 200))).optString("id") + "].";
+            }
+            case "answer_hint": {
+                JSONObject x = mind.item(a.optString("id").trim()); if (x == null || !x.optString("k").matches("hint|risk")) return "There is nothing with that id.";
+                mind.change(x.optString("id"), "state", a.optBoolean("yes") ? "yes" : "no", "told", x.optLong("told") > 0 ? x.optLong("told") : System.currentTimeMillis());
+                return a.optBoolean("yes") ? "Noted. Now do what you offered, if anything is left to do." : "Noted. You will bring up less of that kind.";
+            }
             case "note_slip": Slips.add(mind, "gave up", what, ""); return "Noted. Now tell the user plainly what did not work.";
             case "use_idea": return Slips.answer(mind, a.optString("id").trim(), a.optBoolean("yes"));
             case "ask_future_me": return "The user, a year from now, says:\n" + future.ask(a.optString("question").trim());
@@ -129,6 +158,10 @@ public final class Life {
         add(b, "On the list for tonight:", n, 20);
         add(b, "Routines the user taught you (get the steps with use_routine):", mind.items("routine"), 60);
         add(b, "Their latest decisions:", newest(mind.items("decision")), 12);
+        add(b, "Goals you work on over days:", newest(mind.items("goal")), 6);
+        add(b, "What matters to them now:", newest(mind.items("aim")), 7);
+        List<JSONObject> open = new ArrayList<>(); for (String k : new String[]{"hint", "risk"}) for (JSONObject x : mind.items(k)) if (x.optString("state").equals("new") && x.optLong("told") > 0) open.add(x);
+        add(b, "Brought up by you and not answered yet (answer_hint when they react):", newest(open), 4);
         return b.append(Slips.prompt(mind)).toString();
     }
     public static List<String> search(Mind mind, List<String> queries) {

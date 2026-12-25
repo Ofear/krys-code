@@ -257,6 +257,9 @@ final class PhoneTools implements ChatClient.Tools {
             case "forget": return "Forgot something it remembered";
             case "forget_screens": return a.optInt("minutes") > 0 ? "Erased the last " + a.optInt("minutes") + " minutes of screen memory" : "Erased the screen memory";
             case "note_promise": return "Kept your promise: " + what;
+            case "start_goal": return "Took on a goal: " + first(a.optString("goal"), 140);
+            case "answer_goal": return a.optBoolean("pause") ? "Paused a goal" : "Went on with a goal";
+            case "note_aim": return "Kept what matters to you: " + what;
             case "note_decision": return "Kept your decision: " + what;
             case "watch_for": return "Started watching for: " + what;
             case "do_tonight": return "Put on tonight's list: " + first(a.optString("task"), 140);

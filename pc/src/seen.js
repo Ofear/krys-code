@@ -45,6 +45,13 @@ class Seen {
     for (const d of docs) d.s = want.reduce((s, w) => s + (d.c[w] ? Math.log(1 + docs.length / df[w]) * (1 + Math.min(1, Math.log(d.c[w]) / 3)) : 0), 0);
     return docs.filter(d => d.s > 0).sort((a, b) => b.s - a.s || b.x.t - a.x.t).slice(0, max).map(({ x }) => ({ ...x, s: this.around(x.x, want) }));
   }
+  /** Minutes in front of each app and window, most first. Between two looks it counts what was there, up to a few minutes. */
+  time(after) {
+    const l = this.all().filter(x => x.e >= after), by = {}; for (const d of new Set(l.map(x => x.d))) { const o = l.filter(x => x.d === d).sort((a, b) => a.t - b.t); o.forEach((x, i) => { const end = Math.max(x.e, Math.min(o[i + 1]?.t ?? x.e + 60000, x.e + 5 * 60000)), n = [x.a, x.w].filter(Boolean).join(': ').replace(/\s+/g, ' ').slice(0, 90) || 'something without a name'; by[n] = (by[n] || 0) + Math.max(20000, end - Math.max(after, x.t)); }); }
+    return Object.entries(by).map(([name, ms]) => ({ name, min: Math.round(ms / 60000) })).filter(x => x.min).sort((a, b) => b.min - a.min);
+  }
+  /** The last things on the screens in few words, for thinking ahead. */
+  digest(after) { const f = t => new Date(t).toLocaleString('en-US', { weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }); return this.all().filter(x => x.e >= after).sort((a, b) => a.t - b.t).slice(-60).map(x => `- ${f(x.t)} ${[x.a, x.w].filter(Boolean).join(': ').slice(0, 100)}: ${x.x.replace(/\s+/g, ' ').slice(0, 220)}`).join('\n') || 'nothing'; }
   /** The lines that match, and the ones beside them. */
   around(text, want) { const l = text.split('\n'), hit = l.map(s => { const w = new Set(words(s)); return want.filter(q => w.has(q)).length; }), top = hit.map((h, i) => [h, i]).filter(h => h[0]).sort((a, b) => b[0] - a[0]).slice(0, 4).map(h => h[1]), show = new Set(top.flatMap(i => [i - 1, i, i + 1])); return (top.length ? l.filter((_, i) => show.has(i)) : l.slice(0, 5)).join('\n').slice(0, 700); }
 

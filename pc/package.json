@@ -49,9 +49,7 @@
       "!node_modules/@tesseract.js-data/*/4.0.0/**",
       "!node_modules/tesseract.js/dist/**",
       "!node_modules/tesseract.js-core/*.wasm.js",
-      "!node_modules/tesseract.js-core/tesseract-core.*",
-      "!node_modules/tesseract.js-core/tesseract-core-simd.*",
-      "!node_modules/tesseract.js-core/tesseract-core-relaxedsimd.*",
+      "!node_modules/tesseract.js-core/*-lstm.*",
       "package.json"
     ],
     "electronVersion": "45.8.2",

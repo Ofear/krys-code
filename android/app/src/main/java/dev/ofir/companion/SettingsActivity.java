@@ -174,6 +174,10 @@ public final class SettingsActivity extends Activity {
                 reply(id, state(), null);
                 return;
             }
+            case "addGoal": if (a.getString(0).trim().isEmpty()) throw new Exception("Say what the goal is."); if (Life.openGoals(brain.mind) >= 5) throw new Exception("Five at a time. Stop one first."); Life.goal(brain.mind, a.getString(0), a.optString(1), 0, prefs.sp.getString("seenMe", "phone")); brain.changed(); reply(id, state(), null); return;
+            case "goalDo": { String w = a.getString(1); JSONObject g = brain.mind.item(a.getString(0)); if (g != null && g.optString("k").equals("goal")) { if (w.equals("pause")) brain.mind.change(a.getString(0), "state", "paused"); else brain.mind.change(a.getString(0), "state", "active", "next", System.currentTimeMillis(), "fails", 0, "answered", w.equals("answer") ? a.optString(2) : g.optString("answered")); brain.changed(); } reply(id, state(), null); return; }
+            case "addAim": { String w = a.getString(0).trim(); if (!w.isEmpty() && brain.mind.items("aim").size() < 7) brain.mind.keep("aim", new JSONObject().put("what", w.length() > 200 ? w.substring(0, 200) : w)); brain.changed(); reply(id, state(), null); return; }
+            case "hint": brain.mind.change(a.getString(0), "state", a.optBoolean(1) ? "yes" : "no", "told", System.currentTimeMillis()); brain.changed(); reply(id, state(), null); return;
             case "forgetSeen": brain.forgetSeen(a.optLong(0)); reply(id, state(), null); return;
             case "pauseSeen": prefs.sp.edit().putLong("seenQuiet", a.optLong(0) > 0 ? System.currentTimeMillis() + a.optLong(0) * 60000 : 0).apply(); reply(id, state(), null); return;
             case "wipeHistory": brain.wipeHistory(); reply(id, state(), null); return;

@@ -54,7 +54,7 @@ public final class ScreenService extends AccessibilityService {
     private final Runnable look = new Runnable() { public void run() { waiting = false; looked = SystemClock.elapsedRealtime(); try { remember(); } catch (RuntimeException e) { /* a window closed while being read */ } } };
     private void glance(AccessibilityEvent e) {
         if (!Brain.get(this).seeing()) return;
-        if (reader == null) { reader = new HandlerThread("screen memory", Process.THREAD_PRIORITY_BACKGROUND); reader.start(); later = new Handler(reader.getLooper()); }
+        if (reader == null) { reader = new HandlerThread("screen memory", android.os.Process.THREAD_PRIORITY_BACKGROUND); reader.start(); later = new Handler(reader.getLooper()); }
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && e.getPackageName() != null) { titleOf = e.getPackageName().toString(); List<String> t = strings(e); title = t.isEmpty() ? "" : shorten(t.get(0)); }
         // once things settle, and at most every eight seconds
         if (!waiting) { waiting = true; later.postDelayed(look, Math.max(1500, looked + 8000 - SystemClock.elapsedRealtime())); }

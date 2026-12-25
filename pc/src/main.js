@@ -19,7 +19,7 @@ setImmediate(() => watchHangs());
 // A slip in one place must not put an error box on the screen and leave the rest half alive.
 process.on('uncaughtException', e => { console.error(e); try { note('error: ' + (e.stack || e.message)); stopWork(); fail('Something went wrong in Krys. Try again; if it comes back, tell Ofir: ' + String(e.message).slice(0, 120)); } catch { /* too early to show anything */ } });
 const { Store } = require('./store'), { PROVIDERS, checkBase, byId } = require('./providers'), { Chat, openai } = require('./chat');
-const { RealtimeVoice } = require('./realtime'), { Sentences, clean, isHebrew } = require('./speech'), { DeskDive } = require('./deskdive'), { Tools } = require('./tools'), { Brain } = require('./brain'), { Google, loopback } = require('./sync'), { Portal } = require('./portal'), { Seen, barred } = require('./seen'), ocr = require('./ocr'), { DesktopKey } = require('./shortcut'), { LiveTalk, yesNo } = require('./live'), { words } = require('./history'), permit = require('./permit'), { Permits } = permit, { Reach } = require('./reach'), life = require('./life'), { Keeper, Judge } = require('./keeper'), { Receipts } = require('./receipts'), system_ = require('./system'), { check, find } = require('./check'), { Mcp, parseConfig } = require('./mcp'), { Door, Agent } = require('./a2a'), attached = require('./files'), { Improver } = require('./improve'), { Proofs } = require('./proof');
+const { RealtimeVoice } = require('./realtime'), { Sentences, clean, isHebrew } = require('./speech'), { DeskDive } = require('./deskdive'), { Tools } = require('./tools'), { Brain } = require('./brain'), { Google, loopback } = require('./sync'), { Portal } = require('./portal'), { Seen, barred } = require('./seen'), ocr = require('./ocr'), { Ahead } = require('./ahead'), { DesktopKey } = require('./shortcut'), { LiveTalk, yesNo } = require('./live'), { words } = require('./history'), permit = require('./permit'), { Permits } = permit, { Reach } = require('./reach'), life = require('./life'), { Keeper, Judge } = require('./keeper'), { Receipts } = require('./receipts'), system_ = require('./system'), { check, find } = require('./check'), { Mcp, parseConfig } = require('./mcp'), { Door, Agent } = require('./a2a'), attached = require('./files'), { Improver } = require('./improve'), { Proofs } = require('./proof');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal');
 // carries settings over from when the app was called Companion
@@ -525,11 +525,12 @@ ipcMain.on('send', (e, n, ...a) => { if (Object.hasOwn(on, n)) on[n](...a); });
 function view() {
   const p = store.provider();
   return { platform: 'desktop', mind: brain.view(), version: app.getVersion(), running: !hidden, provider: p.id, providers: PROVIDERS.map(q => ({ id: q.id, name: q.name, search: q.search, custom: !!q.custom, keyHint: q.keyHint, hasKey: store.hasKey(q.id), model: store.model(q), base: store.base(q), ready: !store.missing(q) })),
+    seenUse: store.get('seenUse'), notice: store.get('notice'), early: store.get('early'), drift: store.get('drift'),
     seen: store.get('seen'), seenPics: store.get('seenPics'), seenNot: store.get('seenNot'), seenDays: store.get('seenDays'), seenWhy: seenWhy(), seenAt: seen?.view(),
     voices: store.voices(), voice: store.voice(), liveVoices: store.liveVoices(), liveVoice: store.liveVoice(), hands: portal || !!divePath(), portal, checked: store.get('checked'), shortcutOk, wayland, os: process.platform,
     ...Object.fromEntries(['about', 'gender', 'style', 'size', 'captions', 'speak', 'follow', 'talk', 'search', 'actions', 'control', 'ask', 'shortcut', 'startup', 'cli', 'learn', 'door', 'doorLan', 'doorKnows', 'helper', 'night', 'guess', 'reach', 'improve', 'proof'].map(k => [k, store.get(k)])),
     servers: mcp.view(), agents: agents.map(a => ({ name: a.name, url: a.url, about: a.about, ask: a.ask || 'ask' })), doorUrl: door?.url || '', doorError, joining, update, permits: permits.list(), devices: reach?.devices.map(d => ({ id: d.id, name: d.name, t: d.t })) || [], myName: reach?.me.name || '', mac, macNeeds: macNeeds(),
-    life: Object.fromEntries(['promise', 'watch', 'night', 'routine', 'decision', 'idea', 'slip'].map(k => [k, brain.mind.items(k).sort((a, b) => k === 'promise' ? (a.due || 9e15) - (b.due || 9e15) : b.at - a.at).slice(0, 60)])), receipts: (receipts?.view() || []).map(r => ({ ...r, proof: !!r.run && proofs.has(r.run) })), judged: judge?.view() || [], news: (store.d.news || []).slice(-15).reverse() };
+    life: Object.fromEntries(['promise', 'watch', 'night', 'routine', 'decision', 'idea', 'slip', 'goal', 'aim', 'hint', 'risk'].map(k => [k, brain.mind.items(k).sort((a, b) => k === 'promise' ? (a.due || 9e15) - (b.due || 9e15) : b.at - a.at).slice(0, 60)])), receipts: (receipts?.view() || []).map(r => ({ ...r, proof: !!r.run && proofs.has(r.run) })), judged: judge?.view() || [], news: (store.d.news || []).slice(-15).reverse() };
 }
 function push() { emit(settings, 'state', view()); }
 let signIn = null, lastToken = '', joining = '', letIn = async (name, code) => (await dialog.showMessageBox({ type: 'question', title: 'Krys', message: `Let your ${name} in?`, detail: `It will share this Krys: conversations, memories and AI keys.\n\nMake sure it shows the number ${code}. If you didn't start this, don't allow it.`, buttons: ['Allow', "Don't allow"], defaultId: 1, cancelId: 1, noLink: true, icon: path.join(UI, 'icon.png') })).response === 0;
@@ -553,7 +554,7 @@ function helper(on) {
 
 // ---- a second self: what goes on without being asked ----
 
-let receipts = null, better = null, proofs = null, lastProof = '', keeper = null, judge = null, watching = null;
+let receipts = null, better = null, ahead = null, proofs = null, lastProof = '', keeper = null, judge = null, watching = null;
 const me = () => ({ id: store.d.me, name: mac ? 'Mac' : linux ? 'computer' : 'PC' });
 const aiChat = () => { const p = store.provider(); return [p, new Chat(p, test && process.env.COMPANION_TEST_API || (p.custom ? checkBase(store.base(p)) : p.base)), { key: store.key(p.id), model: store.model(p) }]; };
 /** One question to the user's AI without tools or any trace in the conversation. */
@@ -561,7 +562,7 @@ async function aside(system, question, ms = 60000) { const [, chat, k] = aiChat(
 /** Works something out in the background. It can look, but nothing it might be tricked into can send, click or change. */
 async function quietly(question) {
   const [, chat, k] = aiChat(), signal = AbortSignal.timeout(600000), no = async () => false;
-  const tools = new Tools({ dive: null, quiet: true, signal, question, permits: null, mcp, commands: store.get('cli') === 'off' ? 'off' : 'read', host: { status() {}, confirm: no, recall: (q, o) => brain.old.search(q, o), known: known_, jpeg: b => jpeg(nativeImage.createFromBuffer(Buffer.from(b, 'base64')), 1280).jpeg } });
+  const tools = new Tools({ dive: null, quiet: true, signal, question, permits: null, mcp, commands: store.get('cli') === 'off' ? 'off' : 'read', host: { status() {}, confirm: no, recall: (q, o) => brain.old.search(q, o), known: known_, screens: seen && store.get('seenUse') ? { search: (q, o) => seen.search(q, o) } : null, jpeg: b => jpeg(nativeImage.createFromBuffer(Buffer.from(b, 'base64')), 1280).jpeg } });
   return clean(await chat.ask({ ...k, system: systemPrompt(false).replace('Your answer is read aloud and shown in a small caption, so speak naturally: ', '') + ' You are working in the background now; the user is not here. Nobody can answer questions or approve anything. What you write is read later as text, so it may be longer when the task needs it.', question, search: store.get('search'), tools, signal }));
 }
 const known_ = qs => { const m = brain.mind.about(qs, words), a = store.get('about').trim(), l = life.search(brain.mind, qs, words); return m.length || a || l.length ? 'What you already know about the user:\n' + [...m.map(x => x.x), ...(a ? [a] : []), ...l].join('\n') + '\n\n' : ''; };
@@ -584,7 +585,9 @@ function openSelf() {
   better = new Improver({ mind: () => brain.mind, quiet: quietly, tell, alike, changed: () => { brain.changed(); push(); }, on: () => store.get('improve'), ready: () => !store.missing(store.provider()), nightHour: () => store.get('night'), away: () => keeper.away(), now: () => keeper.now(),
     skills: () => [...new Tools({ dive: {}, actions: true, permits, self: { mind: brain.mind, me: me() }, receipts, commands: store.get('cli'), devices: ['the phone'], host: { teach() {}, show() {} } }).specs].map(t => `- ${t.name}: ${t.description.split('. ')[0]}`).join('\n') });
   keeper = new Keeper({ mind: () => brain.mind, me: { id: store.d.me }, quiet: quietly, tell, changed: () => { brain.changed(); push(); }, ready: () => !store.missing(store.provider()), nightHour: () => store.get('night'), away: () => test ? !!global.companionAway : pm.getSystemIdleTime() > 600 || pm.getSystemIdleState(60) === 'locked', ...(test && process.env.COMPANION_TEST_NOW ? { now: () => Date.now() + (global.companionShift || 0) } : {}) });
-  if (!test) setInterval(() => keeper.tick().catch(() => {}).then(() => better.tick()).catch(() => {}), 60000);
+  ahead = new Ahead({ mind: () => brain.mind, me: { id: store.d.me }, quiet: quietly, tell, alike, changed: () => { brain.changed(); push(); }, ready: () => !store.missing(store.provider()), nightHour: () => store.get('night'), away: () => keeper.away(), now: () => keeper.now(), on: k => store.get(k),
+    screens: () => seen && store.get('seenUse') && seen.names().length ? seen : null, talks: after => brain.old.search([], { after, max: 60 }).filter(t => !t.q.startsWith('(nothing was asked')).sort((a, b) => a.t - b.t) });
+  if (!test) setInterval(() => keeper.tick().catch(() => {}).then(() => better.tick()).catch(() => {}).then(() => ahead.tick()).catch(() => {}), 60000);
 }
 
 // ---- remembering what was on the screen ----
@@ -612,7 +615,7 @@ async function glance() {
     if (barred(w.app || '', w.title || '', '', w.app || w.title ? seenList() : [])) { lastGlance = ''; return null; }
     if (lastGlance && differ(lastGlance, o.jpeg) < .002) return null; lastGlance = o.jpeg;
     const x = seen.add({ app: w.app || '', title: w.title || '', text: await ocr.read(o.jpeg), pic: store.get('seenPics') ? small(o.jpeg) : '' }); return x;
-  } catch (e) { seenTrouble = 'The last look did not work: ' + e.message; return null; } finally { glancing = false; }
+  } catch (e) { seenTrouble = 'The last look did not work: ' + String(e?.message || e).slice(0, 200); return null; } finally { glancing = false; }
 }
 function forgetSeen(minutes) { const t = Date.now(); brain.mind.keep('cut', { from: minutes > 0 ? t - minutes * 60000 : 0, to: t }); seen.hurry = true; seen.tidy(); lastGlance = ''; brain.changed(); push(); }
 
@@ -689,6 +692,9 @@ const calls = {
   removeAgent(n) { keep('agents', (secret('agents') || []).filter(a => a.name !== n)); agents = agents.filter(a => a.name !== n); return view(); },
   doorCopy(what) { clipboard.writeText(what === 'token' ? store.key('door') : door?.url || ''); },
   async doorNew() { store.dropKey('door'); await openDoor(); return view(); },
+  addGoal(w, d) { if (!String(w).trim()) throw new Error('Say what the goal is.'); if (brain.mind.items('goal').filter(g => g.state !== 'finished').length >= 5) throw new Error('Five at a time. Stop one first.'); life.goal(brain.mind, w, d, 0, { id: store.d.me }); brain.changed(); return view(); },
+  goalDo(id, what, text) { const g = brain.mind.item(id); if (g?.k === 'goal') brain.mind.change(id, what === 'pause' ? { state: 'paused' } : { state: 'active', next: Date.now(), fails: 0, ...(what === 'answer' ? { answered: String(text || '').slice(0, 1500) } : {}) }); brain.changed(); return view(); },
+  addAim(w) { w = String(w).trim().slice(0, 200); if (w && brain.mind.items('aim').length < 7) brain.mind.keep('aim', { what: w }); brain.changed(); return view(); }, hint(id, yes) { brain.mind.change(id, { state: yes ? 'yes' : 'no', told: Date.now() }); brain.changed(); return view(); },
   forgetSeen(m) { forgetSeen(Number(m) || 0); return view(); }, pauseSeen(m) { quietUntil = m ? Date.now() + m * 60000 : 0; menu(); return view(); },
   wipeHistory() { brain.wipeHistory(); return view(); },
   googleCancel() { signIn = null; },
@@ -799,5 +805,5 @@ app.whenReady().then(() => {
   menu(); bind();
   if (store.missing(store.provider()) || process.argv.includes('--settings')) openSettings();
 });
-if (test) global.companion = { seen: () => seen, glance, seenWhy, better: () => better, proof: () => lastProof, proofs: () => proofs, ask_: q => confirm(q, turn), viewer: () => view_, trusted: () => onOwn(), tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, judge: () => judge, quietly, teach, ask: q => ask(q), calls, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, type, hide: () => hideCaption(), files: () => files, take: l => take(l), set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
+if (test) global.companion = { ahead: () => ahead, seen: () => seen, glance, seenWhy, better: () => better, proof: () => lastProof, proofs: () => proofs, ask_: q => confirm(q, turn), viewer: () => view_, trusted: () => onOwn(), tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, judge: () => judge, quietly, teach, ask: q => ask(q), calls, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, type, hide: () => hideCaption(), files: () => files, take: l => take(l), set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
 }
