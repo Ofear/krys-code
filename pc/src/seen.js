@@ -8,7 +8,7 @@ const TEXT = 6000, DAYSIZE = 2e6, PICS = 14 * DAY, MAXPICS = 3000, day = t => ne
 /** Lines that look like a secret are never kept, nor the short line after them, where the code itself often stands. */
 function safe(text) { const out = []; let after = false; for (const l of String(text).split('\n')) { const s = SECRET.test(l); if (!s && !(after && l.trim().length < 40 && (/\d/.test(l) || !/\s/.test(l.trim())))) out.push(l.trim()); after = s; } return out.filter(Boolean).join('\n'); }
 /** Is this something the user never wants kept? Judged by the app and window, or by the top of the screen where the window has no known name. */
-function barred(app, title, text, list) { const top = `${app} ${title}`.trim() || String(text).split('\n').slice(0, 4).join(' '), h = top.toLowerCase(); return [...NEVER, ...list].some(w => { w = w.trim().toLowerCase(); return w && (/^[a-z0-9 ]+$/.test(w) ? new RegExp(`(?<![a-z0-9])${w}(?![a-z0-9])`).test(h) : h.includes(w)); }); }
+function barred(app, title, text, list) { const top = `${app} ${title}`.trim() || String(text).split('\n').slice(0, 9).join(' '), h = top.toLowerCase(); return [...NEVER, ...list].some(w => { w = w.trim().toLowerCase(); return w && (/^[a-z0-9 ]+$/.test(w) ? new RegExp(`(?<![a-z0-9])${w}(?![a-z0-9])`).test(h) : h.includes(w)); }); }
 
 class Seen {
   /** list(): what else is never kept. cuts(): ranges the user erased, from any device. */

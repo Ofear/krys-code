@@ -611,7 +611,7 @@ async function glance() {
   if (glancing || away_ || (seenWhy() && !seenTrouble) || state !== 'idle' || talk || asking || watching || BrowserWindow.getFocusedWindow() || !test && require('electron').powerMonitor.getSystemIdleTime() > 90) return null;
   glancing = true; const dive = makeHands(() => {}); dive.max = 2200;
   try {
-    let o; peeking = true; try { o = await dive.look(); } finally { dive.stop(); peeking = false; } const w = o.active_window || {}; if (state !== 'idle' || seenWhy() && !seenTrouble) return null; seenTrouble = '';
+    let o; peeking = true; try { o = await dive.see(); } finally { dive.stop(); peeking = false; } const w = o.active_window || {}; if (state !== 'idle' || seenWhy() && !seenTrouble) return null; seenTrouble = '';
     if (barred(w.app || '', w.title || '', '', w.app || w.title ? seenList() : [])) { lastGlance = ''; return null; }
     if (lastGlance && differ(lastGlance, o.jpeg) < .002) return null; lastGlance = o.jpeg;
     const x = seen.add({ app: w.app || '', title: w.title || '', text: await ocr.read(o.jpeg), pic: store.get('seenPics') ? small(o.jpeg) : '' }); return x;
