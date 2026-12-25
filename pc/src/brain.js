@@ -52,6 +52,7 @@ class Brain {
         try {
           if (await this.sync.run(this.mind)) { for (const k of SHARED) { const v = this.mind.get(k); if (v !== undefined) this.store.d[k] = v === 'own' ? 'system' : v; } this.store.save(); this.save(); }
           this.gather(); const late = await this.sync.history(this.old, this.seen, this.mind.get('wiped') || 0); this.saveHistory(late);
+          if (this.screens && (this.screens.hurry || Date.now() - (this.screensAt || 0) > 300000)) { this.screens.hurry = false; this.screensAt = Date.now(); await this.sync.screens(this.screens, this.store.get('seen')); }
           const news = await this.sync.secrets(this.store.shared()); if (Object.keys(news).length) this.store.takeShared(news);
           this.error = ''; this.at = Date.now();
         } catch (e) { this.error = e.message; if (e.status === 404) this.disconnect(); }
@@ -67,7 +68,7 @@ class Brain {
     this.error = ''; this.link(); await this.pull();
     if (this.error) throw new Error(this.error);
   }
-  disconnect() { this.sync = null; this.seen = {}; for (const m of Object.keys(this.old.months)) this.old.dirty.add(m); this.saveHistory(); this.at = 0; this.store.dropKey('sync'); }
+  disconnect() { this.sync = null; if (this.screens) { this.screens.tags = {}; for (const n of this.screens.names()) if (n.endsWith('~' + this.screens.me)) this.screens.dirty.add(n); } this.seen = {}; for (const m of Object.keys(this.old.months)) this.old.dirty.add(m); this.saveHistory(); this.at = 0; this.store.dropKey('sync'); }
   async erase() { if (this.sync) await this.sync.erase(); this.disconnect(); }
   view() { return { on: !!this.sync, locked: this.locked > 0, where: this.sync?.google ? 'Google' : 'GitHub', at: this.at, error: this.error, memories: this.mind.memories().map(m => ({ id: m.id, text: m.x, learned: !!m.l, before: m.w || '' })), turns: this.mind.d.turns.length, history: this.old.size }; }
 }

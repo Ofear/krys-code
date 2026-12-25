@@ -1,7 +1,7 @@
 {
   "name": "krys",
   "productName": "Krys",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "description": "A floating crystal that answers and helps you use your computer",
   "author": "Ofir <krys@localhost>",
   "license": "UNLICENSED",
@@ -18,9 +18,12 @@
     "@fontsource-variable/instrument-sans": "5.3.1",
     "@hyzyla/pdfium": "^3.0.1",
     "@noble/curves": "2.5.2",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/heb": "1.0.0",
     "dbus-next": "0.10.2",
     "electron-updater": "6.8.11",
     "mammoth": "^1.13.1",
+    "tesseract.js": "7.0.0",
     "unpdf": "^3.1.0",
     "ws": "8.23.4"
   },
@@ -43,6 +46,12 @@
       "ui/**",
       "!node_modules/@hyzyla/pdfium/dist/*base64*",
       "!node_modules/@hyzyla/pdfium/dist/*.esm.*",
+      "!node_modules/@tesseract.js-data/*/4.0.0/**",
+      "!node_modules/tesseract.js/dist/**",
+      "!node_modules/tesseract.js-core/*.wasm.js",
+      "!node_modules/tesseract.js-core/tesseract-core.*",
+      "!node_modules/tesseract.js-core/tesseract-core-simd.*",
+      "!node_modules/tesseract.js-core/tesseract-core-relaxedsimd.*",
       "package.json"
     ],
     "electronVersion": "45.8.2",
@@ -154,6 +163,22 @@
     },
     "dmg": {
       "title": "Krys"
-    }
+    },
+    "asarUnpack": [
+      "node_modules/tesseract.js/**",
+      "node_modules/tesseract.js-core/**",
+      "node_modules/@tesseract.js-data/**",
+      "node_modules/bmp-js/**",
+      "node_modules/is-url/**",
+      "node_modules/node-fetch/**",
+      "node_modules/whatwg-url/**",
+      "node_modules/tr46/**",
+      "node_modules/webidl-conversions/**",
+      "node_modules/wasm-feature-detect/**",
+      "node_modules/zlibjs/**",
+      "node_modules/regenerator-runtime/**",
+      "node_modules/idb-keyval/**",
+      "node_modules/opencollective-postinstall/**"
+    ]
   }
 }

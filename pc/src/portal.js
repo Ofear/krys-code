@@ -14,7 +14,7 @@ class Portal {
   constructor({ tokens, encode, shrink, onStatus = () => {} }) { Object.assign(this, { tokens, encode, shrink, onStatus }); this.n = 0; this.view = null; this.hands = false; }
 
   async start() {
-    if (this.session) return;
+    if (this.session) return; if (this.max === undefined) await this.wait?.(); // the desktop's permission slip is good for one session at a time
     const { sessionBus, Variant } = require('dbus-next');
     this.V = (t, v) => new Variant(t, v);
     const bus = this.bus = sessionBus(); bus.on('error', () => {});
@@ -78,7 +78,7 @@ class Portal {
         const w = +(c?.[1] || c?.[3]), h = +(c?.[2] || c?.[4]);
         if (!w || b.length < w * h * 4) return end(no, new Error('The screen stream sent no picture.'));
         for (let i = 3; i < b.length; i += 4) b[i] = 255;
-        end(ok, this.encode(b.subarray(0, w * h * 4), w, h, 1280)); });
+        end(ok, this.encode(b.subarray(0, w * h * 4), w, h, this.max || 1280)); });
     });
   }
 
@@ -86,7 +86,7 @@ class Portal {
   async still() {
     const r = await this.ask((t, v) => this.shots.Screenshot('', { handle_token: v('s', t), interactive: v('b', false) }), 60), f = fileURLToPath(r.uri.value), b = fs.readFileSync(f);
     try { fs.unlinkSync(f); } catch { /* not ours to remove */ }
-    return this.shrink(b, 1280);
+    return this.shrink(b, this.max || 1280);
   }
 
   title() { return ''; } // Wayland doesn't tell apps which window is in front

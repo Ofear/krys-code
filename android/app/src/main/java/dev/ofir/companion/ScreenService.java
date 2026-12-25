@@ -9,7 +9,7 @@ import java.lang.reflect.*;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** Android's accessibility bridge: reads what is on the screen and acts on it. It keeps nothing and runs only when asked. */
+/** Android's accessibility bridge: reads what is on the screen and acts on it. It keeps nothing and runs only when asked, unless the user turns screen memory on. */
 public final class ScreenService extends AccessibilityService {
     static volatile ScreenService live;
     private static final int MAX_ITEMS = 260, MAX_CHARS = 11000;
@@ -22,6 +22,7 @@ public final class ScreenService extends AccessibilityService {
     private String lastApp = "", typing = "";
     static List<String> watch() { ScreenService s = live; if (s != null) { s.lastApp = ""; s.typing = ""; } return lesson = Collections.synchronizedList(new ArrayList<String>()); }
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
+        glance(e);
         List<String> l = lesson;
         if (l == null || e.getPackageName() == null || getPackageName().contentEquals(e.getPackageName()) || l.size() > 200) return;
         int t = e.getEventType();
@@ -47,6 +48,31 @@ public final class ScreenService extends AccessibilityService {
             if (key.equals(typing) && !l.isEmpty()) l.set(l.size() - 1, said); else l.add(said);
             typing = key;
         }
+    }
+    // ---- screen memory: only while the user has it on ----
+    private HandlerThread reader; private Handler later; private long looked; private volatile boolean waiting; private String title = "", titleOf = "";
+    private final Runnable look = new Runnable() { public void run() { waiting = false; looked = SystemClock.elapsedRealtime(); try { remember(); } catch (RuntimeException e) { /* a window closed while being read */ } } };
+    private void glance(AccessibilityEvent e) {
+        if (!Brain.get(this).seeing()) return;
+        if (reader == null) { reader = new HandlerThread("screen memory", Process.THREAD_PRIORITY_BACKGROUND); reader.start(); later = new Handler(reader.getLooper()); }
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && e.getPackageName() != null) { titleOf = e.getPackageName().toString(); List<String> t = strings(e); title = t.isEmpty() ? "" : shorten(t.get(0)); }
+        // once things settle, and at most every eight seconds
+        if (!waiting) { waiting = true; later.postDelayed(look, Math.max(1500, looked + 8000 - SystemClock.elapsedRealtime())); }
+    }
+    private void remember() {
+        Brain b = Brain.get(this);
+        if (!b.seeing() || !((PowerManager) getSystemService(POWER_SERVICE)).isInteractive() || ((android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isKeyguardLocked()) return;
+        android.content.pm.ResolveInfo h = getPackageManager().resolveActivity(new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME), 0); String home = h == null ? "" : h.activityInfo.packageName;
+        for (AccessibilityNodeInfo r : roots()) {
+            String pkg = name(r).toString(); if (pkg.equals(getPackageName()) || pkg.equals("com.android.systemui") || pkg.equals(home) || pkg.contains("inputmethod")) continue;
+            StringBuilder t = new StringBuilder(); words(r, t, 0); String app = app(pkg), w = pkg.equals(titleOf) && !title.equals(app) ? title : "";
+            b.screens.add(app, pkg, w, t.toString());
+        }
+    }
+    private static void words(AccessibilityNodeInfo n, StringBuilder b, int depth) {
+        if (n == null || depth > 60 || b.length() > 9000 || !n.isVisibleToUser() || n.isPassword()) return;
+        String s = label(n); if (s.length() > 1 && !(b.length() > s.length() && b.indexOf(s + "\n") >= 0)) b.append(s.length() > 1500 ? s.substring(0, 1500) : s).append('\n');
+        for (int i = 0; i < n.getChildCount(); i++) words(n.getChild(i), b, depth + 1);
     }
     private static List<String> strings(AccessibilityEvent e) { List<String> o = new ArrayList<>(); for (CharSequence s : e.getText()) if (s != null && s.length() > 0) o.add(s.toString()); return o; }
     private static String shorten(String s) { s = s.replaceAll("\\s+", " ").trim(); return s.length() > 120 ? s.substring(0, 120) + "…" : s; }

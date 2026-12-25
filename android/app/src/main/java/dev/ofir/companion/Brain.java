@@ -42,10 +42,30 @@ final class Brain {
         for (String k : Mind.SHARED) if (mind.get(k) == null && prefs.sp.contains(k)) mind.set(k, out(k), 1);
         dir = new File(c.getFilesDir(), "history");
         openHistory();
+        openSeen(c);
         final Context app = c;
         Sync.tokens = new GoogleAuth(app);
         link();
         main.postDelayed(new Runnable() { public void run() { meet(app); main.postDelayed(this, front != null ? 5000 : 30000); } }, 4000);
+    }
+    Seen screens; private long screensAt;
+    private void openSeen(Context c) {
+        byte[] key;
+        try {
+            String k = prefs.secret("seen"); // its key sits in the phone's own keystore
+            if (k == null || k.isEmpty()) { key = new byte[32]; new java.security.SecureRandom().nextBytes(key); prefs.setSecret("seen", WebSocket.Base64.encode(key)); } else key = WebSocket.Base64.decode(k);
+        } catch (Exception e) { return; }
+        String me = prefs.sp.getString("seenMe", ""); if (me.isEmpty()) { me = "p" + UUID.randomUUID().toString().substring(0, 8); prefs.sp.edit().putString("seenMe", me).apply(); }
+        screens = new Seen(new File(c.getFilesDir(), "seen"), key, me, DEVICE, new Seen.Host() {
+            public long now() { return System.currentTimeMillis(); } public int days() { return prefs.sp.getInt("seenDays", 90); } public List<JSONObject> cuts() { return mind.items("cut"); }
+            public List<String> list() { return Arrays.asList(prefs.sp.getString("seenNot", "").split("[,\\n]")); } });
+        worker.execute(new Runnable() { public void run() { screens.tidy(); } });
+    }
+    boolean seeing() { return screens != null && prefs.on("seen", false) && System.currentTimeMillis() > prefs.sp.getLong("seenQuiet", 0); }
+    void forgetSeen(long minutes) {
+        long t = System.currentTimeMillis();
+        try { mind.keep("cut", new JSONObject().put("from", minutes > 0 ? t - minutes * 60000 : 0).put("to", t)); } catch (JSONException e) { return; }
+        if (screens != null) { screens.hurry = true; screens.tidy(); } changed();
     }
     static volatile android.app.Activity front; // the open settings page, if any
     private final Set<String> met = Collections.synchronizedSet(new HashSet<String>());
@@ -184,7 +204,7 @@ final class Brain {
         return worker.submit(new Runnable() { public void run() {
             Sync s = sync;
             if (s == null) return;
-            try { if (s.run(mind)) { apply(); save(); } gather(); s.history(old, seen, wiped()); saveHistory(); JSONObject news = s.secrets(prefs.shared()); if (news.length() > 0) prefs.takeShared(news); error = ""; at = System.currentTimeMillis(); }
+            try { if (s.run(mind)) { apply(); save(); } gather(); s.history(old, seen, wiped()); saveHistory(); if (screens != null && (screens.hurry || System.currentTimeMillis() - screensAt > 300000)) { screens.hurry = false; screensAt = System.currentTimeMillis(); s.screens(screens, prefs.on("seen", false)); } JSONObject news = s.secrets(prefs.shared()); if (news.length() > 0) prefs.takeShared(news); error = ""; at = System.currentTimeMillis(); }
             catch (Exception e) { error = String.valueOf(e.getMessage()); if (e instanceof Sync.Failure && ((Sync.Failure) e).status == 404) disconnect(); }
             tell();
         } });
@@ -209,7 +229,7 @@ final class Brain {
         pull().get();
         if (!error.isEmpty()) throw new IOException(error);
     }
-    void disconnect() { sync = null; at = 0; seen = new JSONObject(); synchronized (old) { old.dirty.addAll(old.months.keySet()); } prefs.dropSecret("sync"); }
+    void disconnect() { sync = null; if (screens != null) { screens.tags = new JSONObject(); for (String n : screens.names()) if (n.endsWith("~" + screens.me)) screens.dirty.add(n); } at = 0; seen = new JSONObject(); synchronized (old) { old.dirty.addAll(old.months.keySet()); } prefs.dropSecret("sync"); }
     void erase() throws Exception { Sync s = sync; if (s != null) s.erase(); disconnect(); }
 
     JSONObject view() throws JSONException {

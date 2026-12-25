@@ -49,7 +49,7 @@ class DeskDive {
   }
   async look() {
     await this.start();
-    const args = { max_size: [1280, 1280] };
+    const args = { max_size: [this.max || 1280, this.max || 1280] };
     if (this.monitor) args.monitor_id = this.monitor;
     let o = await this.call('desktop_observe', args, 10000);
     if (!this.monitor && o.monitors?.length > 1) { // one screen at a time stays readable

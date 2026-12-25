@@ -71,6 +71,13 @@ public final class ToolSpecs {
                 "device,task", "device", p("string", "Which one", devices), "task", p("string", "The whole request in plain words, with every detail needed; it knows nothing of this conversation"));
     }
 
+    /** What was on the user's screens before. */
+    static void screens(JSONArray a) throws JSONException {
+        add(a, "search_screen_memory", "Search the words that were on the user's screens, on any device, in the past. For \"what was that page\", \"where did I see\", \"what did I do on Tuesday\". Give several phrasings, in English and Hebrew where they could differ. Leave the words out to go through a stretch of time.", "",
+                "queries", p("array", "Two to five short searches").put("items", new JSONObject().put("type", "string")), "after", p("string", "Only from this local time: YYYY-MM-DD or YYYY-MM-DDTHH:MM"), "before", p("string", "Only before this local time"));
+        add(a, "forget_screens", "Erase what was remembered from the screens, on all devices. Only when the user asks.", "", "minutes", p("integer", "How far back from now. Leave out to erase everything"));
+    }
+
     /** @param screen whether screen access is on, @param pictures whether screenshots work on this Android version */
     public static JSONArray build(boolean screen, boolean pictures) throws JSONException { return build(true, screen, pictures); }
 

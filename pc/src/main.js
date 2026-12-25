@@ -19,7 +19,7 @@ setImmediate(() => watchHangs());
 // A slip in one place must not put an error box on the screen and leave the rest half alive.
 process.on('uncaughtException', e => { console.error(e); try { note('error: ' + (e.stack || e.message)); stopWork(); fail('Something went wrong in Krys. Try again; if it comes back, tell Ofir: ' + String(e.message).slice(0, 120)); } catch { /* too early to show anything */ } });
 const { Store } = require('./store'), { PROVIDERS, checkBase, byId } = require('./providers'), { Chat, openai } = require('./chat');
-const { RealtimeVoice } = require('./realtime'), { Sentences, clean, isHebrew } = require('./speech'), { DeskDive } = require('./deskdive'), { Tools } = require('./tools'), { Brain } = require('./brain'), { Google, loopback } = require('./sync'), { Portal } = require('./portal'), { DesktopKey } = require('./shortcut'), { LiveTalk, yesNo } = require('./live'), { words } = require('./history'), permit = require('./permit'), { Permits } = permit, { Reach } = require('./reach'), life = require('./life'), { Keeper, Judge } = require('./keeper'), { Receipts } = require('./receipts'), system_ = require('./system'), { check, find } = require('./check'), { Mcp, parseConfig } = require('./mcp'), { Door, Agent } = require('./a2a'), attached = require('./files'), { Improver } = require('./improve'), { Proofs } = require('./proof');
+const { RealtimeVoice } = require('./realtime'), { Sentences, clean, isHebrew } = require('./speech'), { DeskDive } = require('./deskdive'), { Tools } = require('./tools'), { Brain } = require('./brain'), { Google, loopback } = require('./sync'), { Portal } = require('./portal'), { Seen, barred } = require('./seen'), ocr = require('./ocr'), { DesktopKey } = require('./shortcut'), { LiveTalk, yesNo } = require('./live'), { words } = require('./history'), permit = require('./permit'), { Permits } = permit, { Reach } = require('./reach'), life = require('./life'), { Keeper, Judge } = require('./keeper'), { Receipts } = require('./receipts'), system_ = require('./system'), { check, find } = require('./check'), { Mcp, parseConfig } = require('./mcp'), { Door, Agent } = require('./a2a'), attached = require('./files'), { Improver } = require('./improve'), { Proofs } = require('./proof');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal');
 // carries settings over from when the app was called Companion
@@ -317,8 +317,8 @@ function macAsk(which) {
 }
 /** Eyes and hands for this desktop: the desktop's own permission service on Wayland, DeskDive elsewhere. */
 function makeHands(onStatus) {
-  if (portal) return new Portal({ onStatus, tokens: { get: () => store.get('screenToken'), set: v => store.set('screenToken', v) },
-    encode: (b, w, h, max) => jpeg(nativeImage.createFromBitmap(b, { width: w, height: h }), max), shrink: (b, max) => jpeg(nativeImage.createFromBuffer(b), max) });
+  if (portal) return Object.assign(new Portal({ onStatus, tokens: { get: () => store.get('screenToken'), set: v => store.set('screenToken', v) },
+    encode: (b, w, h, max) => jpeg(nativeImage.createFromBitmap(b, { width: w, height: h }), max), shrink: (b, max) => jpeg(nativeImage.createFromBuffer(b), max) }), { wait: async () => { while (peeking) await sleep(50); } });
   return divePath() ? new DeskDive(divePath(), { onStatus, env: linux ? { DESKDIVE_SESSION: 'x11' } : {} }) : null;
 }
 /** How much two screenshots differ, 0 to 1. Lets a result say whether anything visibly happened. */
@@ -452,6 +452,7 @@ async function ask(q, from, via, far) {
   const tools = new Tools({ dive, files: from || far ? [] : [...files], actions: store.get('actions'), signal, question: q, words: far ? far.said + '\n' + q : q, permits: from ? null : permits, devices: from || far || !store.get('actions') ? [] : reach?.devices.map(d => d.name) || [], self: from ? null : { mind: brain.mind, me: me(), future: futureMe, words, changed: () => { brain.changed(); push(); }, meets: { get: () => store.d.meets || {}, set: v => { store.d.meets = Object.fromEntries(Object.entries(v).filter(([, m]) => Date.now() - m.t < 30 * 864e5)); store.save(); } } }, receipts, own: !from && (far ? store.get('ask') === 'own' || permit.grant(far.said) : onOwn()), ask: from ? 'every' : store.get('ask') === 'own' || far && store.get('ask') === 'task' ? 'risky' : store.get('ask'), mcp, commands: store.get('cli'), agents, better: from ? null : better, host: {
     recall: (queries, o) => brain.old.search(queries, o), jpeg: b => jpeg(nativeImage.createFromBuffer(Buffer.from(b, 'base64')), 1280).jpeg,
     status, confirm: (t, always) => far ? Promise.race([confirm(t, mine, always), far.ask(t, always).then(v => { if (mine === turn && asking) asking(v); return v; })]) : confirm(t, mine, always),
+    screens: !from && seen && (store.get('seen') || seen.names().length) ? { search: (q, o) => seen.search(q, o), picture: id => seen.picture(id), forget: forgetSeen } : null,
     known: known_, teach: far || from ? null : n => { showing = n; }, judge: store.get('guess') && !from ? judge : null,
     reach: (d, t, said) => reach.send(d, t, said, { status, confirm: (x, always) => confirm(x, mine, always), signal }),
     onOwn: () => { store.set('ask', 'own'); push(); }, show: async m => { if (far) { const b = m.jpeg ? Buffer.from(m.jpeg, 'base64') : m.data; if (b) pic = jpeg(nativeImage.createFromBuffer(b), 1600).jpeg; else throw new Error('Only pictures can be sent to another device. Give its address in your answer instead.'); } else viewer(m); },
@@ -524,6 +525,7 @@ ipcMain.on('send', (e, n, ...a) => { if (Object.hasOwn(on, n)) on[n](...a); });
 function view() {
   const p = store.provider();
   return { platform: 'desktop', mind: brain.view(), version: app.getVersion(), running: !hidden, provider: p.id, providers: PROVIDERS.map(q => ({ id: q.id, name: q.name, search: q.search, custom: !!q.custom, keyHint: q.keyHint, hasKey: store.hasKey(q.id), model: store.model(q), base: store.base(q), ready: !store.missing(q) })),
+    seen: store.get('seen'), seenPics: store.get('seenPics'), seenNot: store.get('seenNot'), seenDays: store.get('seenDays'), seenWhy: seenWhy(), seenAt: seen?.view(),
     voices: store.voices(), voice: store.voice(), liveVoices: store.liveVoices(), liveVoice: store.liveVoice(), hands: portal || !!divePath(), portal, checked: store.get('checked'), shortcutOk, wayland, os: process.platform,
     ...Object.fromEntries(['about', 'gender', 'style', 'size', 'captions', 'speak', 'follow', 'talk', 'search', 'actions', 'control', 'ask', 'shortcut', 'startup', 'cli', 'learn', 'door', 'doorLan', 'doorKnows', 'helper', 'night', 'guess', 'reach', 'improve', 'proof'].map(k => [k, store.get(k)])),
     servers: mcp.view(), agents: agents.map(a => ({ name: a.name, url: a.url, about: a.about, ask: a.ask || 'ask' })), doorUrl: door?.url || '', doorError, joining, update, permits: permits.list(), devices: reach?.devices.map(d => ({ id: d.id, name: d.name, t: d.t })) || [], myName: reach?.me.name || '', mac, macNeeds: macNeeds(),
@@ -585,6 +587,35 @@ function openSelf() {
   if (!test) setInterval(() => keeper.tick().catch(() => {}).then(() => better.tick()).catch(() => {}), 60000);
 }
 
+// ---- remembering what was on the screen ----
+
+let seen = null, quietUntil = 0, away_ = false, glancing = false, peeking = false, lastGlance = '', seenTrouble = '';
+const seenList = () => String(store.get('seenNot')).split(/[,\n]/).map(x => x.trim()).filter(Boolean).slice(0, 60);
+function openSeen() {
+  seen = new Seen({ dir: path.join(app.getPath('userData'), 'seen'), safe: store.safe, me: String(store.d.me).slice(0, 24), name: brain.device, days: () => store.get('seenDays'), list: seenList, cuts: () => brain.mind.items('cut') });
+  ocr.home(app.getPath('userData')); brain.screens = seen; seen.tidy(); const pm = require('electron').powerMonitor; for (const [e, v] of [['lock-screen', true], ['suspend', true], ['unlock-screen', false], ['resume', false]]) pm.on(e, () => { away_ = v; });
+  if (!test) { setInterval(() => glance().catch(() => {}), 20000); setInterval(() => seen.tidy(), 6 * 36e5); }
+}
+/** Why it is not looking right now; '' when it is. */
+function seenWhy() {
+  if (!store.get('seen')) return 'Off'; if (Date.now() < quietUntil) return `Paused until ${new Date(quietUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  if (!store.safe.isEncryptionAvailable()) return 'Your system’s password store is closed, so nothing can be kept safely';
+  if (portal && !store.get('screenToken')) return 'Your desktop has not let Krys see the screen yet. Ask it something about your screen once'; if (mac && macNeeds() === 'screen') return 'macOS has not let Krys record the screen yet'; if (!portal && !divePath()) return 'The screen can’t be captured on this computer';
+  return seenTrouble;
+}
+/** One look, only while someone is at the computer and Krys isn't working. The words are read here; no AI is involved. */
+async function glance() {
+  if (glancing || away_ || (seenWhy() && !seenTrouble) || state !== 'idle' || talk || asking || watching || BrowserWindow.getFocusedWindow() || !test && require('electron').powerMonitor.getSystemIdleTime() > 90) return null;
+  glancing = true; const dive = makeHands(() => {}); dive.max = 2200;
+  try {
+    let o; peeking = true; try { o = await dive.look(); } finally { dive.stop(); peeking = false; } const w = o.active_window || {}; if (state !== 'idle' || seenWhy() && !seenTrouble) return null; seenTrouble = '';
+    if (barred(w.app || '', w.title || '', '', w.app || w.title ? seenList() : [])) { lastGlance = ''; return null; }
+    if (lastGlance && differ(lastGlance, o.jpeg) < .002) return null; lastGlance = o.jpeg;
+    const x = seen.add({ app: w.app || '', title: w.title || '', text: await ocr.read(o.jpeg), pic: store.get('seenPics') ? small(o.jpeg) : '' }); return x;
+  } catch (e) { seenTrouble = 'The last look did not work: ' + e.message; return null; } finally { glancing = false; }
+}
+function forgetSeen(minutes) { const t = Date.now(); brain.mind.keep('cut', { from: minutes > 0 ? t - minutes * 60000 : 0, to: t }); seen.hurry = true; seen.tidy(); lastGlance = ''; brain.changed(); push(); }
+
 // ---- learning by watching ----
 
 /** Follows the screen while the user shows something. Ends with a click on the crystal, or after five minutes. */
@@ -610,7 +641,8 @@ async function teach(name) {
 const calls = {
   state: view,
   set(k, v) {
-    const b = crystal.getBounds(); store.set(k, v);
+    if (k === 'seenDays') v = [7, 30, 90, 365].includes(v) ? v : 90; if (k === 'seenNot') v = String(v).slice(0, 2000);
+    const b = crystal.getBounds(); store.set(k, v); if (k === 'seen') { menu(); lastGlance = seenTrouble = ''; if (!v) ocr.stop(); } if (k === 'seenPics' && !v) seen.dropPictures(); if (k === 'seenDays') seen.tidy();
     if (k === 'size') { v = Math.max(80, Math.min(320, Math.round(Number(v) || 150))); store.d.size = v; }
     if (k === 'size') place(b.x + (b.width - v) / 2, b.y + (b.height - v) / 2);
     brain.setting(k);
@@ -657,6 +689,7 @@ const calls = {
   removeAgent(n) { keep('agents', (secret('agents') || []).filter(a => a.name !== n)); agents = agents.filter(a => a.name !== n); return view(); },
   doorCopy(what) { clipboard.writeText(what === 'token' ? store.key('door') : door?.url || ''); },
   async doorNew() { store.dropKey('door'); await openDoor(); return view(); },
+  forgetSeen(m) { forgetSeen(Number(m) || 0); return view(); }, pauseSeen(m) { quietUntil = m ? Date.now() + m * 60000 : 0; menu(); return view(); },
   wipeHistory() { brain.wipeHistory(); return view(); },
   googleCancel() { signIn = null; },
   googlePage(n) { shell.openExternal(['https://console.cloud.google.com/apis/library/drive.googleapis.com', 'https://console.cloud.google.com/auth/clients'][Number(n) || 0]); },
@@ -721,7 +754,7 @@ function watchUpdates() {
 
 function menu() {
   const m = Menu.buildFromTemplate([{ label: 'Ask by voice', click: () => { if (hidden) setHidden(false); if (!talk) voiceIn(); } }, { label: 'Type a question', click: () => type() }, { label: 'New chat', click: newChat }, { type: 'separator' },
-    { label: hidden ? 'Show crystal' : 'Hide crystal', click: () => setHidden(!hidden) }, { label: 'Settings', click: openSettings }, { type: 'separator' }, { label: 'Quit', click: () => app.quit() }]);
+    { label: hidden ? 'Show crystal' : 'Hide crystal', click: () => setHidden(!hidden) }, ...(store.get('seen') ? [{ label: Date.now() < quietUntil ? 'Resume screen memory' : 'Pause screen memory for an hour', click: () => { quietUntil = Date.now() < quietUntil ? 0 : Date.now() + 36e5; menu(); push(); } }] : []), { label: 'Settings', click: openSettings }, { type: 'separator' }, { label: 'Quit', click: () => app.quit() }]);
   tray?.setContextMenu(m);
   return m;
 }
@@ -753,7 +786,7 @@ app.whenReady().then(() => {
   store = new Store(app.getPath('userData'), test ? { isEncryptionAvailable: () => true, encryptString: s => Buffer.from(s), decryptString: b => b.toString() } : safeStorage);
   store.dropUnreadableKeys();
   brain = new Brain({ file: path.join(app.getPath('userData'), 'mind'), store, device: mac ? 'Mac' : process.platform === 'win32' ? 'Windows PC' : 'Linux PC', base: test ? process.env.COMPANION_TEST_GIST || 'http://127.0.0.1:9' : undefined, onChange: push });
-  brain.pull(); setInterval(() => brain.pull(), 60000); setInterval(meetDevices, test ? 200 : 10000); loadConnections(); openDoor(); watchUpdates(); openReach(); openSelf();
+  brain.pull(); setInterval(() => brain.pull(), 60000); setInterval(meetDevices, test ? 200 : 10000); loadConnections(); openDoor(); watchUpdates(); openReach(); openSelf(); openSeen();
   if (process.platform === 'win32' && divePath()) setTimeout(() => execFile(divePath(), ['--version'], { windowsHide: true }, () => {}), 4000); // Windows inspects a new program at its first start; better now than during a request
   session.defaultSession.setPermissionRequestHandler((wc, perm, done) => done(perm === 'media' && wc === crystal?.webContents)); if (mac && !test) require('electron').systemPreferences.askForMediaAccess('microphone').catch(() => {});
   session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media' && wc === crystal?.webContents);
@@ -766,5 +799,5 @@ app.whenReady().then(() => {
   menu(); bind();
   if (store.missing(store.provider()) || process.argv.includes('--settings')) openSettings();
 });
-if (test) global.companion = { better: () => better, proof: () => lastProof, proofs: () => proofs, ask_: q => confirm(q, turn), viewer: () => view_, trusted: () => onOwn(), tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, judge: () => judge, quietly, teach, ask: q => ask(q), calls, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, type, hide: () => hideCaption(), files: () => files, take: l => take(l), set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
+if (test) global.companion = { seen: () => seen, glance, seenWhy, better: () => better, proof: () => lastProof, proofs: () => proofs, ask_: q => confirm(q, turn), viewer: () => view_, trusted: () => onOwn(), tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, judge: () => judge, quietly, teach, ask: q => ask(q), calls, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, type, hide: () => hideCaption(), files: () => files, take: l => take(l), set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
 }

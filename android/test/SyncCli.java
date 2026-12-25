@@ -3,7 +3,7 @@ import java.io.*; import org.json.*;
 /** Lets a test drive the phone's own Mind and Sync, one command per line. */
 public class SyncCli {
     public static void main(String[] a) throws Exception {
-        Mind m = new Mind(null); Sync s = null; JSONObject g = null, seen = new JSONObject(); String t = null; History h = new History(); Links.Server sv = null; Links.Agent ag = null; java.util.List<Sync.Request> waiting = null; Reach reach = null;
+        Mind m = new Mind(null); Sync s = null; JSONObject g = null, seen = new JSONObject(); String t = null; History h = new History(); Links.Server sv = null; Links.Agent ag = null; java.util.List<Sync.Request> waiting = null; Reach reach = null; Seen sn = null;
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, "UTF-8")); PrintStream out = new PrintStream(System.out, true, "UTF-8");
         for (String l; (l = in.readLine()) != null; ) {
             JSONArray c = new JSONArray(l); Object r = null;
@@ -27,6 +27,10 @@ public class SyncCli {
                     case "hwipe": h.wipe(c.getLong(1)); break;
                     case "hsize": r = h.size(); break;
                     case "hsearch": { java.util.List<String> q = new java.util.ArrayList<>(); JSONArray w = c.getJSONArray(1); for (int i = 0; i < w.length(); i++) q.add(w.getString(i)); JSONArray o = new JSONArray(); for (JSONObject x : h.search(q, 0, Long.MAX_VALUE, 6)) o.put(x.getString("id")); r = o; break; }
+                    case "seen": { final Mind m2 = m; sn = new Seen(java.nio.file.Files.createTempDirectory("sn").toFile(), new byte[32], "p1", "phone", new Seen.Host() { public long now() { return System.currentTimeMillis(); } public int days() { return 90; } public java.util.List<String> list() { return new java.util.ArrayList<>(); } public java.util.List<JSONObject> cuts() { return m2.items("cut"); } }); break; }
+                    case "sadd": r = sn.add(c.getString(1), "x", c.getString(2), c.getString(3)) != null; break;
+                    case "ssync": s.screens(sn, c.getBoolean(1)); break;
+                    case "sfind": { JSONArray o = new JSONArray(); for (JSONObject x : sn.search(java.util.Arrays.asList(c.getString(1)), 0, Long.MAX_VALUE, 9)) o.put(x.optString("d") + ": " + x.optString("s")); r = o; break; }
                     case "server": { sv = new Links.Server("x", c.getString(1), c.optString(2), ""); sv.connect(); JSONArray o = new JSONArray(); for (Links.Tool x : sv.tools) o.put(x.raw + (x.reads ? "*" : "")); r = o; break; }
                     case "call": for (Links.Tool x : sv.tools) if (x.raw.equals(c.getString(1))) r = sv.call(x, c.getJSONObject(2)); break;
                     case "agent": ag = new Links.Agent(c.getString(1), c.optString(2)); r = ag.ask(c.getString(3)); break;

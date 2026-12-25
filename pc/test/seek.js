@@ -9,7 +9,7 @@ function browser() {
   return process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'google-chrome';
 }
 /** use(tool, args) runs one tool in Krys and returns what the AI is told. */
-async function check({ use, ok, say = console.log, flags = [] }) {
+async function check({ use, ok, say = console.log, flags = [], stay }) {
   let at = {}; const s = http.createServer(async (q, r) => { let b = ''; for await (const c of q) b += c; if (q.url === '/at') { at = JSON.parse(b); return r.end(); } r.setHeader('content-type', 'text/html'); r.end(HTML); }).listen(0, '127.0.0.1'); await new Promise(r => s.on('listening', r));
   const win = process.platform === 'win32', ps = c => { try { return String(require('node:child_process').execFileSync('powershell.exe', ['-NoProfile', '-Command', c], { timeout: 60000 })); } catch (e) { return e.message; } };
   if (win) ps('(New-Object -ComObject Shell.Application).MinimizeAll()'); // a new window may not come to the front of others there
@@ -20,7 +20,7 @@ async function check({ use, ok, say = console.log, flags = [] }) {
     const row = { x: Math.round(w * .3), y: Math.round(h * .22) }, page = { x: Math.round(w * .4), y: Math.round(h * .75) }, go = async (p, direction, amount) => { const t = await use('scroll', { ...p, direction, amount }); await sleep(500); return t; };
     let t = await go(row, 'right', 5); ok(at.x > 100, `looks to the right in a row: ${Math.round(at.x)} px ${at.x > 100 ? '' : t.slice(0, 300)}`); const x = at.x;
     let n = 0; for (; n < 20 && !/did not move/.test(t); n++) t = await go(row, 'right', 30); ok(/did not move/.test(t) && at.far, 'is told when the row ends'); await go(row, 'left', 5); ok(!at.far, 'and looks back to the left');
-    t = await go(page, 'down', 5); ok(at.y > 100 && !/did not move/.test(t), `looks further down: ${Math.round(at.y)} px`); for (n = 0; n < 20 && !/did not move/.test(t); n++) t = await go(page, 'down', 30); ok(/did not move/.test(t) && at.end, 'reaches the bottom, and is told that it is the end' + (at.end && /did not move/.test(t) ? '' : `: ${n} times, ${JSON.stringify(at)}, ${t.slice(0, 200)}`)); await go(page, 'up', 5); ok(!at.end, 'and looks back up'); void x;
+    t = await go(page, 'down', 5); ok(at.y > 100 && !/did not move/.test(t), `looks further down: ${Math.round(at.y)} px`); for (n = 0; n < 20 && !/did not move/.test(t); n++) t = await go(page, 'down', 30); ok(/did not move/.test(t) && at.end, 'reaches the bottom, and is told that it is the end' + (at.end && /did not move/.test(t) ? '' : `: ${n} times, ${JSON.stringify(at)}, ${t.slice(0, 200)}`)); await go(page, 'up', 5); ok(!at.end, 'and looks back up'); void x; await stay?.();
   } finally { try { if (process.platform === 'win32') require('node:child_process').execFileSync('powershell.exe', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*seek-*' -and $_.Name -match 'chrome|msedge' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"], { timeout: 60000 }); else process.kill(-b.pid); } catch { /* gone */ } s.close(); }
 }
 module.exports = { check };

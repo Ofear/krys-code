@@ -174,6 +174,8 @@ public final class SettingsActivity extends Activity {
                 reply(id, state(), null);
                 return;
             }
+            case "forgetSeen": brain.forgetSeen(a.optLong(0)); reply(id, state(), null); return;
+            case "pauseSeen": prefs.sp.edit().putLong("seenQuiet", a.optLong(0) > 0 ? System.currentTimeMillis() + a.optLong(0) * 60000 : 0).apply(); reply(id, state(), null); return;
             case "wipeHistory": brain.wipeHistory(); reply(id, state(), null); return;
             case "syncNow": later(id, new Job() { public void run() throws Exception { brain.pull().get(); if (!brain.error.isEmpty()) throw new Exception(brain.error); } }); return;
             case "erase": later(id, new Job() { public void run() throws Exception { brain.erase(); } }); return;
@@ -293,13 +295,19 @@ public final class SettingsActivity extends Activity {
     private static final List<String> BOOLS = Arrays.asList("speak", "captions", "follow", "search", "actions"), INTS = Arrays.asList("style", "size", "video", "lang", "night");
     private void set(String k, Object v) {
         SharedPreferences.Editor e = prefs.sp.edit();
-        if (BOOLS.contains(k) || k.equals("reach") || k.equals("guess") || k.equals("improve") || k.equals("own") || k.equals("whisper")) e.putBoolean(k, (Boolean) v).apply();
+        if (BOOLS.contains(k) || k.equals("reach") || k.equals("guess") || k.equals("improve") || k.equals("seen") || k.equals("own") || k.equals("whisper")) e.putBoolean(k, (Boolean) v).apply();
         else if (INTS.contains(k)) e.putInt(k, ((Number) v).intValue()).apply();
+        else if (k.equals("seenDays")) { int n = ((Number) v).intValue(); e.putInt(k, n == 7 || n == 30 || n == 365 ? n : 90).apply(); if (brain.screens != null) brain.screens.tidy(); }
+        else if (k.equals("seenNot")) { String t = (String) v; e.putString(k, t.length() > 2000 ? t.substring(0, 2000) : t).apply(); }
         else if (k.equals("gender")) prefs.setGender(((Number) v).intValue());
         else if (k.equals("provider") || k.equals("voice") || k.equals("talk") || k.equals("liveVoice") || k.equals("about") || k.matches("(model|base)_[a-z]+")) { e.putString(k, ((String) v).trim()).apply(); if (k.startsWith("model_")) prefs.touch(k, System.currentTimeMillis()); }
     }
 
     private static JSONArray devices() throws JSONException { JSONArray a = new JSONArray(); Reach k = CompanionService.known; if (k != null) for (Reach.Device d : k.devices) a.put(new JSONObject().put("id", d.id).put("name", d.name).put("t", d.t)); return a; }
+    private String seenWhy() {
+        long q = prefs.sp.getLong("seenQuiet", 0);
+        return !prefs.on("seen", false) ? "Off" : q > System.currentTimeMillis() ? "Paused until " + android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date(q)) : brain.screens == null ? "The phone’s key store can’t be opened, so nothing can be kept safely" : ScreenService.live == null ? "Needs screen access. Turn it on under Abilities" : "";
+    }
     private JSONObject state() throws JSONException {
         JSONArray ps = new JSONArray();
         for (Provider p : Provider.ALL) ps.put(new JSONObject().put("id", p.id).put("name", p.name).put("search", p.search).put("custom", p.custom()).put("keyHint", p.keyHint)
@@ -310,7 +318,7 @@ public final class SettingsActivity extends Activity {
                 .put("perms", new JSONObject().put("mic", checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
                         .put("overlay", Settings.canDrawOverlays(this)).put("screen", ScreenService.live != null).put("brightness", Settings.System.canWrite(this)).put("notices", Notices.on(this)).put("noticesLive", Notices.live != null).put("calendar", checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED));
         long until = prefs.sp.getLong("holdUntil", 0);
-        s.put("life", Life.view(brain.mind)).put("receipts", PhoneTools.receipts(this).view(80)).put("judged", PhoneTools.judge(this).view()).put("news", CompanionService.news(prefs.sp)).put("night", prefs.sp.getInt("night", 3)).put("guess", prefs.on("guess", true)).put("improve", prefs.on("improve", true)).put("own", prefs.on("own", true)).put("whisper", prefs.on("whisper", true))
+        s.put("life", Life.view(brain.mind)).put("receipts", PhoneTools.receipts(this).view(80)).put("judged", PhoneTools.judge(this).view()).put("news", CompanionService.news(prefs.sp)).put("night", prefs.sp.getInt("night", 3)).put("guess", prefs.on("guess", true)).put("improve", prefs.on("improve", true)).put("seen", prefs.on("seen", false)).put("seenNot", prefs.sp.getString("seenNot", "")).put("seenDays", prefs.sp.getInt("seenDays", 90)).put("seenAt", brain.screens == null ? new JSONObject() : brain.screens.view()).put("seenWhy", seenWhy()).put("own", prefs.on("own", true)).put("whisper", prefs.on("whisper", true))
                 .put("hold", until > System.currentTimeMillis() ? new JSONObject().put("until", until).put("n", Notices.count()).put("list", Notices.list()) : JSONObject.NULL);
         JSONArray sv = new JSONArray(), ag = new JSONArray();
         Links l = PhoneTools.links(this);

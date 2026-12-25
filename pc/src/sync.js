@@ -2,7 +2,7 @@
 /** Keeps a Mind in step through one file in the user's own Google Drive or a secret GitHub gist. Either only ever sees ciphertext: AES-256-GCM, key from the passphrase by PBKDF2. */
 const crypto = require('node:crypto'), http = require('node:http'), { promisify } = require('node:util');
 const { Mind } = require('./mind');
-const FILE = 'krys-sync.json', OLD = 'krys-history-', ROUNDS = 600000, AAD = Buffer.from('krys-sync-v1'), pbkdf2 = promisify(crypto.pbkdf2);
+const FILE = 'krys-sync.json', OLD = 'krys-history-', SEEN = 'krys-seen-', ROUNDS = 600000, AAD = Buffer.from('krys-sync-v1'), pbkdf2 = promisify(crypto.pbkdf2);
 
 const derive = (pass, salt) => pbkdf2(pass.normalize('NFKC').trim(), salt, ROUNDS, 32, 'sha256');
 function seal(doc, key, salt) {
@@ -200,6 +200,18 @@ class Sync {
       seen[m] = text ? crypto.createHash('md5').update(text).digest('hex') : tag; h.dirty.delete(m);
     }
     return changed > 0;
+  }
+  /** Screen memory, one file per day and device, Google Drive only. A device that has it off still erases what the user erased. */
+  async screens(s, on) {
+    if (!this.google) return false; const { key, salt } = this.link, there = {}; let changed = false;
+    for (const f of await this.at.files(SEEN)) { const n = f.name.slice(SEEN.length, -5); if (there[n]) await this.at.q('DELETE', '/drive/v3/files/' + f.id); else there[n] = f; }
+    for (const [n, f] of Object.entries(there)) if (s.tags[n] !== f.md5Checksum && !s.dirty.has(n)) { s.take(n, open((await this.at.read(f.id)).text, key)); s.tags[n] = f.md5Checksum; changed = true; }
+    s.tidy();
+    for (const n of [...s.dirty]) { const doc = s.doc(n), f = there[n];
+      if (!doc) { if (f) await this.at.q('DELETE', '/drive/v3/files/' + f.id); delete s.tags[n]; }
+      else if (on || f) { const text = seal(doc, key, salt); if (f) await this.at.write(f.id, text); else await this.at.create(text, `${SEEN}${n}.json`); s.tags[n] = crypto.createHash('md5').update(text).digest('hex'); }
+      s.dirty.delete(n); }
+    s.state(); return changed;
   }
   erase() { return this.at.erase(this.link.id); }
 }

@@ -103,8 +103,8 @@ final class PhoneTools implements ChatClient.Tools {
 
     static boolean pictures() { return Build.VERSION.SDK_INT >= 30; }
     public JSONArray specs() throws JSONException {
-        if (quiet) { JSONArray a = new JSONArray(), all = ToolSpecs.build(false, false, false); for (int i = 0; i < all.length(); i++) if (all.getJSONObject(i).optString("name").equals("recall")) a.put(all.get(i)); for (Links.Tool t : links().tools()) if (t.reads && !t.server.ask.equals("always") && a.length() < 60) a.put(new JSONObject().put("name", t.name).put("description", first(t.about, 900)).put("parameters", t.schema)); return a; }
-        JSONArray a = ToolSpecs.build(actions, ScreenService.live != null, pictures()); if (actions) { ToolSpecs.links(a, links()); ToolSpecs.own(a, ScreenService.live != null && standing, devices); if (standing) ToolSpecs.self(a, ScreenService.live != null, Notices.on(c)); } if (!files.isEmpty()) Files.spec(a); return a; }
+        if (quiet) { JSONArray a = new JSONArray(), all = ToolSpecs.build(false, false, false); if (hasSeen()) ToolSpecs.screens(all); for (int i = 0; i < all.length(); i++) if (all.getJSONObject(i).optString("name").matches("recall|search_screen_memory")) a.put(all.get(i)); for (Links.Tool t : links().tools()) if (t.reads && !t.server.ask.equals("always") && a.length() < 60) a.put(new JSONObject().put("name", t.name).put("description", first(t.about, 900)).put("parameters", t.schema)); return a; }
+        JSONArray a = ToolSpecs.build(actions, ScreenService.live != null, pictures()); if (hasSeen()) ToolSpecs.screens(a); if (actions) { ToolSpecs.links(a, links()); ToolSpecs.own(a, ScreenService.live != null && standing, devices); if (standing) ToolSpecs.self(a, ScreenService.live != null, Notices.on(c)); } if (!files.isEmpty()) Files.spec(a); return a; }
 
     private static Links links;
     static synchronized Links links(Context c) {
@@ -118,6 +118,8 @@ final class PhoneTools implements ChatClient.Tools {
     private final Set<String> okay = new HashSet<>(); // services already used in this request
 
     private static long day(String d, long other) { try { return d.matches("\\d{4}-\\d\\d-\\d\\d") ? new SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(d).getTime() : other; } catch (java.text.ParseException e) { return other; } }
+    private boolean hasSeen() { Brain b = Brain.get(c); return b.screens != null && (new Prefs(c).on("seen", false) || !b.screens.names().isEmpty()); }
+    private static long time(String d, long other) { try { return new SimpleDateFormat(d.contains("T") ? "yyyy-MM-dd'T'HH:mm" : "yyyy-MM-dd", Locale.US).parse(d).getTime(); } catch (java.text.ParseException e) { return other; } }
     private ChatClient.Result recall(JSONObject a) {
         List<String> q = new ArrayList<>();
         JSONArray l = a.optJSONArray("queries");
@@ -199,7 +201,7 @@ final class PhoneTools implements ChatClient.Tools {
 
     public ChatClient.Result run(String name, JSONObject a) {
         try {
-            if (quiet) { boolean known = name.equals("recall"); for (Links.Tool t : links().tools()) if (t.name.equals(name) && t.reads) known = true; if (!known) return say("Only looking is possible now."); return act(name, a); }
+            if (quiet) { boolean known = name.matches("recall|search_screen_memory"); for (Links.Tool t : links().tools()) if (t.name.equals(name) && t.reads) known = true; if (!known) return say("Only looking is possible now."); return act(name, a); }
             how = "";
             Object was = before(name);
             ChatClient.Result r = act(name, a);
@@ -253,6 +255,7 @@ final class PhoneTools implements ChatClient.Tools {
             case "type_text": return "Typed \u201c" + first(a.optString("text"), 120) + "\u201d" + (touched.isEmpty() ? "" : " in " + touched);
             case "remember": return "Remembered: " + first(a.optString("fact"), 160);
             case "forget": return "Forgot something it remembered";
+            case "forget_screens": return a.optInt("minutes") > 0 ? "Erased the last " + a.optInt("minutes") + " minutes of screen memory" : "Erased the screen memory";
             case "note_promise": return "Kept your promise: " + what;
             case "note_decision": return "Kept your decision: " + what;
             case "watch_for": return "Started watching for: " + what;
@@ -349,6 +352,14 @@ final class PhoneTools implements ChatClient.Tools {
             return say(done);
         }
         if (name.equals("recall")) return recall(a);
+        if (name.equals("search_screen_memory")) {
+            List<String> q = new ArrayList<>(); JSONArray l = a.optJSONArray("queries"); for (int i = 0; l != null && i < Math.min(6, l.length()); i++) q.add(l.optString(i));
+            if (!quiet) sawScreen = true; return say(Brain.get(c).screens.find(q, time(a.optString("after"), 0), time(a.optString("before"), Long.MAX_VALUE)));
+        }
+        if (name.equals("forget_screens")) {
+            int m = a.optInt("minutes"); if (!yes(m > 0 ? "Erase what I remember from your screens in the last " + m + " minutes, on all devices?" : "Erase everything I remember from your screens, on all devices?")) return say("The user said no.");
+            Brain.get(c).forgetSeen(m); return say("Erased here. Other devices follow at their next sync.");
+        }
         if (name.equals("read_attachment") && !files.isEmpty()) { host.status("Reading the file…"); return Files.more(files, a); }
         if (!actions && !quiet) return say("That is switched off in the settings.");
         if (name.equals("show_user")) return show(a);

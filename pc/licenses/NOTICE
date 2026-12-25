@@ -123,3 +123,5 @@ THIRD_PARTY_LICENSES/wlr-protocols-MIT.txt
 THIRD_PARTY_LICENSES/zbus-MIT.txt
 THIRD_PARTY_LICENSES/zocket-MIT.txt
 THIRD_PARTY_LICENSES/hyper-util-MIT.txt
+
+Reading text on the screen: Tesseract.js and Tesseract (Apache License 2.0), with the English and Hebrew data of the Tesseract project (Apache License 2.0), packaged by @tesseract.js-data (MIT).

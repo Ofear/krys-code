@@ -11,7 +11,7 @@ import org.json.*;
 
 /** Keeps a Mind in step through one file in the user's own Google Drive or a secret GitHub gist, in the same format as sync.js. Either only ever sees ciphertext. Blocking. */
 public final class Sync {
-    private static final String FILE = "krys-sync.json", OLD = "krys-history-";
+    private static final String FILE = "krys-sync.json", OLD = "krys-history-", SEEN = "krys-seen-";
     private static final int ROUNDS = 600000;
 
     /** What connecting yields and the phone stores: the token, the gist, and the key made from the passphrase. */
@@ -428,5 +428,21 @@ public final class Sync {
         return changed > 0;
     }
 
+    private static String md5(String text) throws GeneralSecurityException, UnsupportedEncodingException { StringBuilder b = new StringBuilder(); for (byte x : MessageDigest.getInstance("MD5").digest(text.getBytes("UTF-8"))) b.append(String.format("%02x", x)); return b.toString(); }
+    /** Screen memory, one file per day and device, Google Drive only. A device that has it off still erases what the user erased. */
+    void screens(Seen s, boolean on) throws IOException, JSONException, GeneralSecurityException {
+        if (!google()) return;
+        Google g = (Google) place; java.util.Map<String, JSONObject> there = new java.util.TreeMap<>(); JSONArray all = g.files(SEEN);
+        for (int i = 0; i < all.length(); i++) { JSONObject f = all.getJSONObject(i); String n = f.getString("name"); n = n.substring(SEEN.length(), n.length() - 5); if (there.containsKey(n)) g.q("DELETE", "/drive/v3/files/" + f.getString("id"), null, null); else there.put(n, f); }
+        for (java.util.Map.Entry<String, JSONObject> e : there.entrySet()) { String n = e.getKey(), t = e.getValue().optString("md5Checksum"); if (!s.tags.optString(n).equals(t) && !s.dirty.contains(n)) { s.take(n, open(g.read(e.getValue().getString("id"), "")[0], link.key)); s.tags.put(n, t); } }
+        s.tidy();
+        for (String n : new java.util.ArrayList<>(s.dirty)) {
+            JSONObject doc = s.doc(n), f = there.get(n);
+            if (doc == null) { if (f != null) g.q("DELETE", "/drive/v3/files/" + f.getString("id"), null, null); s.tags.remove(n); }
+            else if (on || f != null) { String text = seal(doc.toString(), link.key, link.salt); if (f != null) g.write(f.getString("id"), text); else g.create(text, SEEN + n + ".json"); s.tags.put(n, md5(text)); }
+            s.dirty.remove(n);
+        }
+        s.state();
+    }
     public void erase() throws IOException, JSONException { place.erase(link.id); }
 }
