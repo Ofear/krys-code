@@ -1,0 +1,8 @@
+-rw-r--r--  1 runner runner 119372332 Dec 25 15:13 Krys-linux-amd64.deb
+-rwxr-xr-x  1 runner runner 149067098 Dec 25 15:12 Krys-linux-x86_64.AppImage
+-rw-r--r--  1 runner runner      1497 Dec 25 15:13 builder-debug.yml
+-rw-r--r--  1 runner runner       525 Dec 25 15:13 latest-linux.yml
+-rw-r--r--  1 runner runner 119372104 Dec 25 15:14 Krys-linux-amd64.deb
+-rwxr-xr-x  1 runner runner 149067008 Dec 25 15:13 Krys-linux-x86_64.AppImage
+-rw-r--r--  1 runner runner      1497 Dec 25 15:14 builder-debug.yml
+-rw-r--r--  1 runner runner       526 Dec 25 15:14 latest-linux.yml

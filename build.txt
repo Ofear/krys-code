@@ -1,0 +1,33 @@
+  • electron-builder  version=26.18.0 os=7.0.0-1024-azure
+  • loaded configuration  file=package.json ("build" field)
+  • executing @electron/rebuild  electronVersion=45.8.2 arch=x64 buildFromSource=false workspaceRoot=/home/runner/work/krys-code/krys-code/pc projectDir=./ appDir=./
+  • installing native dependencies  arch=x64
+  • completed installing native dependencies
+  • packaging       platform=linux arch=x64 electron=45.8.2 appOutDir=dist/linux-unpacked
+  • downloaded      label=electron progress=100%
+  • downloaded electron zip extracted successfully  output=/home/runner/work/krys-code/krys-code/pc/dist/linux-unpacked
+  • searching for node modules  pm=npm searchDir=/home/runner/work/krys-code/krys-code/pc
+  • building        target=AppImage arch=x64 file=dist/Krys-linux-x86_64.AppImage
+  • electron uses desktopName as app_id / WM_CLASS for window association. Without it desktop environments may not link running windows to this .desktop entry. Set desktopName in package.json and linux.syncDesktopName: true to fix.  reason=desktopName is not set in package.json docs=https://www.electron.build/linux#window-association-desktopname--syncdesktopname
+  • downloaded      label=appimage-12.0.1.7z progress=100%
+  • downloaded      label=7zip-linux-x64.tar.gz progress=100%
+  • building embedded block map  file=dist/Krys-linux-x86_64.AppImage
+  • building        target=deb arch=x64 file=dist/Krys-linux-amd64.deb
+  • adding autoupdate files for: deb  resourceDir=dist/linux-unpacked/resources
+  • electron uses desktopName as app_id / WM_CLASS for window association. Without it desktop environments may not link running windows to this .desktop entry. Set desktopName in package.json and linux.syncDesktopName: true to fix.  reason=desktopName is not set in package.json docs=https://www.electron.build/linux#window-association-desktopname--syncdesktopname
+  • downloaded      label=fpm-1.17.0-ruby-3.4.3-linux-amd64.7z progress=100%
+  • electron-builder  version=26.18.0 os=7.0.0-1024-azure
+  • loaded configuration  file=package.json ("build" field)
+  • executing @electron/rebuild  electronVersion=45.8.2 arch=x64 buildFromSource=false workspaceRoot=/home/runner/work/krys-code/krys-code/pc projectDir=./ appDir=./
+  • installing native dependencies  arch=x64
+  • completed installing native dependencies
+  • packaging       platform=linux arch=x64 electron=45.8.2 appOutDir=next/linux-unpacked
+  • downloaded      label=electron progress=100%
+  • downloaded electron zip extracted successfully  output=/home/runner/work/krys-code/krys-code/pc/next/linux-unpacked
+  • searching for node modules  pm=npm searchDir=/home/runner/work/krys-code/krys-code/pc
+  • building        target=AppImage arch=x64 file=next/Krys-linux-x86_64.AppImage
+  • electron uses desktopName as app_id / WM_CLASS for window association. Without it desktop environments may not link running windows to this .desktop entry. Set desktopName in package.json and linux.syncDesktopName: true to fix.  reason=desktopName is not set in package.json docs=https://www.electron.build/linux#window-association-desktopname--syncdesktopname
+  • building embedded block map  file=next/Krys-linux-x86_64.AppImage
+  • building        target=deb arch=x64 file=next/Krys-linux-amd64.deb
+  • adding autoupdate files for: deb  resourceDir=next/linux-unpacked/resources
+  • electron uses desktopName as app_id / WM_CLASS for window association. Without it desktop environments may not link running windows to this .desktop entry. Set desktopName in package.json and linux.syncDesktopName: true to fix.  reason=desktopName is not set in package.json docs=https://www.electron.build/linux#window-association-desktopname--syncdesktopname
