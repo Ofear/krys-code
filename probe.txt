@@ -1,0 +1,10 @@
+field in TextEdit: text
+type done
+select done
+copy done
+PASS typed English and Hebrew into TextEdit: Krys שלום 42
+field in Chrome: text
+write: done
+PASS typed into a page in Chrome
+field: password
+PASS a password field is left alone: That is a password field. The user has to fill it in.

@@ -1,0 +1,12 @@
+-rwxr-xr-x  1 runner  staff  11756544 Dec 25 15:55 deskdive
+
+bin/mac-x64:
+total 24688
+drwxr-xr-x  3 runner  staff        96 Dec 25 15:55 .
+drwxr-xr-x  6 runner  staff       192 Dec 25 15:55 ..
+-rwxr-xr-x  1 runner  staff  12638712 Dec 25 15:55 deskdive
+
+bin/win:
+total 0
+drwxr-xr-x  2 runner  staff   64 Dec 25 15:55 .
+drwxr-xr-x  6 runner  staff  192 Dec 25 15:55 ..

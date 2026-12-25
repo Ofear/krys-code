@@ -1,0 +1,33 @@
+  • electron-builder  version=26.18.0 os=24.6.0
+  • loaded configuration  file=package.json ("build" field)
+  • executing @electron/rebuild  electronVersion=45.8.2 arch=arm64 buildFromSource=false workspaceRoot=/Users/runner/work/krys-code/krys-code/pc projectDir=./ appDir=./
+  • installing native dependencies  arch=arm64
+  • completed installing native dependencies
+  • packaging       platform=darwin arch=arm64 electron=45.8.2 appOutDir=dist/mac-arm64
+  • downloaded      label=electron progress=100%
+  • downloaded electron zip extracted successfully  output=/Users/runner/work/krys-code/krys-code/pc/dist/mac-arm64
+  • searching for node modules  pm=npm searchDir=/Users/runner/work/krys-code/krys-code/pc
+  • downloaded      label=icons-bundle.tar.gz progress=100%
+  • ad-hoc signing with hardenedRuntime enabled requires the com.apple.security.cs.disable-library-validation entitlement to prevent app launch failures due to library validation. See https://electron.build/code-signing for details.
+  • signing         file=dist/mac-arm64/Krys.app platform=darwin type=distribution identityName=- identityHash=none provisioningProfile=none
+  • skipped macOS notarization  reason=`notarize` options were set explicitly `false`
+  • building        target=macOS zip arch=arm64 file=dist/Krys-mac-arm64.zip
+  • building        target=DMG arch=arm64 file=dist/Krys-mac-arm64.dmg
+  • executing @electron/rebuild  electronVersion=45.8.2 arch=x64 buildFromSource=false workspaceRoot=/Users/runner/work/krys-code/krys-code/pc projectDir=./ appDir=./
+  • installing native dependencies  arch=x64
+  • downloaded      label=7zip-darwin-x86_64.tar.gz progress=100%
+  • downloaded      label=dmgbuild-bundle-x86_64-75c8a6c.tar.gz progress=100%
+  • completed installing native dependencies
+  • packaging       platform=darwin arch=x64 electron=45.8.2 appOutDir=dist/mac
+  • downloaded      label=electron progress=100%
+  • downloaded electron zip extracted successfully  output=/Users/runner/work/krys-code/krys-code/pc/dist/mac
+  • searching for node modules  pm=npm searchDir=/Users/runner/work/krys-code/krys-code/pc
+  • ad-hoc signing with hardenedRuntime enabled requires the com.apple.security.cs.disable-library-validation entitlement to prevent app launch failures due to library validation. See https://electron.build/code-signing for details.
+  • signing         file=dist/mac/Krys.app platform=darwin type=distribution identityName=- identityHash=none provisioningProfile=none
+  • building block map  blockMapFile=dist/Krys-mac-arm64.dmg.blockmap
+  • skipped macOS notarization  reason=`notarize` options were set explicitly `false`
+  • building        target=macOS zip arch=x64 file=dist/Krys-mac-x64.zip
+  • building        target=DMG arch=x64 file=dist/Krys-mac-x64.dmg
+  • building block map  blockMapFile=dist/Krys-mac-arm64.zip.blockmap
+  • building block map  blockMapFile=dist/Krys-mac-x64.dmg.blockmap
+  • building block map  blockMapFile=dist/Krys-mac-x64.zip.blockmap

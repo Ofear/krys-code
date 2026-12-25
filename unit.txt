@@ -1,0 +1,733 @@
+TAP version 13
+# Subtest: a live line without an address goes to OpenAI
+ok 1 - a live line without an address goes to OpenAI
+  ---
+  duration_ms: 3.223292
+  type: 'test'
+  ...
+# \# 20,000 exchanges searched in 644 ms
+# Subtest: finds things said long ago, in both languages
+ok 2 - finds things said long ago, in both languages
+  ---
+  duration_ms: 749.170825
+  type: 'test'
+  ...
+# Subtest: the full history travels through Google by month, survives a race, and can be erased everywhere
+ok 3 - the full history travels through Google by month, survives a race, and can be erased everywhere
+  ---
+  duration_ms: 1080.590189
+  type: 'test'
+  ...
+# Subtest: a fact can change and keeps what it was
+ok 4 - a fact can change and keeps what it was
+  ---
+  duration_ms: 1.303684
+  type: 'test'
+  ...
+# Subtest: commands: only plain looking is free, everything else is shown first
+ok 5 - commands: only plain looking is free, everything else is shown first
+  ---
+  duration_ms: 823.658878
+  type: 'test'
+  ...
+# Subtest: pasted server settings are understood
+ok 6 - pasted server settings are understood
+  ---
+  duration_ms: 2.015564
+  type: 'test'
+  ...
+# Subtest: the user's own words hand it over; questions and refusals don't
+ok 7 - the user's own words hand it over; questions and refusals don't
+  ---
+  duration_ms: 19.992259
+  type: 'test'
+  ...
+# Subtest: everyday commands run; anything that could harm, send or hide does not
+ok 8 - everyday commands run; anything that could harm, send or hide does not
+  ---
+  duration_ms: 3.876208
+  type: 'test'
+  ...
+# Subtest: on its own it clicks and runs, but pays, deletes and messages nobody unasked
+ok 9 - on its own it clicks and runs, but pays, deletes and messages nobody unasked
+  ---
+  duration_ms: 955.7715
+  type: 'test'
+  ...
+# Subtest: a picture from another device is shown, and the AI sees it too
+ok 10 - a picture from another device is shown, and the AI sees it too
+  ---
+  duration_ms: 0.649185
+  type: 'test'
+  ...
+# Subtest: finding pictures and videos, and nothing from the home network
+ok 11 - finding pictures and videos, and nothing from the home network
+  ---
+  duration_ms: 37.259993
+  type: 'test'
+  ...
+# Subtest: always allow: asks once, then only when the user asks for it
+ok 12 - always allow: asks once, then only when the user asks for it
+  ---
+  duration_ms: 1817.494526
+  type: 'test'
+  ...
+# Subtest: some things can never be allowed for good
+ok 13 - some things can never be allowed for good
+  ---
+  duration_ms: 906.142557
+  type: 'test'
+  ...
+# Subtest: asking for it in words works, but an AI can not do it by itself
+ok 14 - asking for it in words works, but an AI can not do it by itself
+  ---
+  duration_ms: 2.279731
+  type: 'test'
+  ...
+# Subtest: the name is kept at once, and found by a search
+ok 15 - the name is kept at once, and found by a search
+  ---
+  duration_ms: 10.894002
+  type: 'test'
+  ...
+# Subtest: a locked keychain never costs a memory
+ok 16 - a locked keychain never costs a memory
+  ---
+  duration_ms: 19.75546
+  type: 'test'
+  ...
+# Subtest: one device works for another, with questions going back
+ok 17 - one device works for another, with questions going back
+  ---
+  duration_ms: 2472.976655
+  type: 'test'
+  ...
+# Subtest: two calendars meet without being shown
+ok 18 - two calendars meet without being shown
+  ---
+  duration_ms: 132.051376
+  type: 'test'
+  ...
+# Subtest: the two tools agree on a time, and the other side is asked first
+ok 19 - the two tools agree on a time, and the other side is asked first
+  ---
+  duration_ms: 116.753208
+  type: 'test'
+  ...
+# Subtest: receipts undo once, and survive a restart
+ok 20 - receipts undo once, and survive a restart
+  ---
+  duration_ms: 3.885601
+  type: 'test'
+  ...
+# Subtest: trust is offered only after a long good run, and a no is respected
+ok 21 - trust is offered only after a long good run, and a no is respected
+  ---
+  duration_ms: 1.385959
+  type: 'test'
+  ...
+# Subtest: one device does the work, another only if that one is gone
+ok 22 - one device does the work, another only if that one is gone
+  ---
+  duration_ms: 2.436931
+  type: 'test'
+  ...
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:14: error: cannot find symbol
+#     private JSONObject d;
+#             ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:16: error: cannot find symbol
+#     public Mind(JSONObject from) { try { d = clean(from); } catch (JSONException e) { throw new IllegalStateException(e); } }
+#                 ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:18: error: cannot find symbol
+#     private static JSONObject clean(JSONObject o) throws JSONException {
+#                                     ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:18: error: cannot find symbol
+#     private static JSONObject clean(JSONObject o) throws JSONException {
+#                    ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:18: error: cannot find symbol
+#     private static JSONObject clean(JSONObject o) throws JSONException {
+#                                                          ^
+#   symbol:   class JSONException
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:30: error: cannot find symbol
+#     private static List<JSONObject> list(JSONArray a) { List<JSONObject> l = new ArrayList<>(); for (int i = 0; i < a.length(); i++) l.add(a.optJSONObject(i)); return l; }
+#                                          ^
+#   symbol:   class JSONArray
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:30: error: cannot find symbol
+#     private static List<JSONObject> list(JSONArray a) { List<JSONObject> l = new ArrayList<>(); for (int i = 0; i < a.length(); i++) l.add(a.optJSONObject(i)); return l; }
+#                         ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:31: error: cannot find symbol
+#     public synchronized List<JSONObject> turns() { return list(d.optJSONArray("turns")); }
+#                              ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:32: error: cannot find symbol
+#     private List<JSONObject> mem() { return list(d.optJSONArray("mem")); }
+#                  ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:34: error: cannot find symbol
+#     private List<JSONObject> life() { return list(d.optJSONArray("life")); }
+#                  ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:36: error: cannot find symbol
+#     public synchronized List<JSONObject> items(String k) { List<JSONObject> l = new ArrayList<>(); for (JSONObject x : life()) if (x.optInt("gone") == 0 && (k == null || x.optString("k").equals(k))) l.add(x); return l; }
+#                              ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:37: error: cannot find symbol
+#     public synchronized JSONObject item(String id) { for (JSONObject x : life()) if (x.optInt("gone") == 0 && x.optString("id").equals(id)) return x; return null; }
+#                         ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:38: error: cannot find symbol
+#     public synchronized JSONObject keep(String k, JSONObject o) {
+#                                                   ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:38: error: cannot find symbol
+#     public synchronized JSONObject keep(String k, JSONObject o) {
+#                         ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:64: error: cannot find symbol
+#     private static List<String> names(JSONObject o) { List<String> l = new ArrayList<>(); for (Iterator<String> i = o.keys(); i.hasNext(); ) l.add(i.next()); return l; }
+#                                       ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:66: error: cannot find symbol
+#     public synchronized void restore(JSONObject was, boolean memory) {
+#                                      ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:79: error: cannot find symbol
+#     private void put(String k, List<JSONObject> l) throws JSONException { JSONArray a = new JSONArray(); for (JSONObject o : l) a.put(o); d.put(k, a); }
+#                                     ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:79: error: cannot find symbol
+#     private void put(String k, List<JSONObject> l) throws JSONException { JSONArray a = new JSONArray(); for (JSONObject o : l) a.put(o); d.put(k, a); }
+#                                                           ^
+#   symbol:   class JSONException
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:88: error: cannot find symbol
+#     public synchronized JSONObject add(String q, String a, String device) {
+#                         ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:94: error: cannot find symbol
+#     private List<JSONObject> recent() { List<JSONObject> t = turns(); return t.subList(Math.max(0, t.size() - SEND), t.size()); }
+#                  ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:95: error: cannot find symbol
+#     public synchronized List<JSONObject> messages() {
+#                              ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:106: error: cannot find symbol
+#     public synchronized List<JSONObject> memories() { List<JSONObject> l = mem(); for (Iterator<JSONObject> i = l.iterator(); i.hasNext(); ) if (i.next().optInt("gone") != 0) i.remove(); return l; }
+#                              ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:142: error: cannot find symbol
+#     public List<JSONObject> about(List<String> queries) {
+#                 ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:166: error: cannot find symbol
+#     private void tidy() throws JSONException {
+#                                ^
+#   symbol:   class JSONException
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:184: error: cannot find symbol
+#     private static List<JSONObject> join(List<JSONObject> mine, List<JSONObject> theirs) {
+#                                               ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:184: error: cannot find symbol
+#     private static List<JSONObject> join(List<JSONObject> mine, List<JSONObject> theirs) {
+#                                                                      ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:184: error: cannot find symbol
+#     private static List<JSONObject> join(List<JSONObject> mine, List<JSONObject> theirs) {
+#                         ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:195: error: cannot find symbol
+#     public synchronized boolean merge(JSONObject other) {
+#                                       ^
+#   symbol:   class JSONObject
+#   location: class Mind
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java:6: error: package org.json does not exist
+# import org.json.*;
+#           ^
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:62: error: cannot find symbol
+#     static String seal(String doc, byte[] key, byte[] salt) throws GeneralSecurityException, JSONException, UnsupportedEncodingException {
+#                                                                                              ^
+#   symbol:   class JSONException
+#   location: class Sync
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:69: error: cannot find symbol
+#     static JSONObject open(String text, byte[] key) throws IOException, JSONException {
+#            ^
+#   symbol:   class JSONObject
+#   location: class Sync
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:69: error: cannot find symbol
+#     static JSONObject open(String text, byte[] key) throws IOException, JSONException {
+#                                                                         ^
+#   symbol:   class JSONException
+#   location: class Sync
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:155: error: cannot find symbol
+#     static String owner(String token) throws IOException, JSONException {
+#                                                           ^
+#   symbol:   class JSONException
+#   location: class Sync
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:255: error: cannot find symbol
+#     static Link join(String token, String name, Mind mind, String base, boolean fresh, long every, Waiting w) throws IOException, JSONException, GeneralSecurityException, InterruptedException {
+#                                                                                                                                   ^
+#   symbol:   class JSONException
+#   location: class Sync
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:289: error: cannot find symbol
+#     java.util.List<Request> joins() throws IOException, JSONException, GeneralSecurityException {
+#                                                         ^
+#   symbol:   class JSONException
+#   location: class Sync
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:308: error: cannot find symbol
+#     void answer(Request r, boolean yes) throws IOException, JSONException, GeneralSecurityException {
+#                                                             ^
+#   symbol:   class JSONException
+#   location: class Sync
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:317: error: cannot find symbol
+#     JSONObject secrets(JSONObject mine) throws IOException, JSONException, GeneralSecurityException {
+#                        ^
+#   symbol:   class JSONObject
+#   location: class Sync
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:317: error: cannot find symbol
+#     JSONObject secrets(JSONObject mine) throws IOException, JSONException, GeneralSecurityException {
+#     ^
+#   symbol:   class JSONObject
+#   location: class Sync
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:317: error: cannot find symbol
+#     JSONObject secrets(JSONObject mine) throws IOException, JSONException, GeneralSecurityException {
+#                                                             ^
+#   symbol:   class JSONException
+#   location: class Sync
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:344: error: cannot find symbol
+#     public static Link connect(String token, String pass, Mind mind, String base) throws IOException, JSONException, GeneralSecurityException {
+#                                                                                                       ^
+#   symbol:   class JSONException
+#   location: class Sync
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:364: error: cannot find symbol
+#     public boolean run(Mind mind) throws IOException, JSONException, GeneralSecurityException {
+#                                                       ^
+#   symbol:   class JSONException
+#   location: class Sync
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:386: error: cannot find symbol
+#     public boolean history(History h, JSONObject seen, long wiped) throws IOException, JSONException, GeneralSecurityException {
+#                                       ^
+#   symbol:   class JSONObject
+#   location: class Sync
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:386: error: cannot find symbol
+#     public boolean history(History h, JSONObject seen, long wiped) throws IOException, JSONException, GeneralSecurityException {
+#                                                                                        ^
+#   symbol:   class JSONException
+#   location: class Sync
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:433: error: cannot find symbol
+#     void screens(Seen s, boolean on) throws IOException, JSONException, GeneralSecurityException {
+#                                                          ^
+#   symbol:   class JSONException
+#   location: class Sync
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:447: error: cannot find symbol
+#     public void erase() throws IOException, JSONException { place.erase(link.id); }
+#                                             ^
+#   symbol:   class JSONException
+#   location: class Sync
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Seen.java:17: error: cannot find symbol
+#     final Set<String> dirty = new TreeSet<>(); JSONObject tags = new JSONObject(); volatile boolean hurry;
+#                                                ^
+#   symbol:   class JSONObject
+#   location: class Seen
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Seen.java:37: error: cannot find symbol
+#     private JSONObject get(String n) throws Exception { File f = new File(dir, n); DataInputStream in = new DataInputStream(new FileInputStream(f)); byte[] b = new byte[(int) f.length()]; try { in.readFully(b); } finally { in.close(); } return Sync.open(new String(b, "UTF-8"), key); }
+#             ^
+#   symbol:   class JSONObject
+#   location: class Seen
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Seen.java:38: error: cannot find symbol
+#     private void put(String n, JSONObject o) throws Exception { dir.mkdirs(); File f = new File(dir, n), t = new File(dir, n + ".tmp"); FileOutputStream s = new FileOutputStream(t); try { s.write(Sync.seal(o.toString(), key, new byte[16]).getBytes("UTF-8")); } finally { s.close(); } if (!t.renameTo(f)) throw new IOException("not saved"); }
+#                                ^
+#   symbol:   class JSONObject
+#   location: class Seen
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Seen.java:41: error: cannot find symbol
+#     synchronized JSONObject doc(String n) { try { return get(n); } catch (Exception e) { return null; } }
+#                  ^
+#   symbol:   class JSONObject
+#   location: class Seen
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Seen.java:42: error: cannot find symbol
+#     private void save(String n, JSONObject doc, boolean mine) throws Exception { if (doc.getJSONArray("list").length() > 0) put(n, doc); else new File(dir, n).delete(); if (mine) { dirty.add(n); state(); } }
+#                                 ^
+#   symbol:   class JSONObject
+#   location: class Seen
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Seen.java:45: error: cannot find symbol
+#     synchronized JSONObject add(String app, String pkg, String title, String text) {
+#                  ^
+#   symbol:   class JSONObject
+#   location: class Seen
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Seen.java:63: error: cannot find symbol
+#     synchronized List<JSONObject> search(List<String> queries, long after, long before, int max) {
+#                       ^
+#   symbol:   class JSONObject
+#   location: class Seen
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Seen.java:106: error: cannot find symbol
+#     synchronized void take(String n, JSONObject doc) {
+#                                      ^
+#   symbol:   class JSONObject
+#   location: class Seen
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Seen.java:110: error: cannot find symbol
+#     JSONObject view() throws JSONException {
+#     ^
+#   symbol:   class JSONObject
+#   location: class Seen
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Seen.java:110: error: cannot find symbol
+#     JSONObject view() throws JSONException {
+#                              ^
+#   symbol:   class JSONException
+#   location: class Seen
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Seen.java:15: error: cannot find symbol
+#     interface Host { long now(); int days(); List<String> list(); List<JSONObject> cuts(); }
+#                                                                        ^
+#   symbol:   class JSONObject
+#   location: interface Host
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/History.java:13: error: cannot find symbol
+#     public final TreeMap<String, Map<String, JSONObject>> months = new TreeMap<>();
+#                                              ^
+#   symbol:   class JSONObject
+#   location: class History
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/History.java:32: error: cannot find symbol
+#     public synchronized int add(List<JSONObject> turns, long wiped) {
+#                                      ^
+#   symbol:   class JSONObject
+#   location: class History
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/History.java:48: error: cannot find symbol
+#     public synchronized List<JSONObject> doc(String m) {
+#                              ^
+#   symbol:   class JSONObject
+#   location: class History
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/History.java:57: error: cannot find symbol
+#     public synchronized List<JSONObject> search(List<String> queries, long after, long before, int max) {
+#                              ^
+#   symbol:   class JSONObject
+#   location: class History
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:233: error: cannot find symbol
+#     public static final class Request { String id, name, code; JSONObject j; }
+#                                                                ^
+#   symbol:   class JSONObject
+#   location: class Request
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:162: error: cannot find symbol
+#         private final JSONObject c;
+#                       ^
+#   symbol:   class JSONObject
+#   location: class Google
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:174: error: cannot find symbol
+#         private static JSONObject form(String url, String... kv) throws IOException, JSONException {
+#                        ^
+#   symbol:   class JSONObject
+#   location: class Google
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:174: error: cannot find symbol
+#         private static JSONObject form(String url, String... kv) throws IOException, JSONException {
+#                                                                                      ^
+#   symbol:   class JSONException
+#   location: class Google
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:182: error: cannot find symbol
+#         private static String why(JSONObject r) { return "Google said no: " + r.optString("error_description", r.optString("error", String.valueOf(r.optInt("status")))); }
+#                                   ^
+#   symbol:   class JSONObject
+#   location: class Google
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:184: error: cannot find symbol
+#         Reply q(String method, String path, String body, String type) throws IOException, JSONException {
+#                                                                                           ^
+#   symbol:   class JSONException
+#   location: class Google
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:202: error: cannot find symbol
+#         public String find() throws IOException, JSONException {
+#                                                  ^
+#   symbol:   class JSONException
+#   location: class Google
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:206: error: cannot find symbol
+#         public String[] read(String id, String tag) throws IOException, JSONException {
+#                                                                         ^
+#   symbol:   class JSONException
+#   location: class Google
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:210: error: cannot find symbol
+#         public String create(String text) throws IOException, JSONException { return create(text, FILE); }
+#                                                               ^
+#   symbol:   class JSONException
+#   location: class Google
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:211: error: cannot find symbol
+#         JSONArray files() throws IOException, JSONException { return files(OLD); }
+#         ^
+#   symbol:   class JSONArray
+#   location: class Google
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:211: error: cannot find symbol
+#         JSONArray files() throws IOException, JSONException { return files(OLD); }
+#                                               ^
+#   symbol:   class JSONException
+#   location: class Google
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:212: error: cannot find symbol
+#         JSONArray files(String start) throws IOException, JSONException {
+#         ^
+#   symbol:   class JSONArray
+#   location: class Google
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:212: error: cannot find symbol
+#         JSONArray files(String start) throws IOException, JSONException {
+#                                                           ^
+#   symbol:   class JSONException
+#   location: class Google
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:216: error: cannot find symbol
+#         String create(String text, String name) throws IOException, JSONException {
+#                                                                     ^
+#   symbol:   class JSONException
+#   location: class Google
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:221: error: cannot find symbol
+#         public void write(String id, String text) throws IOException, JSONException { q("PATCH", "/upload/drive/v3/files/" + id + "?uploadType=media&fields=id", text, "application/json"); }
+#                                                                       ^
+#   symbol:   class JSONException
+#   location: class Google
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:222: error: cannot find symbol
+#         public void erase(String id) throws IOException, JSONException {
+#                                                          ^
+#   symbol:   class JSONException
+#   location: class Google
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:38: error: cannot find symbol
+#         String find() throws IOException, JSONException;
+#                                           ^
+#   symbol:   class JSONException
+#   location: interface Place
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:39: error: cannot find symbol
+#         String[] read(String id, String tag) throws IOException, JSONException; // text and tag, or null when nothing changed
+#                                                                  ^
+#   symbol:   class JSONException
+#   location: interface Place
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:40: error: cannot find symbol
+#         String create(String text) throws IOException, JSONException;
+#                                                        ^
+#   symbol:   class JSONException
+#   location: interface Place
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:41: error: cannot find symbol
+#         void write(String id, String text) throws IOException, JSONException;
+#                                                                ^
+#   symbol:   class JSONException
+#   location: interface Place
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:42: error: cannot find symbol
+#         void erase(String id) throws IOException, JSONException;
+#                                                   ^
+#   symbol:   class JSONException
+#   location: interface Place
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:22: error: cannot find symbol
+#         String json() throws JSONException {
+#                              ^
+#   symbol:   class JSONException
+#   location: class Link
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:25: error: cannot find symbol
+#         static Link from(String s) throws JSONException {
+#                                           ^
+#   symbol:   class JSONException
+#   location: class Link
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:10: error: package org.json does not exist
+# import org.json.*;
+#           ^
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Seen.java:6: error: package org.json does not exist
+# import org.json.*;
+#           ^
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/History.java:6: error: package org.json does not exist
+# import org.json.*;
+#           ^
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:117: error: cannot find symbol
+#         private Reply q(String method, String path, JSONObject body, String tag) throws IOException {
+#                                                     ^
+#   symbol:   class JSONObject
+#   location: class GitHub
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:125: error: cannot find symbol
+#         private static JSONObject file(String content) throws JSONException { return new JSONObject().put("files", new JSONObject().put(FILE, new JSONObject().put("content", content))); }
+#                        ^
+#   symbol:   class JSONObject
+#   location: class GitHub
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:125: error: cannot find symbol
+#         private static JSONObject file(String content) throws JSONException { return new JSONObject().put("files", new JSONObject().put(FILE, new JSONObject().put("content", content))); }
+#                                                               ^
+#   symbol:   class JSONException
+#   location: class GitHub
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:127: error: cannot find symbol
+#         public String find() throws IOException, JSONException {
+#                                                  ^
+#   symbol:   class JSONException
+#   location: class GitHub
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:139: error: cannot find symbol
+#         public String[] read(String id, String tag) throws IOException, JSONException {
+#                                                                         ^
+#   symbol:   class JSONException
+#   location: class GitHub
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:146: error: cannot find symbol
+#         public String create(String text) throws IOException, JSONException { return new JSONObject(q("POST", "/gists", file(text).put("description", "Krys (encrypted)").put("public", false), "").body).getString("id"); }
+#                                                               ^
+#   symbol:   class JSONException
+#   location: class GitHub
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java:147: error: cannot find symbol
+#         public void write(String id, String text) throws IOException, JSONException { q("PATCH", "/gists/" + id, file(text), ""); }
+#                                                                       ^
+#   symbol:   class JSONException
+#   location: class GitHub
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/History.java:54: error: cannot find symbol
+#     private static final class Hit { JSONObject x; Map<String, Integer> n = new HashMap<>(); int len; double s; }
+#                                      ^
+#   symbol:   class JSONObject
+#   location: class Hit
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Links.java:22: error: cannot find symbol
+#     private static Reply http(String url, JSONObject body, Map<String, String> headers, int ms) throws IOException {
+#                                           ^
+#   symbol:   class JSONObject
+#   location: class Links
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Links.java:62: error: cannot find symbol
+#     static JSONObject post(String url, JSONObject body) throws IOException { JSONObject b = http(url, body, new HashMap<String, String>(), 20000).body; return b == null ? new JSONObject() : b; }
+#                                        ^
+#   symbol:   class JSONObject
+#   location: class Links
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Links.java:62: error: cannot find symbol
+#     static JSONObject post(String url, JSONObject body) throws IOException { JSONObject b = http(url, body, new HashMap<String, String>(), 20000).body; return b == null ? new JSONObject() : b; }
+#            ^
+#   symbol:   class JSONObject
+#   location: class Links
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Links.java:63: error: cannot find symbol
+#     private static JSONObject parse(String s) { try { return new JSONObject(s); } catch (JSONException e) { return null; } }
+#                    ^
+#   symbol:   class JSONObject
+#   location: class Links
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Links.java:178: error: cannot find symbol
+#     private static String text(JSONObject m) {
+#                                ^
+#   symbol:   class JSONObject
+#   location: class Links
+# /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Links.java:256: error: cannot find symbol
+#     public String json() throws JSONException {
+#                                 ^
+#   symbol:   class JSONException
+#   location: class Links
+# Note: Some input files use or override a deprecated API.
+# Note: Recompile with -Xlint:deprecation for details.
+# 100 errors
+# only showing the first 100 errors, of 441 total; use -Xmaxerrs if you would like to see more
+# node:child_process:991
+#     throw err;
+#     ^
+# Error: Command failed: mkdir -p /tmp/ksync && javac -nowarn -cp /usr/share/java/com.android.json.jar -d /tmp/ksync /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Mind.java /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Sync.java /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/History.java /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Links.java /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Guard.java /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Permits.java /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Reach.java /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/Seen.java /Users/runner/work/krys-code/krys-code/android/app/src/main/java/dev/ofir/companion/ScreenNote.java /Users/runner/work/krys-code/krys-code/pc/test/stub/WebSocket.java /Users/runner/work/krys-code/krys-code/android/test/SyncCli.java
+#     at genericNodeError (node:internal/errors:983:15)
+#     at wrappedFn (node:internal/errors:537:14)
+#     at checkExecSyncError (node:child_process:916:11)
+#     at execSync (node:child_process:988:15)
+#     at Object.<anonymous> (/Users/runner/work/krys-code/krys-code/pc/test/sync.test.js:6:1)
+#     at Module._compile (node:internal/modules/cjs/loader:1781:14)
+#     at Object..js (node:internal/modules/cjs/loader:1913:10)
+#     at Module.load (node:internal/modules/cjs/loader:1505:32)
+#     at Function._load (node:internal/modules/cjs/loader:1309:12)
+#     at wrapModuleLoad (node:internal/modules/cjs/loader:254:19) {
+#   status: 1,
+#   signal: null,
+#   output: [ null, null, null ],
+#   pid: 1544,
+#   stdout: null,
+#   stderr: null
+# }
+# Node.js v22.24.0
+# Subtest: test/sync.test.js
+not ok 6 - test/sync.test.js
+  ---
+  duration_ms: 3614.451802
+  type: 'test'
+  location: '/Users/runner/work/krys-code/krys-code/pc/test/sync.test.js:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: OpenAI: look, act, answer
+ok 24 - OpenAI: look, act, answer
+  ---
+  duration_ms: 104.439172
+  type: 'test'
+  ...
+# Subtest: Claude: tool step and search pause
+ok 25 - Claude: tool step and search pause
+  ---
+  duration_ms: 151.785861
+  type: 'test'
+  ...
+# Subtest: Gemini: signature goes back; local models work without tools
+ok 26 - Gemini: signature goes back; local models work without tools
+  ---
+  duration_ms: 29.334206
+  type: 'test'
+  ...
+# Subtest: errors are readable, stops are clean
+ok 27 - errors are readable, stops are clean
+  ---
+  duration_ms: 17.458786
+  type: 'test'
+  ...
+# Subtest: transcription detects the language
+ok 28 - transcription detects the language
+  ---
+  duration_ms: 7.001089
+  type: 'test'
+  ...
+# Subtest: voice: order, reconnect, failure
+ok 29 - voice: order, reconnect, failure
+  ---
+  duration_ms: 26.606495
+  type: 'test'
+  ...
+# Subtest: risky things are recognised
+ok 30 - risky things are recognised
+  ---
+  duration_ms: 6.349881
+  type: 'test'
+  ...
+# Subtest: asking before acting
+ok 31 - asking before acting
+  ---
+  duration_ms: 10198.311487
+  type: 'test'
+  ...
+# Subtest: settings, addresses, sentences, app names
+ok 32 - settings, addresses, sentences, app names
+  ---
+  duration_ms: 167.85911
+  type: 'test'
+  ...
+# Subtest: a screen cannot plant a memory
+ok 33 - a screen cannot plant a memory
+  ---
+  duration_ms: 1.624103
+  type: 'test'
+  ...
+1..33
+# tests 33
+# suites 0
+# pass 32
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 13839.189919
