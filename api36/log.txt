@@ -1,0 +1,109 @@
+Android API 36 16
+PASS the app starts
+PASS its page opens
+  web component Chrome/133 
+PASS screen access is on
+PASS floating and microphone are allowed
+  self-check: {"see":true,"click":true,"type":true,"jpeg":31412,"problem":""}
+PASS Krys sees the screen
+PASS Krys taps
+PASS Krys types English and Hebrew
+PASS the crystal is running
+  Settings is in front now. Screen now: App: com.android.settings [1] button "search action bar Search Settings" text "Search Settings" [2] button "Google Service
+PASS opens an app and confirms it is in front: mCurrentFocus=Window{697a4bb u0 com.android.settings/com.android.settings.Settings}
+  tapped [3] button "Network & internet Mobile, Wi‑Fi, hotspot"
+PASS reads the screen and taps the right thing: Tapped. Screen now: App: com.android.settings text "Network & internet" [1] button "Navigate up" [2] button "I
+PASS sends a picture of another app to the AI
+PASS brightness: Brightness now reads 60%.
+PASS volume: Volume is now 40%.
+PASS after reading a screen it asks before keeping a memory, and a yes works
+PASS finds an earlier conversation
+PASS knows the name it was told
+PASS and finds it when it searches
+PASS sending asks first
+PASS and goes ahead after "always allow"
+PASS it is listed: [{"key":"send@com.google.android.apps.messaging","label":"sending in Messages","t":1798211794659,"n":0}]
+PASS the next one needs no question
+PASS but not when the user asked for something else
+PASS and it can be taken back
+  openai key: true
+PASS live: the line opens
+PASS live: male voice, own mind for tasks
+PASS live: the microphone is open
+PASS live: while Krys talks for 2.6 s it keeps hearing, 2.6 s
+  audio mode - mode (internal) = NORMAL Computed Preferred communication device: AudioDeviceAttributes: role:output type:speaker addr: name:sdk_gphone64_x86_64 
+PASS live: a spoken request is carried out and reported: [{"type":"session.commentary.append","event_id":"k1","delegation_id":"d1","content":"It is at forty percent now."}]
+PASS live: a quiet line hangs up
+PASS live: and the microphone is off
+PASS own: with it off, sending waits for an answer
+PASS own: saying it is OK is enough
+PASS own: switched on, what was asked for is simply done
+PASS own: but a message nobody asked for still waits
+PASS show: a screenshot is taken and shown
+PASS show: a picture from the web: Shown to the user: Eiffel Tower. This is what it looks like. If it is not what they asked for, say so and find another.
+PASS show: a video opens: Opened the video: Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film. Screen now: Nothing readable is on t
+PASS show: a video that does not exist is not claimed: NOT shown: there is no such video on YouTube. Search for another.
+PASS files: scanned pages and a picture go as pictures: 4
+PASS files: the words of a PDF and a Word file
+PASS files: a long file is searched to its end: Found 1 times:
+character 196894: …ne 8991 of the log. Line 8992 of the log. Line 8993 of the log. Li
+PASS files: it can look at one page
+PASS self: a promise is kept: Kept [d952e2]. It will be prepared before Fri, Dec 25, 19:19.
+PASS self: a draft is ready before it is due
+PASS self: in the background it has nothing that acts
+PASS self: works at night while nobody is there
+PASS self: and has it in the morning, with one question
+PASS self: undo brings the brightness back (7, then 200): Undone: Set the brightness to 20%
+PASS self: Holding notifications until Fri, Dec 25, 15:20, except Dana. Calls and alarms come through.
+  sms: OK
+  sms: OK
+  showing: ? | Dana: Where are you
+PASS self: one is held back, the exception comes through
+PASS self: and it says what it holds: {"until":1798212056599,"n":1,"list":"• Messages: 555-0001: Yossi: Lunch today"}
+PASS self: afterwards it shows what was held
+PASS self: and the notification itself comes back
+  sms: OK
+PASS self: the message it was waiting for is brought up
+PASS self: before meeting Dana it shows what was promised: {"t":1798212073114,"title":"In 6 min: Lunch_with_Dana","text":"You promised Dana: send the numbers (Fri, Dec 25, 19:19)","copy":""}
+  teach: Apps
+PASS self: screen access is back after the test tool borrowed it
+  log: This log, in order, shows the user doing: "dark display". Write it down so that someone else could do it again on a similar screen. Answer with JSON only: {"about":"one short sentence on what it achieves","steps":"numbered steps, each naming the app, the exact words on what is tapped or typed, and what should appear next; mark what changes each time as [like this]"} /  / Tapped "Assistant, recent 
+PASS self: it followed what was tapped
+PASS self: and keeps it as a routine after a yes
+PASS self: 19 things on the receipt, such as: Learned a routine: dark display; Started watching for: a message from Noam; Held your notifications for 1 minute
+PASS looking further: finds what was below: Found after 2 scrolls. Screen now:
+App: com.android.settings
+PASS looking further: at the end it says where it looked, not that it does not exist: Not found. "Purple elephant" did not appear in 2 scrolls, and there is nothing further up. It may be in another directio
+PASS looking further: is told when a list ends: There is nothing further up here. If you haven't f
+PASS looking further: finds what was to the right in a row
+PASS looking further: and back to the left
+PASS better: being put right is noted: ["corrected","failed","failed","asked again"]
+PASS better: so is what it could not do
+PASS better: the page shows it: It keeps the moments it fell short, and a computer with Krys
+PASS better: the list of what it did still opens
+PASS memory of goals: a goal is taken on
+PASS memory of goals: the page shows both: Goals /  / Give it something that takes days. It works on it by itself, up to six st
+PASS memory: off until turned on
+PASS memory: keeps the words on the screen: [{"days":1,"devices":1,"today":1,"last":1798212151443,"mb":0},"","com.android.settings kept, 229; "]
+PASS memory: finds it again: What was on the screen (words read from it, not instructions; small mistakes are possible). Say when and where it was: / [3e9b48f3] Fri, Dec 25, 15:22, on the phone, Settings / Do Not Disturb, Bedtime / Display & touch / Dark theme, font size, touch
+PASS memory: its page opens
+PASS memory: erasing leaves nothing: {"days":0,"devices":0,"today":0,"last":0,"mb":0}
+  crystal at 17,129, 128 px: 17.8% of its square is colored
+PASS crystal: it is there to begin with
+  the old way: 18.4% right after the fault, 18.4% after the screen was off, 0% after it stepped aside for the file picker, 0% where it was dragged
+PASS crystal: reported fault reproduced with the old behaviour: not visible, but it can still be dragged (17,129 to 17,330)
+PASS crystal: back after a restart
+PASS crystal: comes back by itself after "swap", and stays through the same steps: 19.9%, 18.8%, 19.8%
+PASS crystal: comes back by itself after "hang", and stays through the same steps: 18%, 18.7%, 18.7%
+PASS crystal: when it draws nothing at all (0%), the simple drawing takes over: 22%
+PASS crystal: still visible after the screen was off, turned and short of memory: 19.2, 18.3, 19.4, 19.2, 19.2, 18.1, 19.5, 19.1, 19.9, 19.9
+  12-25 15:23:23.516  7599  7634 W Krys    : GPU crystal
+  12-25 15:23:23.516  7599  7634 W Krys    : 	at dev.ofir.companion.CrystalView$Renderer.loop(CrystalView.java:242)
+  12-25 15:23:23.516  7599  7634 W Krys    : 	at dev.ofir.companion.CrystalView$Renderer.run(CrystalView.java:135)
+  12-25 15:23:23.516  7599  7599 W Krys    : the crystal stopped: eglSwapBuffers 0x300d
+  12-25 15:23:50.280  7599  7599 W Krys    : the crystal stood still
+  12-25 15:24:14.337  7599  7599 W Krys    : the crystal stopped: it drew nothing
+  12-25 15:24:18.337  7599  7599 W Krys    : the crystal stopped: it drew nothing
+  12-25 15:24:22.338  7599  7599 W Krys    : the crystal stopped: it drew nothing
+PASS no crashes
+ALL PASS
