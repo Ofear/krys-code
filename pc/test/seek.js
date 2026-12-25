@@ -19,7 +19,7 @@ async function check({ use, ok, say = console.log, flags = [] }) {
     let t = await go(row, 'right', 5); ok(at.x > 100, `looks to the right in a row: ${Math.round(at.x)} px ${at.x > 100 ? '' : t.slice(0, 300)}`); const x = at.x;
     let n = 0; for (; n < 20 && !/did not move/.test(t); n++) t = await go(row, 'right', 30); ok(/did not move/.test(t) && at.far, 'is told when the row ends'); await go(row, 'left', 5); ok(!at.far, 'and looks back to the left');
     t = await go(page, 'down', 5); ok(at.y > 100 && !/did not move/.test(t), `looks further down: ${Math.round(at.y)} px`); for (n = 0; n < 20 && !/did not move/.test(t); n++) t = await go(page, 'down', 30); ok(/did not move/.test(t) && at.end, 'reaches the bottom, and is told that it is the end' + (at.end && /did not move/.test(t) ? '' : `: ${n} times, ${JSON.stringify(at)}, ${t.slice(0, 200)}`)); await go(page, 'up', 5); ok(!at.end, 'and looks back up'); void x;
-  } finally { try { process.platform === 'win32' ? spawn('taskkill', ['/T', '/F', '/PID', String(b.pid)]) : process.kill(-b.pid); } catch { /* gone */ } s.close(); }
+  } finally { try { if (process.platform === 'win32') require('node:child_process').execFileSync('powershell.exe', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*seek-*' -and $_.Name -match 'chrome|msedge' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"], { timeout: 60000 }); else process.kill(-b.pid); } catch { /* gone */ } s.close(); }
 }
 module.exports = { check };
 
