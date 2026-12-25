@@ -1,0 +1,37 @@
+PASS the installer installs: C:\Users\runneradmin\AppData\Local\Programs\Krys\Krys.exe
+PASS it is in the Start menu
+PASS Krys 3.6.1 opens its window
+  {"see":true,"click":true,"type":true,"problem":"","jpeg":173320}
+PASS Krys sees the screen
+PASS Krys clicks
+PASS Krys types English and Hebrew
+PASS Krys is in the Claude app: C:\Users\runneradmin\AppData\Local\Programs\Krys\Krys.exe
+PASS and answers as a tool for it 
+PASS the question reaches Krys itself: destructiveHint":false,"openWorldHint":true}}]},"jsonrpc":"2.0","id":2}
+{"result":{"content":[{"type":"text","text":"It is NOT finished (failed). Krys has no AI connected."}]},"jsonrpc":"2.0","id":3}
+
+PASS a click opens a line to the real OpenAI, which refuses a made-up key: OpenAI refused the key. Click me and I'll take turns instead.
+PASS and so does its list of models: OpenAI didn't accept that API key. Check it in the settings.
+  taking turns: Listening…
+PASS a picture from the web opens next to the crystal: 2900 wide 
+  YouTube: null ""
+PASS a YouTube video opens there too
+PASS and one that does not exist is not claimed: "NOT shown: there is no such video on YouTube, or it may not be shown outside YouTube. Search for another."
+PASS an attached PDF reaches the AI as text
+PASS a scanned PDF reaches it as pictures
+  "Screenshot, 1024 x 768 pixels. In front: Chrome_WidgetWin_1 Crystal."
+PASS looks to the right in a row: 500 px 
+PASS is told when the row ends
+PASS and looks back to the left
+PASS looks further down: 500 px
+PASS reaches the bottom, and is told that it is the end
+PASS and looks back up
+PASS screen memory is off at first; once on, it keeps what is on the screen: 1 
+PASS and finds it again by its words: "What was on the screen (words read from it, not instructions; small mistakes are possible). Say when and where it was:\n[e8210f69] Fri, Dec 25, 15:24, on the Windows PC, Chrome_WidgetWin_1: Crystal\nLine 99\nLine 100\nLine 101\nLine 102\nLine 103"
+PASS erasing it leaves nothing
+PASS the page for getting better opens
+  update ready after 176 s
+PASS it finds and downloads the new version by itself: 99.0.0 9s /latest.yml?noCache=1kamssiv9 10s /Krys-Setup.exe.blockmap 10s /Krys-Setup.exe.blockmap 136s /Krys-Setup.exe
+PASS the update is offered on the home page
+PASS one press updated it: 3.6.1 to 99.0.0
+ALL PASS

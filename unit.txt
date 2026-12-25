@@ -1,0 +1,255 @@
+TAP version 13
+# Subtest: a live line without an address goes to OpenAI
+ok 1 - a live line without an address goes to OpenAI
+  ---
+  duration_ms: 3.2283
+  type: 'test'
+  ...
+# \# 20,000 exchanges searched in 357 ms
+# Subtest: finds things said long ago, in both languages
+ok 2 - finds things said long ago, in both languages
+  ---
+  duration_ms: 421.1538
+  type: 'test'
+  ...
+# Subtest: the full history travels through Google by month, survives a race, and can be erased everywhere
+ok 3 - the full history travels through Google by month, survives a race, and can be erased everywhere
+  ---
+  duration_ms: 333.8234
+  type: 'test'
+  ...
+# Subtest: a fact can change and keeps what it was
+ok 4 - a fact can change and keeps what it was
+  ---
+  duration_ms: 0.9301
+  type: 'test'
+  ...
+# Subtest: commands: only plain looking is free, everything else is shown first
+not ok 5 - commands: only plain looking is free, everything else is shown first
+  ---
+  duration_ms: 0.9073
+  type: 'test'
+  location: 'D:\\a\\krys-code\\krys-code\\pc\\test\\more.test.js:23:1'
+  failureType: 'testCodeFailure'
+  error: 'ls -la /tmp'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (D:\a\krys-code\krys-code\pc\test\more.test.js:24:73)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: pasted server settings are understood
+ok 6 - pasted server settings are understood
+  ---
+  duration_ms: 1.4214
+  type: 'test'
+  ...
+# Subtest: the user's own words hand it over; questions and refusals don't
+ok 7 - the user's own words hand it over; questions and refusals don't
+  ---
+  duration_ms: 12.2685
+  type: 'test'
+  ...
+# Subtest: everyday commands run; anything that could harm, send or hide does not
+ok 8 - everyday commands run; anything that could harm, send or hide does not # SKIP
+  ---
+  duration_ms: 0.1915
+  type: 'test'
+  ...
+# Subtest: on its own it clicks and runs, but pays, deletes and messages nobody unasked
+ok 9 - on its own it clicks and runs, but pays, deletes and messages nobody unasked
+  ---
+  duration_ms: 913.9461
+  type: 'test'
+  ...
+# Subtest: a picture from another device is shown, and the AI sees it too
+ok 10 - a picture from another device is shown, and the AI sees it too
+  ---
+  duration_ms: 0.4018
+  type: 'test'
+  ...
+# Subtest: finding pictures and videos, and nothing from the home network
+ok 11 - finding pictures and videos, and nothing from the home network
+  ---
+  duration_ms: 28.6437
+  type: 'test'
+  ...
+# Subtest: always allow: asks once, then only when the user asks for it
+ok 12 - always allow: asks once, then only when the user asks for it
+  ---
+  duration_ms: 1823.0243
+  type: 'test'
+  ...
+# Subtest: some things can never be allowed for good
+ok 13 - some things can never be allowed for good
+  ---
+  duration_ms: 904.5546
+  type: 'test'
+  ...
+# Subtest: asking for it in words works, but an AI can not do it by itself
+ok 14 - asking for it in words works, but an AI can not do it by itself
+  ---
+  duration_ms: 1.4845
+  type: 'test'
+  ...
+# Subtest: the name is kept at once, and found by a search
+ok 15 - the name is kept at once, and found by a search
+  ---
+  duration_ms: 6.6437
+  type: 'test'
+  ...
+# Subtest: a locked keychain never costs a memory
+ok 16 - a locked keychain never costs a memory
+  ---
+  duration_ms: 17.9019
+  type: 'test'
+  ...
+# Subtest: one device works for another, with questions going back
+ok 17 - one device works for another, with questions going back
+  ---
+  duration_ms: 2245.516
+  type: 'test'
+  ...
+# Subtest: two calendars meet without being shown
+ok 18 - two calendars meet without being shown
+  ---
+  duration_ms: 100.4193
+  type: 'test'
+  ...
+# Subtest: the two tools agree on a time, and the other side is asked first
+ok 19 - the two tools agree on a time, and the other side is asked first
+  ---
+  duration_ms: 77.4191
+  type: 'test'
+  ...
+# Subtest: receipts undo once, and survive a restart
+ok 20 - receipts undo once, and survive a restart
+  ---
+  duration_ms: 2.713
+  type: 'test'
+  ...
+# Subtest: trust is offered only after a long good run, and a no is respected
+ok 21 - trust is offered only after a long good run, and a no is respected
+  ---
+  duration_ms: 0.6957
+  type: 'test'
+  ...
+# Subtest: one device does the work, another only if that one is gone
+ok 22 - one device does the work, another only if that one is gone
+  ---
+  duration_ms: 1.3312
+  type: 'test'
+  ...
+# The syntax of the command is incorrect.
+# node:child_process:991
+#     throw err;
+#     ^
+# Error: Command failed: mkdir -p /tmp/ksync && javac -nowarn -cp /usr/share/java/com.android.json.jar -d /tmp/ksync D:\\a\\krys-code\\krys-code\\android/app/src/main/java/dev/ofir/companion/Mind.java D:\\a\\krys-code\\krys-code\\android/app/src/main/java/dev/ofir/companion/Sync.java D:\\a\\krys-code\\krys-code\\android/app/src/main/java/dev/ofir/companion/History.java D:\\a\\krys-code\\krys-code\\android/app/src/main/java/dev/ofir/companion/Links.java D:\\a\\krys-code\\krys-code\\android/app/src/main/java/dev/ofir/companion/Guard.java D:\\a\\krys-code\\krys-code\\android/app/src/main/java/dev/ofir/companion/Permits.java D:\\a\\krys-code\\krys-code\\android/app/src/main/java/dev/ofir/companion/Reach.java D:\\a\\krys-code\\krys-code\\android/app/src/main/java/dev/ofir/companion/Seen.java D:\\a\\krys-code\\krys-code\\android/app/src/main/java/dev/ofir/companion/ScreenNote.java D:\\a\\krys-code\\krys-code\\pc\\test/stub/WebSocket.java D:\\a\\krys-code\\krys-code\\android/test/SyncCli.java
+#     at genericNodeError (node:internal/errors:983:15)
+#     at wrappedFn (node:internal/errors:537:14)
+#     at checkExecSyncError (node:child_process:916:11)
+#     at execSync (node:child_process:988:15)
+#     at Object.<anonymous> (D:\\a\\krys-code\\krys-code\\pc\\test\\sync.test.js:6:1)
+#     at Module._compile (node:internal/modules/cjs/loader:1781:14)
+#     at Object..js (node:internal/modules/cjs/loader:1913:10)
+#     at Module.load (node:internal/modules/cjs/loader:1505:32)
+#     at Function._load (node:internal/modules/cjs/loader:1309:12)
+#     at wrapModuleLoad (node:internal/modules/cjs/loader:254:19) {
+#   status: 1,
+#   signal: null,
+#   output: [ null, null, null ],
+#   pid: 9944,
+#   stdout: null,
+#   stderr: null
+# }
+# Node.js v22.24.0
+# Subtest: test\\sync.test.js
+not ok 6 - test\\sync.test.js
+  ---
+  duration_ms: 83.8782
+  type: 'test'
+  location: 'D:\\a\\krys-code\\krys-code\\pc\\test\\sync.test.js:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: OpenAI: look, act, answer
+ok 24 - OpenAI: look, act, answer
+  ---
+  duration_ms: 58.6385
+  type: 'test'
+  ...
+# Subtest: Claude: tool step and search pause
+ok 25 - Claude: tool step and search pause
+  ---
+  duration_ms: 19.4135
+  type: 'test'
+  ...
+# Subtest: Gemini: signature goes back; local models work without tools
+ok 26 - Gemini: signature goes back; local models work without tools
+  ---
+  duration_ms: 15.5104
+  type: 'test'
+  ...
+# Subtest: errors are readable, stops are clean
+ok 27 - errors are readable, stops are clean
+  ---
+  duration_ms: 10.9006
+  type: 'test'
+  ...
+# Subtest: transcription detects the language
+ok 28 - transcription detects the language
+  ---
+  duration_ms: 5.612
+  type: 'test'
+  ...
+# Subtest: voice: order, reconnect, failure
+ok 29 - voice: order, reconnect, failure
+  ---
+  duration_ms: 17.3378
+  type: 'test'
+  ...
+# Subtest: risky things are recognised
+ok 30 - risky things are recognised
+  ---
+  duration_ms: 5.7056
+  type: 'test'
+  ...
+# Subtest: asking before acting
+ok 31 - asking before acting
+  ---
+  duration_ms: 4523.9149
+  type: 'test'
+  ...
+# Subtest: settings, addresses, sentences, app names
+ok 32 - settings, addresses, sentences, app names
+  ---
+  duration_ms: 5.5985
+  type: 'test'
+  ...
+# Subtest: a screen cannot plant a memory
+ok 33 - a screen cannot plant a memory
+  ---
+  duration_ms: 0.9931
+  type: 'test'
+  ...
+1..33
+# tests 33
+# suites 0
+# pass 30
+# fail 2
+# cancelled 0
+# skipped 1
+# todo 0
+# duration_ms 6015.1147

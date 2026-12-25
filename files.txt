@@ -1,0 +1,8 @@
+-rwxr-xr-x 1 runneradmin 197121 139085086 Dec 25 15:14 Krys-Setup.exe
+-rw-r--r-- 1 runneradmin 197121    147277 Dec 25 15:14 Krys-Setup.exe.blockmap
+-rw-r--r-- 1 runneradmin 197121      8000 Dec 25 15:14 builder-debug.yml
+-rw-r--r-- 1 runneradmin 197121       325 Dec 25 15:14 latest.yml
+-rwxr-xr-x 1 runneradmin 197121 139085217 Dec 25 15:15 Krys-Setup.exe
+-rw-r--r-- 1 runneradmin 197121    147189 Dec 25 15:15 Krys-Setup.exe.blockmap
+-rw-r--r-- 1 runneradmin 197121      8000 Dec 25 15:15 builder-debug.yml
+-rw-r--r-- 1 runneradmin 197121       326 Dec 25 15:15 latest.yml

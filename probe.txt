@@ -1,0 +1,49 @@
+$ --version -> 0 in 25 ms
+deskdive 0.4.2
+
+
+== as Krys starts it
+  initialize  1921 ms {"capabilities":{"tools":{"listChanged":false}},"protocolVersion":"2025-06-18","serverInfo":{"name":"deskdive","version":"0.4.2"}}
+  tools/list  2 ms {"tools":[{"description":"Capture a HUD-free JPEG. Optional roi crops virtual desktop pixels before max_size scaling. Keep using full source bounds for normalized desktop_act points.","inputSchema":{"additionalProperties":false,"properties":{"max_size":{"items":{"minimum":1,"type":"integer"},"maxItems":2,"minItems":2,"type":"array"},"monitor_id":{"minLength":1,"type":"string"},"roi":{"properties":{"height":{"minimum":1,"type":"integer"},"width":{"minimum":1,"type":"integer"},"x":{"type":"integer"},"y":{"type":"integer"}},"required":["x","y","width","height"],"type":"object"},"since_observation_id":{"description":"Pass the latest observation ID from this connection to omit unchanged images.",
+  tools/call desktop_observe 58 ms {"content":[{"text":"{\"active_window\":{\"app\":\"CASCADIA_HOSTING_WINDOW_CLASS\",\"bounds\":{\"height\":635,\"width\":1044,\"x\":44,\"y\":52},\"editable\":false,\"id\":\"0x20176\",\"title\":\"C:\\\\ProgramData\\\\GitHub\\\\HostedComputeAgent\\\\hosted-compute-agent\"},\"bounds\":{\"height\":768,\"width\":1024,\"x\":0,\"y\":0},\"envelope\":{\"command_id\":\"mcp-1\",\"generation_id\":1,\"observation_id\":1,\"scene_revision\":0,\"seq\":1,\"session_id\":\"fce3a56b-86e3-4ba8-97e1-cb8c09924cf8\"},\"height\":768,\"max_size\":[1280,1280],\"monitor_id\":null,\"monitors\":[{\"bounds\":{\"height\":768,\"width\":1024,\"x\":0,\"y\":0},\"id\":\"\\\\\\\\.\\\\DISPLAY1\",\"primary\":true,\"scale_factor\":1
+  tools/call desktop_observe 58 ms {"content":[{"text":"{\"active_window\":{\"app\":\"CASCADIA_HOSTING_WINDOW_CLASS\",\"bounds\":{\"height\":635,\"width\":1044,\"x\":44,\"y\":52},\"editable\":false,\"id\":\"0x20176\",\"title\":\"C:\\\\ProgramData\\\\GitHub\\\\HostedComputeAgent\\\\hosted-compute-agent\"},\"bounds\":{\"height\":768,\"width\":1024,\"x\":0,\"y\":0},\"envelope\":{\"command_id\":\"mcp-1\",\"generation_id\":1,\"observation_id\":2,\"scene_revision\":0,\"seq\":1,\"session_id\":\"fce3a56b-86e3-4ba8-97e1-cb8c09924cf8\"},\"height\":768,\"max_size\":[1280,1280],\"monitor_id\":null,\"monitors\":[{\"bounds\":{\"height\":768,\"width\":1024,\"x\":0,\"y\":0},\"id\":\"\\\\\\\\.\\\\DISPLAY1\",\"primary\":true,\"scale_factor\":1
+  stderr: 
+  exit null
+== headless
+  initialize  48 ms {"capabilities":{"tools":{"listChanged":false}},"protocolVersion":"2025-06-18","serverInfo":{"name":"deskdive","version":"0.4.2"}}
+  tools/list  2 ms {"tools":[{"description":"Capture a HUD-free JPEG. Optional roi crops virtual desktop pixels before max_size scaling. Keep using full source bounds for normalized desktop_act points.","inputSchema":{"additionalProperties":false,"properties":{"max_size":{"items":{"minimum":1,"type":"integer"},"maxItems":2,"minItems":2,"type":"array"},"monitor_id":{"minLength":1,"type":"string"},"roi":{"properties":{"height":{"minimum":1,"type":"integer"},"width":{"minimum":1,"type":"integer"},"x":{"type":"integer"},"y":{"type":"integer"}},"required":["x","y","width","height"],"type":"object"},"since_observation_id":{"description":"Pass the latest observation ID from this connection to omit unchanged images.",
+  tools/call desktop_observe 66 ms {"content":[{"text":"{\"active_window\":{\"app\":\"CASCADIA_HOSTING_WINDOW_CLASS\",\"bounds\":{\"height\":635,\"width\":1044,\"x\":44,\"y\":52},\"editable\":false,\"id\":\"0x20176\",\"title\":\"C:\\\\ProgramData\\\\GitHub\\\\HostedComputeAgent\\\\hosted-compute-agent\"},\"bounds\":{\"height\":768,\"width\":1024,\"x\":0,\"y\":0},\"envelope\":{\"command_id\":\"mcp-1\",\"generation_id\":1,\"observation_id\":1,\"scene_revision\":0,\"seq\":1,\"session_id\":\"b1b948a9-dc71-4b9e-be07-ccb73affc40c\"},\"height\":768,\"max_size\":[1280,1280],\"monitor_id\":null,\"monitors\":[{\"bounds\":{\"height\":768,\"width\":1024,\"x\":0,\"y\":0},\"id\":\"\\\\\\\\.\\\\DISPLAY1\",\"primary\":true,\"scale_factor\":1
+  tools/call desktop_observe 59 ms {"content":[{"text":"{\"active_window\":{\"app\":\"CASCADIA_HOSTING_WINDOW_CLASS\",\"bounds\":{\"height\":635,\"width\":1044,\"x\":44,\"y\":52},\"editable\":false,\"id\":\"0x20176\",\"title\":\"C:\\\\ProgramData\\\\GitHub\\\\HostedComputeAgent\\\\hosted-compute-agent\"},\"bounds\":{\"height\":768,\"width\":1024,\"x\":0,\"y\":0},\"envelope\":{\"command_id\":\"mcp-1\",\"generation_id\":1,\"observation_id\":2,\"scene_revision\":0,\"seq\":1,\"session_id\":\"b1b948a9-dc71-4b9e-be07-ccb73affc40c\"},\"height\":768,\"max_size\":[1280,1280],\"monitor_id\":null,\"monitors\":[{\"bounds\":{\"height\":768,\"width\":1024,\"x\":0,\"y\":0},\"id\":\"\\\\\\\\.\\\\DISPLAY1\",\"primary\":true,\"scale_factor\":1
+  stderr: 
+  exit null
+== plain, window allowed
+  initialize  199 ms {"capabilities":{"tools":{"listChanged":false}},"protocolVersion":"2025-06-18","serverInfo":{"name":"deskdive","version":"0.4.2"}}
+  tools/list  2 ms {"tools":[{"description":"Capture a HUD-free JPEG. Optional roi crops virtual desktop pixels before max_size scaling. Keep using full source bounds for normalized desktop_act points.","inputSchema":{"additionalProperties":false,"properties":{"max_size":{"items":{"minimum":1,"type":"integer"},"maxItems":2,"minItems":2,"type":"array"},"monitor_id":{"minLength":1,"type":"string"},"roi":{"properties":{"height":{"minimum":1,"type":"integer"},"width":{"minimum":1,"type":"integer"},"x":{"type":"integer"},"y":{"type":"integer"}},"required":["x","y","width","height"],"type":"object"},"since_observation_id":{"description":"Pass the latest observation ID from this connection to omit unchanged images.",
+  tools/call desktop_observe 68 ms {"content":[{"text":"{\"active_window\":{\"app\":\"CASCADIA_HOSTING_WINDOW_CLASS\",\"bounds\":{\"height\":635,\"width\":1044,\"x\":44,\"y\":52},\"editable\":false,\"id\":\"0x20176\",\"title\":\"C:\\\\ProgramData\\\\GitHub\\\\HostedComputeAgent\\\\hosted-compute-agent\"},\"bounds\":{\"height\":768,\"width\":1024,\"x\":0,\"y\":0},\"envelope\":{\"command_id\":\"mcp-1\",\"generation_id\":1,\"observation_id\":1,\"scene_revision\":0,\"seq\":1,\"session_id\":\"b438a566-27a1-407a-b69b-dead5b10670d\"},\"height\":768,\"max_size\":[1280,1280],\"monitor_id\":null,\"monitors\":[{\"bounds\":{\"height\":768,\"width\":1024,\"x\":0,\"y\":0},\"id\":\"\\\\\\\\.\\\\DISPLAY1\",\"primary\":true,\"scale_factor\":1
+  tools/call desktop_observe 63 ms {"content":[{"text":"{\"active_window\":{\"app\":\"CASCADIA_HOSTING_WINDOW_CLASS\",\"bounds\":{\"height\":635,\"width\":1044,\"x\":44,\"y\":52},\"editable\":false,\"id\":\"0x20176\",\"title\":\"C:\\\\ProgramData\\\\GitHub\\\\HostedComputeAgent\\\\hosted-compute-agent\"},\"bounds\":{\"height\":768,\"width\":1024,\"x\":0,\"y\":0},\"envelope\":{\"command_id\":\"mcp-1\",\"generation_id\":1,\"observation_id\":2,\"scene_revision\":0,\"seq\":1,\"session_id\":\"b438a566-27a1-407a-b69b-dead5b10670d\"},\"height\":768,\"max_size\":[1280,1280],\"monitor_id\":null,\"monitors\":[{\"bounds\":{\"height\":768,\"width\":1024,\"x\":0,\"y\":0},\"id\":\"\\\\\\\\.\\\\DISPLAY1\",\"primary\":true,\"scale_factor\":1
+  stderr: 
+  exit null
+$ doctor --json -> 0 in 368 ms
+{"checks":[{"detail":"active","fix":null,"name":"Physical input monitoring","ok":true},{"detail":"available","fix":null,"name":"Input injection","ok":true},{"detail":"1024x768 at (0, 0) · 96.0 DPI (1.00x) primary","fix":null,"name":"Monitor \\\\.\\DISPLAY1","ok":true},{"detail":"1.00x","fix":null,"name":"HUD scale","ok":true},{"detail":"Native capture cycle check","fix":null,"name":"Capture exclusion","ok":true},{"detail":"Media Foundation H.264","fix":null,"name":"Screen recording","ok":true}],"next_steps":["deskdive run --text-only"],"status":"ok"}
+
+
+$ self-check --json -> 0 in 999 ms
+{"capture_excluded":true,"captured":true,"hud_visible":true,"monitor_healthy":true}
+
+
+$ self-check --help -> 0 in 15 ms
+Check capture, HUD and input monitoring locally
+
+Usage: deskdive.exe self-check [OPTIONS]
+
+Options:
+      --json                     Emit one machine-readable JSON result
+      --locale <LOCALE>          
+      --hud-anchor <HUD_ANCHOR>  
+      --hud-style <HUD_STYLE>    
+      --skin <SKIN>              
+      --config <TOML>            Load model routes and profiles from a TOML file
+      --hud-top-offset <PX>      Distance in pixels from the top of the display to the HUD pill. Raise it on notched displays so the pill clears the camera housing (for example 72 on a 2x MacBook Pro). Clamped inside the display [default: 18]
+      --hud-scale <FACTOR>       Override automatic HUD scaling (0.5 to 3.0)
+  -h, --help                     Print help
+
