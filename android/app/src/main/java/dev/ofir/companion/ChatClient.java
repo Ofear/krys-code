@@ -262,9 +262,16 @@ public final class ChatClient {
                         .put(new JSONObject().put("type", "input_image").put("detail", "high").put("image_url", "data:image/jpeg;base64," + r.jpeg));
                 input.put(new JSONObject().put("type", "function_call_output").put("call_id", call.getString("call_id")).put("output", out));
             }
+            trim(input);
             gap(answer, l);
         }
         return "steps";
+    }
+
+    /** Keeps only the three newest screenshots, so that long tasks stay quick and cheap. */
+    private static void trim(JSONArray input) throws JSONException {
+        int n = 0;
+        for (int i = input.length() - 1; i >= 0; i--) { JSONObject x = input.optJSONObject(i); JSONArray o = x == null ? null : x.optJSONArray("output"); if (o != null && x.optString("type").equals("function_call_output") && ++n > 3) x.put("output", o.getJSONObject(0).getString("text")); }
     }
 
     /** One request. Returns the finished output items. */

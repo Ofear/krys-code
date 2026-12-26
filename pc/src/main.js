@@ -82,10 +82,11 @@ function openSettings() {
 let view_ = null;
 /** A window of its own next to the crystal: it can be moved, resized and closed, and stays until the user closes it. */
 function viewer(m) {
-  view_?.destroy(); const d = area(), tube = m.kind === 'youtube'; let w = 720, h = 440, src = '';
+  view_?.destroy(); watching_ = null; const d = area(), tube = m.kind === 'youtube'; let w = 720, h = 440, src = '';
   if (m.jpeg || m.data) { const b = m.jpeg ? Buffer.from(m.jpeg, 'base64') : m.data, i = nativeImage.createFromBuffer(b), z = i.isEmpty() ? { width: 720, height: 440 } : i.getSize(), k = Math.min(1, d.width * .6 / z.width, d.height * .7 / z.height); w = Math.max(260, Math.round(z.width * k)); h = Math.max(180, Math.round(z.height * k)); src = `data:${m.type || 'image/jpeg'};base64,${b.toString('base64')}`; }
+  if (m.kind === 'live') { w = Math.round(Math.min(960, d.width * .55)); h = Math.round(w * .6); }
   if (m.kind === 'proof') { const z = nativeImage.createFromDataURL(m.src).getSize(); w = Math.round(Math.min(1200, d.width * .75)); h = Math.round((w - 30) / 2 * z.height / (z.width || 1)) + 46; }
-  const c = crystal.getBounds(), left = c.x + c.width / 2 > d.x + d.width / 2, x = left ? c.x - w - 24 : c.x + c.width + 24;
+  const c = crystal.getBounds(), t = caption.isVisible() ? caption.getBounds() : c, left = c.x + c.width / 2 > d.x + d.width / 2, x = left ? Math.min(c.x, t.x) - w - 16 : Math.max(c.x + c.width, t.x + t.width) + 16; // beside both the crystal and what it says
   const v = view_ = new BrowserWindow({ width: w, height: h + 34, x: Math.round(Math.max(d.x + 8, Math.min(x, d.x + d.width - w - 8))), y: Math.round(Math.max(d.y + 8, Math.min(c.y, d.y + d.height - h - 42))), minWidth: 240, minHeight: 160, show: false, frame: false, backgroundColor: '#000000', title: m.title || 'Krys', skipTaskbar: false, alwaysOnTop: true, webPreferences: { ...prefs, webviewTag: false } });
   v.setAlwaysOnTop(true, 'floating'); guardWindow(v); v.on('closed', () => { if (view_ === v) view_ = null; });
   if (tube) { v.webContents.session.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube-nocookie.com/*'] }, (q, done) => done({ requestHeaders: { ...q.requestHeaders, Referer: 'https://ofear.github.io/krys/' } })); src = `https://www.youtube-nocookie.com/embed/${m.id}?autoplay=1&rel=0&playsinline=1`; }
@@ -100,9 +101,9 @@ function captionsOn() { return store.get('captions') || !store.get('speak'); }
 function show(text, o = {}) {
   clearTimeout(hideTimer);
   typing = !!o.typing; level.shown = text;
-  if (!typing && !asking && !o.force && !captionsOn()) return hideCaption();
+  if (!typing && !asking && !o.force && !eye_ && !captionsOn()) return hideCaption();
   const p = store.provider(), more = store.next(p) !== p;
-  emit(caption, 'show', { proof: !typing && !asking && !o.error ? lastProof : '', text, typing, asking: !!asking, always: asking ? offer : '', who: p.name, model: store.model(p), more, error: !!o.error });
+  emit(caption, 'show', { watch: eye_ && !typing && !watching_ ? eye_.name : '', watched: watchedBy, proof: !typing && !asking && !o.error ? lastProof : '', text, typing, asking: !!asking, always: asking ? offer : '', who: p.name, model: store.model(p), more, error: !!o.error });
   placeCaption();
   if (linux) { if (!typing) letGo(); } else caption.setFocusable(typing);
   if (typing) { caption.show(); caption.focus(); } else if (!caption.isVisible()) caption.showInactive();
@@ -110,6 +111,24 @@ function show(text, o = {}) {
 }
 /** Gives the keyboard back to the app that had it, so Krys never types into itself. */
 const small = b => jpeg(nativeImage.createFromBuffer(Buffer.from(b, 'base64')), 1100).jpeg;
+/** The other device's screen while it works for you. eye_ is there while something can be watched; watching_ while it is. */
+let eye_ = null, watching_ = null, watchedBy = '';
+function watch() {
+  if (watching_) { view_?.show(); return; } if (!eye_) return; const { eye, name } = eye_, v = viewer({ kind: 'live', title: name }), mine = watching_ = { v }; let ready = false, last = null, sized = false; const send = (k, o) => ready && !v.isDestroyed() && emit(v, k, o);
+  v.webContents.once('did-finish-load', () => { ready = true; if (last) send('frame', last); });
+  v.once('closed', () => { if (watching_ === mine) watching_ = null; eye.stop(); if (eye_) show(level.shown); });
+  eye.start(f => { if (v.isDestroyed()) return; if (!f) { last = { ...(last || {}), over: true }; if (watching_ === mine) watching_ = null; send('frame', last); return; }
+    last = { src: 'data:image/jpeg;base64,' + f.jpeg, over: false };
+    if (!sized) { sized = true; const z = nativeImage.createFromBuffer(Buffer.from(f.jpeg, 'base64')).getSize(), d = area(), k = Math.min(1, d.width * .55 / z.width, d.height * .75 / z.height); if (z.width) { const b = v.getBounds(), w = Math.max(260, Math.round(z.width * k)), h = Math.max(180, Math.round(z.height * k)) + 34; v.setBounds({ x: Math.round(b.x < crystal.getBounds().x ? Math.max(d.x + 8, b.x + b.width - w) : b.x), y: Math.round(Math.max(d.y + 8, Math.min(b.y, d.y + d.height - h - 8))), width: w, height: h }); } }
+    send('frame', last); }); show(level.shown);
+}
+let farHands = null;
+/** This screen for a device that watches, without disturbing the hands that are at work here. */
+async function frame() {
+  if (portal) { const h = farHands; if (!h || !h.session && !store.get('screenToken')) return ''; await h.start(); if (!h.node) return ''; const f = await h.frame(); return jpeg(nativeImage.createFromBuffer(Buffer.from(f.jpeg, 'base64')), 1100).jpeg; }
+  const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()), k = Math.min(1, 1100 / Math.max(d.size.width, d.size.height)), l = await require('electron').desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: Math.round(d.size.width * k), height: Math.round(d.size.height * k) } }), s = l.find(x => x.display_id === String(d.id)) || l[0];
+  return !s || s.thumbnail.isEmpty() ? '' : s.thumbnail.toJPEG(62).toString('base64');
+}
 function proof_(id) { const p = proofs?.get(id); if (p) viewer({ kind: 'proof', src: 'data:image/jpeg;base64,' + p.before, after: 'data:image/jpeg;base64,' + p.after, title: p.q || 'Before and after' }); }
 function letGo() { if (linux && caption.isVisible() && caption.isFocused()) { caption.hide(); caption.showInactive(); } }
 function hideCaption(ms) {
@@ -417,7 +436,7 @@ let reach = null;
 function openReach() {
   if (!store.d.me) { store.d.me = require('node:crypto').randomBytes(6).toString('hex'); store.save(); }
   const host = require('node:os').hostname().replace(/[^\w.-]/g, '').slice(0, 20);
-  reach = new Reach({ sync: () => brain.sync, me: { id: store.d.me, name: `${mac ? 'Mac' : linux ? 'Linux PC' : 'Windows PC'}${host ? ` (${test && process.env.COMPANION_TEST_NAME || host})` : ''}` }, allowed: () => store.get('reach'), seen: { get: () => store.d.reached || [], set: v => { store.d.reached = v; store.save(); } }, ...(test ? { beat: 150, wait: 5000 } : {}),
+  reach = new Reach({ sync: () => brain.sync, me: { id: store.d.me, name: `${mac ? 'Mac' : linux ? 'Linux PC' : 'Windows PC'}${host ? ` (${test && process.env.COMPANION_TEST_NAME || host})` : ''}` }, allowed: () => store.get('reach'), seen: { get: () => store.d.reached || [], set: v => { store.d.reached = v; store.save(); } }, ...(test ? { beat: 150, pace: 300, wait: 5000 } : {}), frame: () => frame(), watched: by => { watchedBy = by; if (caption.isVisible() || by) show(level.shown, { force: true }); },
     work: async j => {
       if (!test && require('electron').powerMonitor.getSystemIdleState(1) === 'locked') return { failed: 'the screen is locked, so nothing can be done there.' };
       if (state !== 'idle' && state !== 'error' || asking || talk) return { failed: 'Krys is in the middle of something there.' };
@@ -448,13 +467,13 @@ async function ask(q, from, via, far) {
   let shown = '', dive = null, pic = '';
   const cut = new Sentences(), here = f => (...a) => { if (mine === turn) return f(...a); };
   const status = here(t => { show(t); far?.say(t); });
-  if (store.get('actions') && store.get('control')) dive = makeHands(status);
+  if (store.get('actions') && store.get('control')) dive = makeHands(status); if (far) farHands = dive;
   const tools = new Tools({ dive, files: from || far ? [] : [...files], actions: store.get('actions'), signal, question: q, words: far ? far.said + '\n' + q : q, permits: from ? null : permits, devices: from || far || !store.get('actions') ? [] : reach?.devices.map(d => d.name) || [], self: from ? null : { mind: brain.mind, me: me(), future: futureMe, words, changed: () => { brain.changed(); push(); }, meets: { get: () => store.d.meets || {}, set: v => { store.d.meets = Object.fromEntries(Object.entries(v).filter(([, m]) => Date.now() - m.t < 30 * 864e5)); store.save(); } } }, receipts, own: !from && (far ? store.get('ask') === 'own' || permit.grant(far.said) : onOwn()), ask: from ? 'every' : store.get('ask') === 'own' || far && store.get('ask') === 'task' ? 'risky' : store.get('ask'), mcp, commands: store.get('cli'), agents, better: from ? null : better, host: {
     recall: (queries, o) => brain.old.search(queries, o), jpeg: b => jpeg(nativeImage.createFromBuffer(Buffer.from(b, 'base64')), 1280).jpeg,
     status, confirm: (t, always) => far ? Promise.race([confirm(t, mine, always), far.ask(t, always).then(v => { if (mine === turn && asking) asking(v); return v; })]) : confirm(t, mine, always),
-    screens: !from && seen && (store.get('seen') || seen.names().length) ? { search: (q, o) => seen.search(q, o), picture: id => seen.picture(id), forget: forgetSeen } : null,
+    screens: !from && seen && (store.get('seen') || seen.names().length) ? { why: seenWhy, search: (q, o) => seen.search(q, o), picture: id => seen.picture(id), forget: forgetSeen } : null,
     known: known_, teach: far || from ? null : n => { showing = n; }, judge: store.get('guess') && !from ? judge : null,
-    reach: (d, t, said) => reach.send(d, t, said, { status, confirm: (x, always) => confirm(x, mine, always), signal }),
+    reach: (d, t, said) => reach.send(d, t, said, { status, confirm: (x, always) => confirm(x, mine, always), signal, viewable: eye => { eye_ = eye && { eye, name: d }; if (eye && mine === turn) show(level.shown); } }),
     onOwn: () => { store.set('ask', 'own'); push(); }, show: async m => { if (far) { const b = m.jpeg ? Buffer.from(m.jpeg, 'base64') : m.data; if (b) pic = jpeg(nativeImage.createFromBuffer(b), 1600).jpeg; else throw new Error('Only pictures can be sent to another device. Give its address in your answer instead.'); } else viewer(m); },
     hideForLook: v => hideForLook(v, mine), letThrough, paste, differ,
     hide: here(minutes => { hideAfter = { minutes }; }),
@@ -495,7 +514,7 @@ function timerDone(label) {
 // ---- messages from the windows ----
 
 const on = {
-  viewClose: () => view_?.close(), proof: id => proof_(id),
+  viewClose: () => view_?.close(), proof: id => proof_(id), watch,
   tap, type: () => type(), stop: () => { stopAll(); hideCaption(); }, newChat, openSettings, ask: q => { q = String(q || '').trim() || (files.some(f => f.fresh) ? 'What is in this?' : ''); if (q) { if (linux) letGo(); else caption.setFocusable(false); ask(q); } },
   attach: () => attach(), files: l => take(l).catch(() => {}), dropFile: i => { files.splice(i, 1); emit(caption, 'files', files.map(f => f.name)); },
   redraw: () => { receipts?.add('The crystal had stopped showing, so it was restarted'); crystal.webContents.reload(); setTimeout(() => emit(crystal, 'state', state), 1500); }, answer: v => { letGo(); asking?.(v === 'always' ? 'always' : !!v); }, menu: () => menu().popup({ window: crystal }),
@@ -804,5 +823,5 @@ app.whenReady().then(() => {
   menu(); bind();
   if (store.missing(store.provider()) && !startup.quiet() || process.argv.includes('--settings')) openSettings();
 });
-if (test) global.companion = { ahead: () => ahead, seen: () => seen, glance, seenWhy, better: () => better, proof: () => lastProof, proofs: () => proofs, ask_: q => confirm(q, turn), viewer: () => view_, trusted: () => onOwn(), tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, judge: () => judge, quietly, teach, ask: q => ask(q), calls, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, type, hide: () => hideCaption(), files: () => files, take: l => take(l), set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
+if (test) global.companion = { ahead: () => ahead, seen: () => seen, glance, seenWhy, better: () => better, proof: () => lastProof, proofs: () => proofs, ask_: q => confirm(q, turn), viewer: () => view_, eye: () => eye_, frame, watching: () => watching_, watchedBy: () => watchedBy, trusted: () => onOwn(), tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, judge: () => judge, quietly, teach, ask: q => ask(q), calls, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, type, hide: () => hideCaption(), files: () => files, take: l => take(l), set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
 }

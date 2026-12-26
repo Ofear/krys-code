@@ -39,7 +39,7 @@ public final class CompanionService extends Service implements RecognitionListen
     private String heard = ""; // language of the current question, when detected
     private Voice voice;
     private AudioManager audio;
-    private LinearLayout yesNo;
+    private LinearLayout yesNo, watchBtn; private TextView watched;
     private boolean asking, reading, readNext;
     private final java.util.concurrent.LinkedBlockingQueue<Integer> reply = new java.util.concurrent.LinkedBlockingQueue<>();
     // why the crystal is out of sight
@@ -93,6 +93,13 @@ public final class CompanionService extends Service implements RecognitionListen
         if (BuildConfig.DEBUG && i != null && "LIVE".equals(i.getAction()) && figure != null) { liveUrl = i.getStringExtra("url"); quietSeconds = 8; tap(); return START_NOT_STICKY; }
         if (BuildConfig.DEBUG && i != null && "BREAK".equals(i.getAction()) && figure != null) { figure.asBefore = i.getBooleanExtra("before", false); figure.breaking = String.valueOf(i.getStringExtra("how")); return START_NOT_STICKY; }
         if (BuildConfig.DEBUG && i != null && "ATTACH".equals(i.getAction()) && figure != null) { attach(); return START_NOT_STICKY; }
+        if (BuildConfig.DEBUG && i != null && String.valueOf(i.getAction()).startsWith("EYE") && figure != null) { // the other device's place is taken by this phone's own screen
+            if (i.getAction().equals("EYETAP")) watchBtn.getChildAt(0).performClick();
+            else if (i.getAction().equals("EYEOFF")) { if (watching != null) { watching.pause(); watching.offered = false; } hideCard(); }
+            else { watching = new Watching(new Reach.Eye() { volatile boolean on;
+                public void start(final Reach.Frames f) { on = true; new Thread(new Runnable() { public void run() { while (on) try { f.frame(android.util.Base64.encodeToString(ScreenService.live.shot(1100, 60, false), android.util.Base64.NO_WRAP)); Thread.sleep(1500); } catch (Exception e) { android.util.Log.w("Krys", "eye: " + e); return; } } }).start(); }
+                public void stop() { on = false; } }, "Linux PC (test)"); ((TextView) watchBtn.getChildAt(0)).setText("Watch it on Linux PC (test)"); needCard = true; show("Linux PC (test): Opening Chrome", false); }
+            return START_NOT_STICKY; }
         if (BuildConfig.DEBUG && i != null && "NO".equals(i.getAction())) { reply.add(0); return START_NOT_STICKY; }
         if (BuildConfig.DEBUG && i != null && "ALWAYS".equals(i.getAction())) { reply.add(2); return START_NOT_STICKY; }
         if (BuildConfig.DEBUG && i != null && "YES".equals(i.getAction())) { reply.add(1); return START_NOT_STICKY; }
@@ -280,6 +287,14 @@ public final class CompanionService extends Service implements RecognitionListen
         HorizontalScrollView side = new HorizontalScrollView(this); side.setHorizontalScrollBarEnabled(false); side.addView(names);
         card.addView(side, new LinearLayout.LayoutParams(-1, -2));
         list();
+        watchBtn = new LinearLayout(this);
+        watchBtn.setPadding(0, (int) (10 * dp), (int) (10 * dp), 0);
+        choice(watchBtn, "", 0xFF182036, 0xFF8FF0F2, 1);
+        watchBtn.getChildAt(0).setOnClickListener(new View.OnClickListener() { public void onClick(View v) { watch(); } });
+        watchBtn.setVisibility(View.GONE);
+        card.addView(watchBtn, new LinearLayout.LayoutParams(-1, -2));
+        watched = new TextView(this); watched.setTextSize(14); watched.setTextColor(0xFF9AA6C0); watched.setPadding(0, (int) (8 * dp), (int) (10 * dp), 0); watched.setVisibility(View.GONE);
+        card.addView(watched);
         yesNo = new LinearLayout(this);
         yesNo.setPadding(0, (int) (12 * dp), (int) (10 * dp), (int) (4 * dp));
         choice(yesNo, "Yes, go ahead", 0xFF8FF0F2, 0xFF04161C, 1);
@@ -395,6 +410,8 @@ public final class CompanionService extends Service implements RecognitionListen
         caption.setText(text);
         scroll.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
         picture.setVisibility(pictured && !typing ? View.VISIBLE : View.GONE);
+        watchBtn.setVisibility(watchable() && !typing ? View.VISIBLE : View.GONE);
+        watched.setVisibility(watchedBy.isEmpty() ? View.GONE : View.VISIBLE); watched.setText("Being watched from your " + watchedBy);
         yesNo.setVisibility(asking ? View.VISIBLE : View.GONE);
         always.setVisibility(asking && !offer.isEmpty() ? View.VISIBLE : View.GONE);
         ((TextView) always.getChildAt(0)).setText("Always allow " + offer);
@@ -543,6 +560,10 @@ public final class CompanionService extends Service implements RecognitionListen
                     public int confirm(String t, String always) { return h.confirm(t, always); }
                     public boolean stopped() { return mine != turn; }
                     public void pic(String p) { pic[0] = p; }
+                    public void viewable(final Reach.Eye e) { main.post(new Runnable() { public void run() {
+                        if (e != null && mine == turn) { watching = new Watching(e, device); ((TextView) watchBtn.getChildAt(0)).setText("Watch it on " + device); needCard = true; show(caption.getText().toString(), false); }
+                        else if (e == null) { if (watchable()) { watching.offered = false; watchBtn.setVisibility(View.GONE); } }
+                    } }); }
                 });
                 if (pic[0] != null) picture(android.util.Base64.decode(pic[0], 0), device);
                 return new ChatClient.Result(text + (pic[0] == null ? "" : "\nThe picture from " + device + " is now shown to the user, and is here for you to see."), pic[0]);
@@ -636,6 +657,7 @@ public final class CompanionService extends Service implements RecognitionListen
     }
 
     /** Once a minute while the phone is awake, and about every twenty when it sleeps. */
+    private int blind; // how many looks in a row screen memory was on without screen access
     private void tick() {
         ((AlarmManager) getSystemService(ALARM_SERVICE)).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 20 * 60000, wake());
         try { hands.execute(new Runnable() { public void run() {
@@ -645,6 +667,7 @@ public final class CompanionService extends Service implements RecognitionListen
                 Notices.wake(CompanionService.this);
                 String over = Notices.over(CompanionService.this, now());
                 if (over != null) news("While it was quiet", over, "", true);
+                if (prefs.on("seen", false) && ScreenService.live == null) { if (++blind == 2) news("Screen memory has stopped", "Android turned off my screen access, so I\u2019m not saving anything. Turn it on again in Krys, under Screen memory.", "", false); } else blind = 0;
                 meetings();
                 keeper.tick();
             } catch (RuntimeException e) { android.util.Log.w("Krys", "tick", e); }
@@ -1101,6 +1124,23 @@ public final class CompanionService extends Service implements RecognitionListen
 
     // ---- the user's other devices ----
 
+    /** The other device's screen while it works for the user. It lives here, so the page that shows it can come and go. */
+    static final class Watching {
+        final Reach.Eye eye; final String name; volatile Bitmap picture; volatile boolean over; boolean offered = true, on; Runnable changed; private final Handler main = new Handler(Looper.getMainLooper());
+        Watching(Reach.Eye e, String n) { eye = e; name = n; }
+        void start() {
+            if (on || over) return; on = true;
+            eye.start(new Reach.Frames() { public void frame(String j) {
+                if (j == null) over = true; else { byte[] d = android.util.Base64.decode(j, 0); Bitmap b = PhoneTools.decode(d, 2000); if (b != null) { picture = b; if (BuildConfig.DEBUG) android.util.Log.i("Krys", "eye: " + b.getWidth() + "x" + b.getHeight()); } }
+                main.post(new Runnable() { public void run() { if (changed != null) changed.run(); } });
+            } });
+        }
+        void pause() { if (!on) return; on = false; eye.stop(); }
+    }
+    static volatile Watching watching;
+    private String watchedBy = "";
+    private boolean watchable() { return watching != null && watching.offered; }
+    private void watch() { if (watching != null) startActivity(new Intent(this, WatchActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
     private Reach reach;
     private volatile boolean reaching;
     private void openReach() {
@@ -1111,6 +1151,9 @@ public final class CompanionService extends Service implements RecognitionListen
             public String id() { return p.sp.getString("me", ""); }
             public String name() { return myName(); }
             public boolean allowed() { return p.sp.getBoolean("reach", false); }
+            public boolean canShow() { return Build.VERSION.SDK_INT >= 30 && ScreenService.live != null; }
+            public String frame() throws Exception { ScreenService s = ScreenService.live; return s == null ? null : android.util.Base64.encodeToString(s.shot(1100, 60, false), android.util.Base64.NO_WRAP); }
+            public void watched(final String by) { main.post(new Runnable() { public void run() { watchedBy = by == null ? "" : by; if (cardShown || by != null) { needCard |= by != null; show(caption.getText().toString(), false); } } }); }
             public boolean firstTime(String t) { List<String> l = new ArrayList<>(Arrays.asList(p.sp.getString("reached", "").split(","))); if (l.contains(t)) return false; l.add(t); p.sp.edit().putString("reached", String.join(",", l.subList(Math.max(0, l.size() - 200), l.size()))).commit(); return true; }
             public String work(final Reach.Task t) throws Exception {
                 if (((KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isKeyguardLocked()) throw new Exception("the phone is locked, so nothing can be done there.");

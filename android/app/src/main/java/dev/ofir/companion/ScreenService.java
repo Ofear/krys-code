@@ -316,7 +316,9 @@ public final class ScreenService extends AccessibilityService {
     boolean enter(AccessibilityNodeInfo n) { return n.performAction(0x01020054); } // accessibilityActionImeEnter, API 30
 
     /** A screenshot as JPEG, at most 1280 pixels long. Android 11 and later. */
-    byte[] shot() throws Exception {
+    byte[] shot() throws Exception { return shot(1280, 78, true); }
+    /** forTouch: later taps are given in this picture's pixels. A picture only for looking must not change that. */
+    synchronized byte[] shot(int max, int quality, boolean forTouch) throws Exception {
         for (int attempt = 0; ; attempt++) {
             final BlockingQueue<Object> box = new LinkedBlockingQueue<>(); // keeps an answer that comes before we wait for it
             Class<?> cb = Class.forName("android.accessibilityservice.AccessibilityService$TakeScreenshotCallback");
@@ -340,10 +342,10 @@ public final class ScreenService extends AccessibilityService {
                     .invoke(null, hw, r.getClass().getMethod("getColorSpace").invoke(r));
             Bitmap full = g.copy(Bitmap.Config.ARGB_8888, false);
             hw.getClass().getMethod("close").invoke(hw);
-            shotScale = Math.max(1, Math.max(full.getWidth(), full.getHeight()) / 1280f);
-            Bitmap small = Bitmap.createScaledBitmap(full, Math.round(full.getWidth() / shotScale), Math.round(full.getHeight() / shotScale), true);
+            float k = Math.max(1, Math.max(full.getWidth(), full.getHeight()) / (float) max); if (forTouch) shotScale = k;
+            Bitmap small = Bitmap.createScaledBitmap(full, Math.round(full.getWidth() / k), Math.round(full.getHeight() / k), true);
             ByteArrayOutputStream o = new ByteArrayOutputStream();
-            small.compress(Bitmap.CompressFormat.JPEG, 78, o);
+            small.compress(Bitmap.CompressFormat.JPEG, quality, o);
             return o.toByteArray();
         }
     }

@@ -310,7 +310,7 @@ public final class SettingsActivity extends Activity {
     private static JSONArray devices() throws JSONException { JSONArray a = new JSONArray(); Reach k = CompanionService.known; if (k != null) for (Reach.Device d : k.devices) a.put(new JSONObject().put("id", d.id).put("name", d.name).put("t", d.t)); return a; }
     private String seenWhy() {
         long q = prefs.sp.getLong("seenQuiet", 0);
-        return !prefs.on("seen", false) ? "Off" : q > System.currentTimeMillis() ? "Paused until " + android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date(q)) : brain.screens == null ? "The phone’s key store can’t be opened, so nothing can be kept safely" : ScreenService.live == null ? "Needs screen access. Turn it on under Abilities" : "";
+        return !prefs.on("seen", false) ? "Off" : q > System.currentTimeMillis() ? "Paused until " + android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date(q)) : brain.screens == null ? "The phone’s key store can’t be opened, so nothing can be kept safely" : ScreenService.live == null ? "Not saving anything. Krys needs screen access for this" : "";
     }
     private JSONObject state() throws JSONException {
         JSONArray ps = new JSONArray();

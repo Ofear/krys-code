@@ -20,7 +20,7 @@ module.exports = async () => {
 };
 // A stand-in for Google: the sign-in page that sends the browser back, short-lived access tokens, and Drive's hidden app folder.
 module.exports.google = async () => {
-  const files = new Map(), names = new Map(), crypto = require('node:crypto'); let n = 0, writes = 0, asked = {}, deny = false, forge = false, access = 'none', gone = false, refreshes = 0;
+  const files = new Map(), names = new Map(), crypto = require('node:crypto'); let n = 0, writes = 0, asked = {}, deny = false, forge = false, access = 'none', good = new Set(), gone = false, refreshes = 0;
   const s = http.createServer(async (q, r) => {
     let b = ''; for await (const c of q) b += c;
     const send = (code, o) => { r.writeHead(code, { 'content-type': 'application/json' }); r.end(o === undefined ? undefined : typeof o === 'string' ? o : JSON.stringify(o)); };
@@ -31,10 +31,10 @@ module.exports.google = async () => {
     if (u.pathname === '/api/v1/auth/keys') { const j = JSON.parse(b); return j.code === 'orc' && crypto.createHash('sha256').update(j.code_verifier).digest('base64url') === asked.code_challenge ? send(200, { key: 'sk-or-made' }) : send(403, {}); }
     if (u.pathname === '/token') {
       if (!f.client_secret) return send(400, { error: 'invalid_request', error_description: 'client_secret is missing.' });
-      if (f.grant_type === 'refresh_token') { if (gone || f.refresh_token !== 'rt') return send(400, { error: 'invalid_grant' }); refreshes++; access = 'at' + ++n; return send(200, { access_token: access, expires_in: 3599, token_type: 'Bearer' }); }
+      if (f.grant_type === 'refresh_token') { if (gone || f.refresh_token !== 'rt') return send(400, { error: 'invalid_grant' }); refreshes++; access = 'at' + ++n; good.add(access); return send(200, { access_token: access, expires_in: 3599, token_type: 'Bearer' }); }
       return f.grant_type === 'authorization_code' && f.code === 'ac' && f.redirect_uri === asked.redirect_uri && crypto.createHash('sha256').update(f.code_verifier || '').digest('base64url') === asked.code_challenge ? send(200, { access_token: 'x', refresh_token: 'rt', expires_in: 3599, scope: 'https://www.googleapis.com/auth/drive.appdata', token_type: 'Bearer' }) : send(400, { error: 'invalid_grant' });
     }
-    if (q.headers.authorization !== 'Bearer ' + access && !(q.headers.authorization === 'Bearer phone-token' && !gone)) return send(401, {});
+    if (!good.has(String(q.headers.authorization).slice(7)) && !(q.headers.authorization === 'Bearer phone-token' && !gone)) return send(401, {});
     const id = u.pathname.match(/\/files\/([^/]+)$/)?.[1], x = files.get(id);
     if (method === 'GET' && u.pathname === '/drive/v3/files') return u.searchParams.get('spaces') !== 'appDataFolder' || !/^name(=| contains )'[\w.-]+'$/.test(u.searchParams.get('q')) ? send(400, {}) : send(200, { files: [...files.keys()].filter(id => { const [, op, v] = u.searchParams.get('q').match(/^name(=| contains )'(.+)'$/); return op === '=' ? names.get(id) === v : names.get(id).startsWith(v); }).map(id => ({ id, name: names.get(id), md5Checksum: crypto.createHash('md5').update(files.get(id)).digest('hex') })) });
     if (method === 'POST' && u.pathname === '/upload/drive/v3/files' && u.searchParams.get('uploadType') === 'multipart') {
@@ -48,5 +48,5 @@ module.exports.google = async () => {
     send(400, {});
   });
   await new Promise(r => s.listen(0, '127.0.0.1', r)); s.unref();
-  return { url: 'http://127.0.0.1:' + s.address().port, set: o => { if ('deny' in o) deny = o.deny; if ('forge' in o) forge = o.forge; }, expire: () => access = 'old', revoke: () => { gone = true; access = 'old'; }, texts: () => [...files.values()], names: () => [...files.keys()].map(id => names.get(id)), copy: (id, name) => { const k = 'dup' + ++n; files.set(k, [...files.entries()].find(([i]) => names.get(i) === name)[1]); names.set(k, name); }, dump: () => [...files.values()], counts: () => ({ writes, refreshes }), close: () => { s.close(); s.closeAllConnections(); } };
+  return { url: 'http://127.0.0.1:' + s.address().port, set: o => { if ('deny' in o) deny = o.deny; if ('forge' in o) forge = o.forge; }, expire: () => good.clear(), revoke: () => { gone = true; good.clear(); }, texts: () => [...files.values()], names: () => [...files.keys()].map(id => names.get(id)), copy: (id, name) => { const k = 'dup' + ++n; files.set(k, [...files.entries()].find(([i]) => names.get(i) === name)[1]); names.set(k, name); }, dump: () => [...files.values()], counts: () => ({ writes, refreshes }), close: () => { s.close(); s.closeAllConnections(); } };
 };

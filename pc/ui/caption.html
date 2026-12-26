@@ -7,6 +7,7 @@ main{margin:6px;background:rgba(10,14,26,.94);border-radius:24px;padding:14px 8p
 .error #text{color:var(--rose)}
 textarea{width:calc(100% - 12px);background:none;border:0;outline:0;resize:none;font-size:18px;line-height:1.42;height:52px;display:block}
 textarea:focus-visible{outline:none}
+#watch{margin:8px 0 2px;padding:9px 14px;border-radius:12px;background:var(--lift);font-size:14.5px;font-weight:600;color:var(--ice)}#watch[hidden],#watched[hidden]{display:none}#watched{font-size:13.5px;color:var(--fog);margin-top:6px}
 #proof{margin:8px 0 2px;padding:7px 13px;border-radius:10px;background:var(--lift);font-size:13.5px}#proof[hidden]{display:none}
 #files{display:flex;flex-wrap:wrap;gap:6px;margin:8px 12px 2px 0}#files[hidden]{display:none}
 #files button{display:flex;align-items:center;gap:6px;max-width:100%;padding:6px 8px 6px 11px;border-radius:10px;background:var(--lift);font-size:13.5px}
@@ -23,7 +24,8 @@ footer{display:flex;align-items:center;margin-top:6px;color:var(--fog)}
 </style>
 <main id="m"><div id="text" dir="auto" aria-live="polite"></div>
 <textarea id="in" dir="auto" placeholder="Ask anything" aria-label="Your question" hidden></textarea>
-<button id="proof" hidden>See the proof</button>
+<button id="watch" hidden></button><button id="proof" hidden>See the proof</button>
+<div id="watched" hidden></div>
 <div id="files" hidden></div>
 <div id="yn" hidden><button id="yes">Yes, go ahead</button><button id="no">No</button><button id="always" hidden></button></div>
 <footer><button id="who"></button>

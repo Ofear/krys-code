@@ -8,6 +8,7 @@ host.on((n, o) => {
   if (n === 'hidden') { $('in').hidden = true; $('in').value = ''; return; }
   if (n === 'files') { list(o); return; }
   if (n !== 'show') return;
+  $('watch').hidden = !o.watch; $('watch').textContent = o.watch ? 'Watch it on ' + o.watch : ''; $('watched').hidden = !o.watched; $('watched').textContent = o.watched ? 'Being watched from your ' + o.watched : '';
   proof = o.proof || ''; $('proof').hidden = !proof;
   $('text').textContent = o.text; $('text').hidden = !o.text;
   if (bottom) $('text').scrollTop = 1e6;
@@ -20,7 +21,7 @@ host.on((n, o) => {
 });
 $('in').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); host.send('ask', $('in').value); } });
 addEventListener('keydown', e => { if (e.key === 'Escape') host.send('stop'); });
-for (const [id, n, ...a] of [['yes', 'answer', true], ['no', 'answer', false], ['always', 'answer', 'always'], ['who', 'switchProvider'], ['talk', 'tap'], ['type', 'type'], ['attach', 'attach'], ['new', 'newChat'], ['close', 'stop']]) $(id).onclick = () => host.send(n, ...a);
+for (const [id, n, ...a] of [['yes', 'answer', true], ['no', 'answer', false], ['always', 'answer', 'always'], ['who', 'switchProvider'], ['watch', 'watch'], ['talk', 'tap'], ['type', 'type'], ['attach', 'attach'], ['new', 'newChat'], ['close', 'stop']]) $(id).onclick = () => host.send(n, ...a);
 
 // files: the names under the box; a press takes one off. They can also be dropped here or pasted.
 function list(names) {

@@ -357,7 +357,8 @@ final class PhoneTools implements ChatClient.Tools {
         if (name.equals("recall")) return recall(a);
         if (name.equals("search_screen_memory")) {
             List<String> q = new ArrayList<>(); JSONArray l = a.optJSONArray("queries"); for (int i = 0; l != null && i < Math.min(6, l.length()); i++) q.add(l.optString(i));
-            if (!quiet) sawScreen = true; return say(Brain.get(c).screens.find(q, time(a.optString("after"), 0), time(a.optString("before"), Long.MAX_VALUE)));
+            if (!quiet) sawScreen = true; String gap = !new Prefs(c).on("seen", false) ? "Screen memory is switched off on this phone." : ScreenService.live == null ? "Screen memory is NOT saving anything on this phone right now, because Android has Krys's screen access switched off. Tell the user so, and that they can turn it on in Krys under Screen memory." : "";
+            return say(Brain.get(c).screens.find(q, time(a.optString("after"), 0), time(a.optString("before"), Long.MAX_VALUE)) + (gap.isEmpty() ? "" : "\n" + gap));
         }
         if (name.equals("forget_screens")) {
             int m = a.optInt("minutes"); if (!yes(m > 0 ? "Erase what I remember from your screens in the last " + m + " minutes, on all devices?" : "Erase everything I remember from your screens, on all devices?")) return say("The user said no.");

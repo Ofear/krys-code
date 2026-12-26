@@ -94,6 +94,11 @@ test('the phone and the PC work for each other', async () => {
   await P('reach', true); const st = [], ask = v => pc.send('phone', 'Send Dana hi', 'on my phone, send Dana hi', { status: x => st.push(x), confirm: async (t, a) => { st.push(t + '|' + a); return v; } }); await new Promise(r => setTimeout(r, 400));
   const shot = await pc.send('phone', 'Show your screen', 'x', { status() {}, confirm: async () => true }); assert.equal(shot.pic, 'cGhvbmU=', "the phone's picture reaches the computer"); assert.match(shot.text, /^On phone: /);
   assert.equal(await ask(true), 'On phone: Sent'); assert.ok(st.includes('On your phone: Tap Send?|sending in WhatsApp'), st.join()); assert.equal(await ask('always'), 'On phone: Sent for good'); assert.match(await ask(false), /said no/); assert.ok(!g.dump().some(t => /Dana|WhatsApp/.test(t)));
+  // watching each other work, only while someone looks
+  let n = 0, by = []; Object.assign(pc, { pace: 60, frame: async () => 'pcshot' + ++n, watched: x => by.push(x) }); pc.work = async j => { await new Promise(r => setTimeout(r, 1500)); await j.ask('Click Save?', ''); return { text: 'Saved' }; };
+  r = await P('send', 'Linux PC', 'Slowly', 1); assert.match(r, /FRAME pcshot\d+;.*FRAME pcshot\d+;/s, 'the phone sees the computer work: ' + r); assert.match(r, /OVER;>$/); await new Promise(x => setTimeout(x, 300)); assert.deepEqual(by, ['phone', '']);
+  const got = []; let eye; const w = pc.send('phone', 'slow job', 'x', { status() {}, confirm: async () => { await new Promise(x => setTimeout(x, 1200)); return true; }, viewable: e => { if (e) { eye = e; assert.equal(got.length, 0); e.start(f => got.push(f && f.jpeg)); } } }); assert.equal(await w, 'On phone: Sent'); assert.ok(got.filter(Boolean).length > 3 && got.at(-1) === null && /^shot\d/.test(got[0]), 'the computer sees the phone work, also while a question waits: ' + got.join()); assert.ok(eye);
+  n = 0; await P('sendquiet', 'Linux PC', 'Slowly', 1); assert.equal(n, 0, 'nobody looks, nothing is pictured'); assert.ok(!g.dump().some(t => /shot/.test(t)));
   run = false; await loop; P.stop();
 });
 test('the phone knows names and permissions by the same rules', async () => {

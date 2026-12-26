@@ -13,7 +13,9 @@ class Portal {
   /** tokens: { get(), set(v) }. encode(bgra, width, height, max) and shrink(file bytes, max) return { jpeg, width, height }. */
   constructor({ tokens, encode, shrink, onStatus = () => {} }) { Object.assign(this, { tokens, encode, shrink, onStatus }); this.n = 0; this.view = null; this.hands = false; }
 
-  async start() {
+  /** Whoever comes second waits for the first; the desktop is asked once. */
+  start() { return this.starting ||= this.begin().catch(e => { this.starting = null; throw e; }); }
+  async begin() {
     if (this.session) return; if (this.max === undefined) await this.wait?.(); // the desktop's permission slip is good for one session at a time
     const { sessionBus, Variant } = require('dbus-next');
     this.V = (t, v) => new Variant(t, v);
@@ -122,7 +124,7 @@ class Portal {
   }
 
   stop() {
-    const bus = this.bus, s = this.session; this.bus = this.session = null; this.awake = false; if (!bus) return;
+    const bus = this.bus, s = this.session; this.starting = null; this.bus = this.session = null; this.awake = false; if (!bus) return;
     return (async () => { try { if (s && s !== 'none') { const { Message } = require('dbus-next'); await bus.call(new Message({ destination: DEST, path: s, interface: 'org.freedesktop.portal.Session', member: 'Close' })); } } catch { /* already closed */ } bus.disconnect(); })();
   }
 }

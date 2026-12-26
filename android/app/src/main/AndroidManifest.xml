@@ -37,6 +37,8 @@
         <service android:name=".CompanionService" android:exported="false" android:foregroundServiceType="microphone|specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps the floating assistant on screen until the user puts it away" />
         </service>
+        <activity android:name=".WatchActivity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="dev.ofir.companion.watch" android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode" />
         <activity android:name=".MicActivity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="" android:theme="@style/Clear" android:noHistory="true" />
         <receiver android:name=".Boot" android:exported="false">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>

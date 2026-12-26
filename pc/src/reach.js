@@ -1,12 +1,13 @@
 'use strict';
 /** Lets the user's own devices do things for each other, through the same hidden Drive folder and key as everything else. Each task is two small encrypted files: the asking side writes one, the working side the other.
+ *  While one works, the asking side can watch: it sets watch, and the working side then keeps its screen in a third encrypted file, replaced every couple of seconds and removed at the end.
  *  A device takes tasks only after its own switch is turned on, on that device. The same protocol as Reach.java. */
-const { randomBytes } = require('node:crypto'), { seal, open } = require('./sync');
+const { randomBytes, createHash } = require('node:crypto'), { seal, open } = require('./sync');
 const DEV = 'krys-dev-', DO = 'krys-do-', FRESH = 600000, sleep = ms => new Promise(r => setTimeout(r, ms));
 
 class Reach {
-  /** sync() the live connection or null. me: { id, name }. allowed() this device's own switch. work(task) does one task here. seen: { get, set } remembers finished ids. */
-  constructor(o) { Object.assign(this, { devices: [], busy: false, beat: 1200, wait: 45000, told: 0 }, o); }
+  /** sync() the live connection or null. me: { id, name }. allowed() this device's own switch. work(task) does one task here. seen: { get, set } remembers finished ids. frame(): this screen as a small JPEG in base64, or '' ; watched(from or ''): someone started or stopped watching. */
+  constructor(o) { Object.assign(this, { devices: [], busy: false, beat: 1200, pace: 1500, wait: 45000, frame: null, watched: () => {}, told: 0 }, o); }
   get at() { const s = this.sync(); return s?.google ? s.at : null; }
   put(o) { const l = this.sync().link; return seal(o, l.key, l.salt); }
   async take(id) { return open((await this.at.read(id)).text, this.sync().link.key); }
@@ -30,34 +31,41 @@ class Reach {
 
   /** The working side. */
   async serve(file, j) {
-    this.busy = true; let mine, state = { v: 1, id: j.id, state: 'working', status: '' }, dirty = false, over = false, n = 0, answers = {}; const stop = new AbortController(), waiting = new Map();
-    const pump = async () => { while (!over) { await sleep(this.beat); try { if (dirty) { dirty = false; await this.at.write(mine, this.put(state)); } const a = await this.take(file); if (a.stop) stop.abort(); answers = a.answers || {}; for (const [k, f] of waiting) if (k in answers) { waiting.delete(k); f(answers[k]); } } catch (e) { if (e.status === 404) stop.abort(); } } };
+    this.busy = true; let mine, state = { v: 1, id: j.id, state: 'working', status: '', ...(this.frame ? { view: 1 } : {}) }, dirty = false, over = false, watch = false, film = null, n = 0, answers = {}; const stop = new AbortController(), waiting = new Map();
+    const pump = async () => { while (!over) { await sleep(this.beat); try { if (dirty) { dirty = false; await this.at.write(mine, this.put(state)); } const a = await this.take(file); if (a.stop) stop.abort(); answers = a.answers || {}; if (this.frame && !!a.watch !== watch) { watch = !!a.watch; this.watched(watch ? String(j.name || 'another device').slice(0, 40) : ''); } for (const [k, f] of waiting) if (k in answers) { waiting.delete(k); f(answers[k]); } } catch (e) { if (e.status === 404) stop.abort(); } } };
+    // Pictures only while someone watches, and only when something changed.
+    const shoot = async last => { const s = await this.frame().catch(() => ''); if (!s) return; const h = createHash('md5').update(s).digest('hex'); if (h === shoot.was && !last) return; shoot.was = h; const t = this.put({ v: 1, id: j.id, n: shoot.n = (shoot.n || 0) + 1, jpeg: s }); if (film) await this.at.write(film, t); else { film = await this.at.create(t, `${DO}${j.id}-v.json`); state.film = film; dirty = true; } };
+    const show = async () => { while (!over) { if (watch && !stop.signal.aborted) await shoot().catch(() => {}); await sleep(this.pace); } if (watch) await shoot(true).catch(() => {}); };
     try {
-      mine = await this.at.create(this.put(state), `${DO}${j.id}-b.json`); const p = pump();
+      mine = await this.at.create(this.put(state), `${DO}${j.id}-b.json`); const p = Promise.all([pump(), show()]);
       const say = s => { state.status = String(s).slice(0, 300); dirty = true; };
       const ask = (text, always) => new Promise(ok => { const k = String(++n); state.ask = { n: k, text: String(text).slice(0, 1200), always: always || '' }; dirty = true; waiting.set(k, v => { delete state.ask; dirty = true; ok(v); }); stop.signal.addEventListener('abort', () => ok(false), { once: true }); });
       let r; try { r = await this.work({ q: String(j.q).slice(0, 4000), said: String(j.said || '').slice(0, 2000), from: String(j.name || 'another device').slice(0, 40), say, ask, signal: stop.signal }); } catch (e) { r = { failed: e.message }; }
-      over = true; await p; state = { v: 1, id: j.id, state: r.failed ? 'failed' : 'done', text: String(r.failed || r.text || '').slice(0, 12000), ...(r.pic && !r.failed ? { pic: r.pic } : {}) }; await this.at.write(mine, this.put(state)).catch(() => {});
-    } catch { over = true; } finally { this.busy = false; setTimeout(() => mine && this.del(mine), 90000).unref?.(); }
+      over = true; await p; state = { v: 1, id: j.id, state: r.failed ? 'failed' : 'done', text: String(r.failed || r.text || '').slice(0, 12000), ...(r.pic && !r.failed ? { pic: r.pic } : {}), ...(film ? { film } : {}) }; await this.at.write(mine, this.put(state)).catch(() => {});
+    } catch { over = true; } finally { this.busy = false; if (watch) this.watched(''); if (film) setTimeout(() => this.del(film), 30000).unref?.(); setTimeout(() => mine && this.del(mine), 90000).unref?.(); }
   }
 
-  /** The asking side. host: { status, confirm(text, always) }. Resolves to what to tell the AI. */
-  async send(name, q, said, { status, confirm, signal }) {
+  /** The asking side. host: { status, confirm(text, always), viewable({ start(onFrame), stop() } or null) }. onFrame gets { jpeg, n }, then null when it is over. Resolves to what to tell the AI. */
+  async send(name, q, said, { status, confirm, signal, viewable = () => {} }) {
     if (!this.at) return "NOT done: this device isn't linked to others. The user can link them in the settings, under Your devices.";
     await this.look().catch(() => {}); const d = this.devices.find(d => d.name === name); if (!d) return `NOT done: ${name} isn't there. On that device, under Your devices, "Let my other devices use this one" must be on.`;
-    const id = randomBytes(9).toString('hex'), a = { v: 1, id, to: d.id, from: this.me.id, name: this.me.name, t: Date.now(), q, said, answers: {} }; let fa, fb, heard = Date.now(), asked = '', last = '';
+    const id = randomBytes(9).toString('hex'), a = { v: 1, id, to: d.id, from: this.me.id, name: this.me.name, t: Date.now(), q, said, answers: {} }; let fa, fb, heard = Date.now(), asked = '', last = '', film = '', on = null, offered = false, over = false, chain = Promise.resolve(); const save = () => (chain = chain.catch(() => {}).then(async () => { for (let i = 0; ; i++) try { return await this.at.write(fa, this.put(a)); } catch (e) { if (i > 2 || e.status === 404) throw e; await sleep(this.beat); } }));
+    // Watching runs beside the task, so a question waiting for an answer doesn't freeze the picture.
+    const eye = { start: f => { if (over) return; const mine = on = { f }; a.watch = 1; save().catch(() => {}); (async () => { let n = 0; while (on === mine) { if (!film && fb) try { film = String((await this.take(fb)).film || ''); } catch { /* not yet */ } if (film) try { const v = await this.take(film); if (v.n > n && typeof v.jpeg === 'string' && v.jpeg.length < 3e6) { n = v.n; if (on === mine) f({ jpeg: v.jpeg, n }); } } catch { /* the next one */ } await sleep(this.beat); } })(); }, stop: () => { if (!on) return; on = null; if (!over) { a.watch = 0; save().catch(() => {}); } } };
+    const end_ = async () => { over = true; if (on) { const { f } = on; if (film) try { f({ ...(await this.take(film)), last: true }); } catch { /* the last one shown stays */ } on = null; f(null); } viewable(null); };
     try {
       fa = await this.at.create(this.put(a), `${DO}${id}-a.json`); status(`Asking your ${name}…`);
       for (const end = Date.now() + 900000; Date.now() < end;) {
-        await sleep(this.beat); if (signal?.aborted) { a.stop = 1; await this.at.write(fa, this.put(a)); await sleep(this.beat * 3); signal.throwIfAborted(); }
+        await sleep(this.beat); if (signal?.aborted) { a.stop = 1; await save(); await sleep(this.beat * 3); signal.throwIfAborted(); }
         let b; try { fb ||= (await this.at.files(`${DO}${id}-b`))[0]?.id; if (fb) b = await this.take(fb); } catch (e) { if (e.status === 404) return `NOT done: ${name} stopped answering.`; continue; }
         if (!b) { if (Date.now() - heard > this.wait) return `NOT done: ${name} didn't answer. It may be off, asleep or offline.`; continue; }
+        if (b.film) film = String(b.film); if (b.view && !offered && b.state === 'working') { offered = true; viewable(eye); }
         if (b.state === 'done') return typeof b.pic === 'string' && b.pic.length < 4e6 ? { text: `On ${name}: ${b.text}`, pic: b.pic } : `On ${name}: ${b.text}`; if (b.state === 'failed') return `NOT done. ${name} says: ${b.text}`;
-        if (b.ask && b.ask.n !== asked) { asked = b.ask.n; const v = await confirm(`On your ${name}: ${b.ask.text}`, b.ask.always); a.answers[asked] = v; await this.at.write(fa, this.put(a)); }
+        if (b.ask && b.ask.n !== asked) { asked = b.ask.n; const v = await confirm(`On your ${name}: ${b.ask.text}`, b.ask.always); a.answers[asked] = v; await save(); }
         else if (b.status && b.status !== last) status(`${name}: ${last = b.status}`);
       }
-      a.stop = 1; await this.at.write(fa, this.put(a)); return `NOT done: it took ${name} too long.`;
-    } finally { if (fa) setTimeout(() => this.del(fa), signal?.aborted ? 5000 : 0); if (fb) this.del(fb); }
+      a.stop = 1; await save(); return `NOT done: it took ${name} too long.`;
+    } finally { await end_(); await chain.catch(() => {}); if (fa) setTimeout(() => this.del(fa), signal?.aborted ? 5000 : 0); if (fb) this.del(fb); }
   }
 }
 module.exports = { Reach };
