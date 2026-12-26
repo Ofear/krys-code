@@ -92,3 +92,7 @@ details summary{cursor:pointer;padding:10px 0;min-height:24px}details[open] summ
 .key{display:flex;align-items:center;padding:5px 0}.key i{width:11px;height:11px;border-radius:3px;margin-right:11px;flex:none}.key span{flex:1}.key b{font-weight:550}
 .c0{background:#8ff0f2}.c1{background:#6f8cff}.c2{background:#ffb4d2}.c3{background:#c9a6ff}.c4{background:#ffd48a}.c5{background:#7fe0a8}
 input[type=number]{width:160px}
+
+.ver .num{font-size:52px;line-height:1;font-weight:600;letter-spacing:-.02em;margin:10px 0 12px}.ver p[role=status]{color:var(--frost);font-size:17px}.ver .btns{margin:16px 0}
+.load{height:8px;border-radius:4px;background:var(--lift);overflow:hidden;margin:14px 0}.load i{display:block;height:100%;background:var(--ice)}
+.news{padding:14px 0;border-top:1px solid var(--line)}.news h3{font-size:17px;font-weight:600;margin:0}.news small{color:var(--fog);font-size:14px}.news ul{margin:8px 0 0;padding-left:20px}.news li{margin:4px 0;text-wrap:pretty}

@@ -47,8 +47,14 @@ final class Brain {
         final Context app = c;
         Sync.tokens = new GoogleAuth(app);
         link();
+        tellVersion();
         main.postDelayed(new Runnable() { public void run() { meet(app); main.postDelayed(this, front != null ? 5000 : 30000); } }, 4000);
     }
+    /** Every device tells the others which Krys it runs. */
+    private void tellVersion() {
+        try { String me = prefs.sp.getString("seenMe", "phone"), v = BuildConfig.VERSION_NAME; JSONObject x = null; for (JSONObject o : mind.items("app")) if (o.optString("dev").equals(me)) x = o; if (x != null && x.optString("v").equals(v)) return; if (x != null) mind.change(x.optString("id"), "v", v, "name", DEVICE); else mind.keep("app", new JSONObject().put("dev", me).put("name", DEVICE).put("v", v)); changed(); } catch (JSONException e) { /* next start */ }
+    }
+    JSONArray versions() throws JSONException { JSONArray a = new JSONArray(); for (JSONObject o : mind.items("app")) if (!o.optString("dev").equals(prefs.sp.getString("seenMe", "phone"))) a.put(new JSONObject().put("name", o.optString("name")).put("v", o.optString("v"))); return a; }
     Usage usage;
     private void openUsage(Context c) {
         usage = new Usage(new File(c.getFilesDir(), "usage.json"), new Usage.Host() {

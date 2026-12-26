@@ -55,7 +55,7 @@ public final class SettingsActivity extends Activity {
             public void onReceiveValue(String handled) { if (!"true".equals(handled)) finish(); }
         });
     }
-    @Override protected void onResume() { super.onResume(); web.onResume(); Brain.front = this; push(); brain.pull(); Updates.look(() -> runOnUiThread(this::push)); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); Brain.front = this; push(); brain.pull(); Updates.look(() -> runOnUiThread(this::push), 6 * 3600000L); }
     @Override protected void onPause() { super.onPause(); if (Brain.front == this) Brain.front = null; voice.stop(); event("sample", "idle"); web.onPause(); }
     @Override protected void onDestroy() { brain.watch(null); voice.shutdown(); web.destroy(); super.onDestroy(); }
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { push(); }
@@ -141,7 +141,9 @@ public final class SettingsActivity extends Activity {
                 if (again) join(g); else authorize(g);
                 return;
             }
-            case "update": later(id, new Job() { public void run() throws Exception { Updates.install(SettingsActivity.this); } }); return;
+            case "update": later(id, new Job() { public void run() throws Exception { Updates.install(SettingsActivity.this, () -> runOnUiThread(SettingsActivity.this::push)); } }); return;
+            case "checkUpdate": later(id, new Job() { public void run() { Updates.check(() -> runOnUiThread(SettingsActivity.this::push)); } }); return;
+            case "copyText": ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Krys", a.getString(0))); reply(id, null, null); return;
             case "googleCancel": going = null; joining = ""; reply(id, state(), null); return;
             case "openrouter": new Thread(new Runnable() { public void run() {
                 try { openRouter(); reply(id, state(), null); } catch (Exception e) { reply(id, null, e.getMessage()); }
@@ -330,7 +332,7 @@ public final class SettingsActivity extends Activity {
         Links l = PhoneTools.links(this);
         for (Links.Server x : new ArrayList<>(l.servers)) sv.put(new JSONObject().put("name", x.name).put("where", x.url).put("ask", x.ask).put("tools", x.tools.size()).put("error", x.error).put("on", x.ready));
         for (Links.Agent x : new ArrayList<>(l.agents)) ag.put(new JSONObject().put("name", x.name).put("url", x.url).put("about", x.about).put("ask", x.ask));
-        s.put("permits", PhoneTools.permits(this).list()).put("reach", prefs.sp.getBoolean("reach", false)).put("myName", CompanionService.myName()).put("devices", devices()).put("servers", sv).put("agents", ag).put("joining", joining).put("update", Updates.ready == null ? "" : Updates.ready.optString("version")).put("version", BuildConfig.VERSION_NAME);
+        s.put("permits", PhoneTools.permits(this).list()).put("reach", prefs.sp.getBoolean("reach", false)).put("myName", CompanionService.myName()).put("devices", devices()).put("servers", sv).put("agents", ag).put("joining", joining).put("update", Updates.ready == null || !Updates.state.equals("ready") ? "" : Updates.ready.optString("version")).put("updates", Updates.view()).put("versions", brain.versions()).put("system", "Android " + Build.VERSION.RELEASE + ", " + Build.MANUFACTURER + " " + Build.MODEL).put("version", BuildConfig.VERSION_NAME);
         for (String k : BOOLS) s.put(k, prefs.on(k, !k.equals("follow")));
         return s;
     }

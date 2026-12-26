@@ -2,7 +2,7 @@
 # Builds the PC app for this system, then installs it, checks it and updates it for real.
 set -o pipefail; R=$PWD/results; mkdir -p "$R"; bash ci/deskdive.sh 2>&1 | tail -12 | tee "$R/deskdive.txt" || exit 1
 [ -n "$KRYS_GOOGLE" ] && node -e 'const j = JSON.parse(process.env.KRYS_GOOGLE), i = j.installed || j; if (!i.client_id && !i.client) process.exit(1); require("fs").writeFileSync("pc/src/google.json", JSON.stringify({ client: i.client_id || i.client, secret: i.client_secret || i.secret }))'
-cd pc; npm ci 2>&1 | tail -3; node --test --test-force-exit test/unit.test.js test/sync.test.js test/more.test.js test/reach.test.js test/self.test.js test/default.test.js test/own.test.js test/startup.test.js test/usage.test.js test/seen.test.js > "$R/unit.txt" 2>&1; grep -E "^# (pass|fail)|^. (pass|fail)" "$R/unit.txt"
+cd pc; npm ci 2>&1 | tail -3; node --test --test-force-exit test/unit.test.js test/sync.test.js test/more.test.js test/reach.test.js test/self.test.js test/default.test.js test/own.test.js test/startup.test.js test/usage.test.js test/seen.test.js test/updates.test.js > "$R/unit.txt" 2>&1; grep -E "^# (pass|fail)|^. (pass|fail)" "$R/unit.txt"
 if [ "$(uname)" = Darwin ]; then
   ls -la build; npx electron-builder --mac --publish never $([ -z "$CSC_LINK" ] && echo -c.mac.identity=- -c.mac.notarize=false) > "$R/build.txt" 2>&1 || { tail -30 "$R/build.txt"; exit 1; }
   ls -la dist | grep -iE "krys|yml" | tee "$R/files.txt"; [ -n "$BUILD_ONLY" ] && exit 0

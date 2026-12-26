@@ -669,7 +669,7 @@ public final class CompanionService extends Service implements RecognitionListen
                 if (over != null) news("While it was quiet", over, "", true);
                 if (prefs.on("seen", false) && ScreenService.live == null) { if (++blind == 2) news("Screen memory has stopped", "Android turned off my screen access, so I\u2019m not saving anything. Turn it on again in Krys, under Screen memory.", "", false); } else blind = 0;
                 meetings();
-                keeper.tick(); money();
+                keeper.tick(); money(); newVersion();
             } catch (RuntimeException e) { android.util.Log.w("Krys", "tick", e); }
             finally { if (w.isHeld()) w.release(); }
         } }); } catch (java.util.concurrent.RejectedExecutionException e) { /* closing */ }
@@ -689,6 +689,13 @@ public final class CompanionService extends Service implements RecognitionListen
         String m = new java.text.SimpleDateFormat("yyyy-MM", Locale.US).format(new java.util.Date()), k = m + (c >= most ? "full" : "near"), was = prefs.sp.getString("warned", ""); if (was.equals(k) || was.equals(m + "full")) return;
         prefs.sp.edit().putString("warned", k).apply(); String sum = String.format(Locale.US, "About $%.2f of $%d this month.", c, most);
         news(c >= most ? "Your monthly AI limit is reached" : "Close to your monthly AI limit", c >= most ? sum + " I stopped the work I do by myself; your own questions still work. You can change the limit under Usage." : sum, null, true);
+    }
+    /** Looks twice a day, and tells once about each new version. */
+    private void newVersion() {
+        Updates.look(new Runnable() { public void run() {
+            org.json.JSONObject a = Updates.ready; if (a == null || !Updates.state.equals("ready")) return; final String v = a.optString("version"); if (v.equals(prefs.sp.getString("toldVersion", ""))) return;
+            prefs.sp.edit().putString("toldVersion", v).apply(); main.post(new Runnable() { public void run() { news("Krys " + v + " is ready", "Open Krys and press Update. Your memory and settings stay.", "", true); } });
+        } }, 12 * 3600000L);
     }
     private int knownSize() { int n = Life.prompt(brain.mind).length() + prefs.about().length(); for (org.json.JSONObject m : brain.mind.memories()) n += m.optString("x").length() + 24; return n; }
     /** Works something out in the background. It can look, but nothing it might be tricked into can send, tap or change. */

@@ -19,6 +19,7 @@ setImmediate(() => watchHangs());
 // A slip in one place must not put an error box on the screen and leave the rest half alive.
 process.on('uncaughtException', e => { console.error(e); try { note('error: ' + (e.stack || e.message)); stopWork(); fail('Something went wrong in Krys. Try again; if it comes back, tell Ofir: ' + String(e.message).slice(0, 120)); } catch { /* too early to show anything */ } });
 const { Store } = require('./store'), { PROVIDERS, checkBase, byId } = require('./providers'), { Chat, openai } = require('./chat');
+const { Updates, RELEASES } = require('./updates');
 const { RealtimeVoice } = require('./realtime'), { Sentences, clean, isHebrew } = require('./speech'), { DeskDive } = require('./deskdive'), { Tools } = require('./tools'), { Brain } = require('./brain'), { Google, loopback } = require('./sync'), { Portal } = require('./portal'), { Seen, barred } = require('./seen'), ocr = require('./ocr'), { Ahead } = require('./ahead'), { Startup } = require('./startup'), { Usage } = require('./usage'), { DesktopKey } = require('./shortcut'), { LiveTalk, yesNo } = require('./live'), { words } = require('./history'), permit = require('./permit'), { Permits } = permit, { Reach } = require('./reach'), life = require('./life'), { Keeper, Judge } = require('./keeper'), { Receipts } = require('./receipts'), system_ = require('./system'), { check, find } = require('./check'), { Mcp, parseConfig } = require('./mcp'), { Door, Agent } = require('./a2a'), attached = require('./files'), { Improver } = require('./improve'), { Proofs } = require('./proof');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal');
@@ -549,7 +550,7 @@ function view() {
     seen: store.get('seen'), seenPics: store.get('seenPics'), seenNot: store.get('seenNot'), seenDays: store.get('seenDays'), seenWhy: seenWhy(), seenAt: seen?.view(),
     voices: store.voices(), voice: store.voice(), liveVoices: store.liveVoices(), liveVoice: store.liveVoice(), hands: portal || !!divePath(), portal, checked: store.get('checked'), shortcutOk, wayland, os: process.platform,
     ...Object.fromEntries(['about', 'gender', 'style', 'size', 'captions', 'speak', 'follow', 'talk', 'search', 'actions', 'control', 'ask', 'shortcut', 'cli', 'learn', 'door', 'doorLan', 'doorKnows', 'helper', 'night', 'guess', 'reach', 'improve', 'proof'].map(k => [k, store.get(k)])),
-    servers: mcp.view(), agents: agents.map(a => ({ name: a.name, url: a.url, about: a.about, ask: a.ask || 'ask' })), doorUrl: door?.url || '', doorError, joining, update, permits: permits.list(), devices: reach?.devices.map(d => ({ id: d.id, name: d.name, t: d.t })) || [], myName: reach?.me.name || '', mac, macNeeds: macNeeds(),
+    servers: mcp.view(), agents: agents.map(a => ({ name: a.name, url: a.url, about: a.about, ask: a.ask || 'ask' })), doorUrl: door?.url || '', doorError, joining, update: updates?.ready || '', updates: updates?.view(), versions: brain.mind.items('app').filter(x => x.dev !== store.d.me).map(x => ({ name: x.name, v: x.v })), system: `${mac ? 'macOS' : linux ? 'Linux' : 'Windows'} ${process.getSystemVersion()}, ${process.arch}`, permits: permits.list(), devices: reach?.devices.map(d => ({ id: d.id, name: d.name, t: d.t })) || [], myName: reach?.me.name || '', mac, macNeeds: macNeeds(),
     life: Object.fromEntries(['promise', 'watch', 'night', 'routine', 'decision', 'idea', 'slip', 'goal', 'aim', 'hint', 'risk'].map(k => [k, brain.mind.items(k).sort((a, b) => k === 'promise' ? (a.due || 9e15) - (b.due || 9e15) : b.at - a.at).slice(0, 60)])), receipts: (receipts?.view() || []).map(r => ({ ...r, proof: !!r.run && proofs.has(r.run) })), judged: judge?.view() || [], news: (store.d.news || []).slice(-15).reverse() };
 }
 function push() { emit(settings, 'state', view()); }
@@ -738,7 +739,9 @@ const calls = {
   async check() { const r = await selfCheck(); return { ...r, state: view() }; },
   toggle() { setHidden(!hidden); return view(); },
   macAllow(w) { macAsk(w); return view(); },
-  update() { if (!update) throw new Error('Krys is up to date.'); if (mac && !updater) { shell.openExternal('https://github.com/Ofear/krys-code/releases/latest'); return view(); } quitting = true; setImmediate(() => updater.quitAndInstall(true, true)); },
+  update() { if (!updates?.ready) throw new Error('Krys is up to date.'); if (!updates.updater) { shell.openExternal(RELEASES + '/latest'); return view(); } quitting = true; setImmediate(() => updates.updater.quitAndInstall(true, true)); },
+  async checkUpdate() { await updates.check(); return view(); },
+  copyText(t) { clipboard.writeText(String(t).slice(0, 4000)); },
   async undo(id) { const r = await receipts.undo(id); push(); return { state: view(), text: r }; },
   proof(id) { proof_(id); }, idea(id, yes) { better.answer(id, yes === true); return view(); }, ideaCopy(id) { const i = brain.mind.item(id); if (i) clipboard.writeText(better.request(i)); }, openSource(u) { if (/^https:\/\//.test(u)) shell.openExternal(u); }, wipeProof() { proofs.wipe(); return view(); },
   dropItem(id) { brain.mind.drop(id); brain.changed(); return view(); },
@@ -769,20 +772,21 @@ function watchHangs() {
 // ---- updates ----
 
 /** Looks for a newer Krys twice a day, fetches it quietly, and installs it when the user agrees or quits. */
-let update = '', updater = null;
+let updates = null;
 const signed = () => { try { return /TeamIdentifier=(?!not set)/.test(String(require('node:child_process').spawnSync('codesign', ['-dv', process.execPath]).stderr)); } catch { return false; } };
 function watchUpdates() {
-  if (!app.isPackaged) return;
-  if (mac && !signed()) { // Apple lets only apps from registered makers replace themselves, so the new version is offered as a download
-    const look = async () => { try { const v = (await (await fetch('https://api.github.com/repos/Ofear/krys-code/releases/latest')).json()).tag_name?.slice(1); if (v && v.localeCompare(app.getVersion(), undefined, { numeric: true }) > 0) { update = v; push(); } } catch { /* next time */ } };
-    setTimeout(look, 8000); setInterval(look, 12 * 36e5); return;
-  }
-  try {
+  let updater = null; const own = app.isPackaged;
+  if (own && !(mac && !signed())) try { // Apple lets only apps from registered makers replace themselves, so there the new version is offered as a download
     updater = require('electron-updater').autoUpdater; updater.logger = null; updater.autoInstallOnAppQuit = process.platform === 'win32'; // a .deb asks for the password, so only when the user presses Update
     if (process.env.KRYS_UPDATE_FEED?.startsWith('http://127.0.0.1:')) updater.setFeedURL({ provider: 'generic', url: process.env.KRYS_UPDATE_FEED });
-    updater.on('update-downloaded', i => { update = i.version; push(); }); updater.on('error', () => {});
-    const look = () => updater.checkForUpdates().catch(() => {}); setTimeout(look, 8000); setInterval(look, 12 * 36e5);
   } catch { updater = null; }
+  updates = new Updates({ now: app.getVersion(), updater, own, changed: push, ...(test && process.env.COMPANION_TEST_RELEASES ? { own: true, get: async () => { const r = await fetch(process.env.COMPANION_TEST_RELEASES); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); } } : {}) });
+  if (own) { const look = () => { if (Date.now() - updates.at > 12 * 36e5) updates.check(); }; setTimeout(look, 8000); setInterval(look, 10 * 60000); /* after a failed look, again in ten minutes */ }
+}
+/** Every device tells the others which Krys it runs, so one that stayed behind can be seen. */
+function tellVersion() {
+  const v = app.getVersion(), x = brain.mind.items('app').find(x => x.dev === store.d.me), name = brain.device; if (x && x.v === v && x.name === name) return;
+  if (x) brain.mind.change(x.id, { v, name }); else brain.mind.keep('app', { dev: store.d.me, name, v }); brain.changed();
 }
 
 // ---- tray, shortcut, start ----
@@ -820,7 +824,7 @@ app.whenReady().then(() => {
   store = new Store(app.getPath('userData'), test ? { isEncryptionAvailable: () => true, encryptString: s => Buffer.from(s), decryptString: b => b.toString() } : safeStorage);
   store.dropUnreadableKeys();
   brain = new Brain({ file: path.join(app.getPath('userData'), 'mind'), store, device: mac ? 'Mac' : process.platform === 'win32' ? 'Windows PC' : 'Linux PC', base: test ? process.env.COMPANION_TEST_GIST || 'http://127.0.0.1:9' : undefined, onChange: push });
-  brain.pull(); setInterval(() => brain.pull(), 60000); setInterval(meetDevices, test ? 200 : 10000); loadConnections(); openDoor(); watchUpdates(); openReach(); openUsage(); openSelf(); openSeen(); openStartup();
+  brain.pull(); setInterval(() => brain.pull(), 60000); setInterval(meetDevices, test ? 200 : 10000); loadConnections(); openDoor(); watchUpdates(); openReach(); openUsage(); openSelf(); openSeen(); openStartup(); tellVersion();
   if (process.platform === 'win32' && divePath()) setTimeout(() => execFile(divePath(), ['--version'], { windowsHide: true }, () => {}), 4000); // Windows inspects a new program at its first start; better now than during a request
   session.defaultSession.setPermissionRequestHandler((wc, perm, done) => done(perm === 'media' && wc === crystal?.webContents)); if (mac && !test) require('electron').systemPreferences.askForMediaAccess('microphone').catch(() => {});
   session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media' && wc === crystal?.webContents);
