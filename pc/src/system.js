@@ -3,9 +3,9 @@
 const { execFile, spawn } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const win = process.platform === 'win32', mac = process.platform === 'darwin';
-const run = (cmd, args, env) => new Promise(r => execFile(cmd, args, { timeout: 12000, windowsHide: true, maxBuffer: 4 << 20, env: { ...process.env, ...env } },
+const run = (cmd, args, env, timeout = 12000) => new Promise(r => execFile(cmd, args, { timeout, windowsHide: true, maxBuffer: 4 << 20, env: { ...process.env, ...env } },
   (e, out) => r({ ok: !e, out: String(out || '').trim() })));
-const ps = (script, env) => run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], env);
+const ps = (script, env, wait) => run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], env, wait);
 const pct = v => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
 
 /** Fixed scripts only; anything from the model goes in as an argument, never as script. */
@@ -25,7 +25,7 @@ async function pasteKey() { const { ok, out } = await run('osascript', ['-l', 'J
 /** Turns the wheel sideways where the pointer is: right for a positive number of notches. Null when done, or why not. */
 async function across(n) {
   n = Math.max(-30, Math.min(30, Math.round(Number(n) || 0))); if (!n) return null; let r;
-  if (win) r = await ps(`$m = Add-Type -PassThru -Name W -Namespace K -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, int d, System.UIntPtr e);'; for ($i = 0; $i -lt ${Math.abs(n)}; $i++) { $m::mouse_event(0x1000, 0, 0, ${n > 0 ? 120 : -120}, [System.UIntPtr]::Zero); Start-Sleep -Milliseconds 20 }`);
+  if (win) r = await ps(`$m = Add-Type -PassThru -Name W -Namespace K -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, int d, System.UIntPtr e);'; for ($i = 0; $i -lt ${Math.abs(n)}; $i++) { $m::mouse_event(0x1000, 0, 0, ${n > 0 ? 120 : -120}, [System.UIntPtr]::Zero); Start-Sleep -Milliseconds 20 }`, {}, 40000); // the first time, Windows has to build this helper
   else if (mac) r = await run('osascript', ['-l', 'JavaScript', '-e', `ObjC.import('CoreGraphics'); for (let i = 0; i < ${Math.abs(n)}; i++) { $.CGEventPost($.kCGHIDEventTap, $.CGEventCreateScrollWheelEvent2($(), $.kCGScrollEventUnitPixel, 2, 0, ${n > 0 ? -100 : 100}, 0)); delay(.02); }`]);
   else r = await run('xdotool', ['click', '--repeat', String(Math.abs(n)), '--delay', '20', n > 0 ? '7' : '6']);
   return r.ok ? null : 'The wheel could not be turned sideways here. Drag the bar at the bottom of the page or row, or press its arrow button.';
