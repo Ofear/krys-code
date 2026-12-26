@@ -669,7 +669,7 @@ public final class CompanionService extends Service implements RecognitionListen
                 if (over != null) news("While it was quiet", over, "", true);
                 if (prefs.on("seen", false) && ScreenService.live == null) { if (++blind == 2) news("Screen memory has stopped", "Android turned off my screen access, so I\u2019m not saving anything. Turn it on again in Krys, under Screen memory.", "", false); } else blind = 0;
                 meetings();
-                keeper.tick();
+                keeper.tick(); money();
             } catch (RuntimeException e) { android.util.Log.w("Krys", "tick", e); }
             finally { if (w.isHeld()) w.release(); }
         } }); } catch (java.util.concurrent.RejectedExecutionException e) { /* closing */ }
@@ -679,9 +679,18 @@ public final class CompanionService extends Service implements RecognitionListen
     private String aside(String system, String question) throws Exception { return ai(system, question, null, false); }
     private String ai(String system, String question, ChatClient.Tools t, boolean search) throws Exception {
         Provider p = prefs.provider();
-        ChatClient c = new ChatClient(p, p.custom() ? Provider.checkBase(prefs.base(p)) : p.base);
+        final int most = prefs.sp.getInt("budget", 0); if (most > 0 && brain.usage.month() >= most) throw new Exception("the monthly limit for AI costs is reached");
+        ChatClient c = new ChatClient(p, p.custom() ? Provider.checkBase(prefs.base(p)) : p.base); if (t != null) { c.what = question.startsWith("The user put this on your list for the night") ? "night" : "ahead"; c.known = knownSize(); }
         return Speech.clean(c.ask(prefs.key(p), prefs.model(p), system, search, question, t, new ChatClient.Listener() { public void onText(String d) { } public void onSearch() { } })).trim();
     }
+    /** Says it once a month when the limit is near, and once when it is reached. */
+    private void money() {
+        final int most = prefs.sp.getInt("budget", 0); if (most <= 0) return; final double c = brain.usage.month(); if (c < most * .8) return;
+        String m = new java.text.SimpleDateFormat("yyyy-MM", Locale.US).format(new java.util.Date()), k = m + (c >= most ? "full" : "near"), was = prefs.sp.getString("warned", ""); if (was.equals(k) || was.equals(m + "full")) return;
+        prefs.sp.edit().putString("warned", k).apply(); String sum = String.format(Locale.US, "About $%.2f of $%d this month.", c, most);
+        news(c >= most ? "Your monthly AI limit is reached" : "Close to your monthly AI limit", c >= most ? sum + " I stopped the work I do by myself; your own questions still work. You can change the limit under Usage." : sum, null, true);
+    }
+    private int knownSize() { int n = Life.prompt(brain.mind).length() + prefs.about().length(); for (org.json.JSONObject m : brain.mind.memories()) n += m.optString("x").length() + 24; return n; }
     /** Works something out in the background. It can look, but nothing it might be tricked into can send, tap or change. */
     private String quiet(String q) throws Exception {
         PhoneTools t = new PhoneTools(this, false, host(-1, null, ""));
@@ -857,7 +866,7 @@ public final class CompanionService extends Service implements RecognitionListen
 
     // ---- live conversation: both sides can talk at once ----
 
-    private static final class Talk { volatile LiveLine line; LiveAudio audio; final StringBuilder heard = new StringBuilder(), said = new StringBuilder(), words = new StringBuilder(); String last = "", task, asked = ""; Runnable phrase; }
+    private static final class Talk { long began; volatile LiveLine line; LiveAudio audio; final StringBuilder heard = new StringBuilder(), said = new StringBuilder(), words = new StringBuilder(); String last = "", task, asked = ""; Runnable phrase; }
     private Talk talk;
     private long liveOff;
     static String liveUrl = LiveLine.URL; // the emulator tests point it at a stand-in
@@ -897,7 +906,7 @@ public final class CompanionService extends Service implements RecognitionListen
             public void failed() { live(t, new Runnable() { public void run() { turn++; stopWork(); fail("I can't use the microphone. Is another app using it?"); } }); }
         });
         t.line = new LiveLine(liveUrl, key, prefs.liveVoice(), livePrompt(), new LiveLine.Ear() {
-            public void ready() { live(t, new Runnable() { public void run() { show("I'm here. Just talk, any time. Tap me to hang up.", false); } }); }
+            public void ready() { live(t, new Runnable() { public void run() { t.began = android.os.SystemClock.elapsedRealtime(); show("I'm here. Just talk, any time. Tap me to hang up.", false); } }); }
             public void audio(byte[] pcm) { t.audio.add(pcm); }
             public void heard(final String d) { live(t, new Runnable() { public void run() {
                 if (t.said.length() > 0) keepTalk(t);
@@ -961,7 +970,7 @@ public final class CompanionService extends Service implements RecognitionListen
     private void endTalk() {
         Talk t = talk;
         if (t == null) return;
-        talk = null;
+        talk = null; if (t.began > 0) brain.usage.add("live", "openai", "gpt-live-1.1", new long[]{1, 0, 0, 0, 0, 0, 0, 0}, android.os.SystemClock.elapsedRealtime() - t.began, 0, false, 0, null);
         main.removeCallbacks(quiet);
         keepTalk(t);
         if (t.audio != null) t.audio.quit();
@@ -1065,7 +1074,7 @@ public final class CompanionService extends Service implements RecognitionListen
         active[0] = c;
         new Thread(new Runnable() { public void run() {
             try {
-                final String[] r = c.transcribe(key, wav);
+                final String[] r = c.transcribe(key, wav); brain.usage.add("hear", "openai", "gpt-transcribe", new long[]{1, 0, 0, 0, 0, 0, 0, 0}, wav.length / 32, 0, false, 0, null);
                 post(mine, new Runnable() { public void run() {
                     active[0] = null;
                     if (r[0].isEmpty()) { missed(); return; }
@@ -1222,7 +1231,7 @@ public final class CompanionService extends Service implements RecognitionListen
                 // whatever was said on another device counts here too
                 try { brain.pull().get(2500, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (java.util.concurrent.TimeoutException e) { /* go on with what is known */ }
                 c.seed(brain.mind.messages());
-                c.extra = Files.told(given, c.images);
+                c.extra = Files.told(given, c.images); c.what = far == null ? "ask" : "far"; c.known = knownSize();
                 final String full = c.ask(key, model, system() + (far == null ? "" : " This request comes from the user, who is at their " + far.from() + " and can't see this screen. Do it here on this phone, then report the outcome in a sentence or two. Don't ask them to look."), search, q, tools, new ChatClient.Listener() {
                     public void onText(final String d) { post(mine, new Runnable() { public void run() {
                         shown.append(d);

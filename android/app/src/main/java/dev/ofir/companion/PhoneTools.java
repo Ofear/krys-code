@@ -103,7 +103,7 @@ final class PhoneTools implements ChatClient.Tools {
 
     static boolean pictures() { return Build.VERSION.SDK_INT >= 30; }
     public JSONArray specs() throws JSONException {
-        if (quiet) { JSONArray a = new JSONArray(), all = ToolSpecs.build(false, false, false); if (hasSeen()) ToolSpecs.screens(all); for (int i = 0; i < all.length(); i++) if (all.getJSONObject(i).optString("name").matches("recall|search_screen_memory")) a.put(all.get(i)); for (Links.Tool t : links().tools()) if (t.reads && !t.server.ask.equals("always") && a.length() < 60) a.put(new JSONObject().put("name", t.name).put("description", first(t.about, 900)).put("parameters", t.schema)); return a; }
+        if (quiet) { JSONArray a = new JSONArray(), all = ToolSpecs.build(false, false, false); if (hasSeen()) ToolSpecs.screens(all); for (int i = 0; i < all.length(); i++) if (all.getJSONObject(i).optString("name").matches("recall|search_screen_memory|my_usage")) a.put(all.get(i)); for (Links.Tool t : links().tools()) if (t.reads && !t.server.ask.equals("always") && a.length() < 60) a.put(new JSONObject().put("name", t.name).put("description", first(t.about, 900)).put("parameters", t.schema)); return a; }
         JSONArray a = ToolSpecs.build(actions, ScreenService.live != null, pictures()); if (hasSeen()) ToolSpecs.screens(a); if (actions) { ToolSpecs.links(a, links()); ToolSpecs.own(a, ScreenService.live != null && standing, devices); if (standing) ToolSpecs.self(a, ScreenService.live != null, Notices.on(c)); } if (!files.isEmpty()) Files.spec(a); return a; }
 
     private static Links links;
@@ -201,10 +201,11 @@ final class PhoneTools implements ChatClient.Tools {
 
     public ChatClient.Result run(String name, JSONObject a) {
         try {
-            if (quiet) { boolean known = name.matches("recall|search_screen_memory"); for (Links.Tool t : links().tools()) if (t.name.equals(name) && t.reads) known = true; if (!known) return say("Only looking is possible now."); return act(name, a); }
+            if (quiet) { boolean known = name.matches("recall|search_screen_memory|my_usage"); for (Links.Tool t : links().tools()) if (t.name.equals(name) && t.reads) known = true; if (!known) return say("Only looking is possible now."); return act(name, a); }
             how = "";
             Object was = before(name);
             ChatClient.Result r = act(name, a);
+            Brain.get(c).usage.tool(name, r.text.matches("(?s)(?:NOT done|That didn't work|Android refused|NOT shown|Not found\\.|It FAILED).*"));
             if (new Prefs(c).on("improve", true)) Slips.tool(Brain.get(c).mind, name, r.text, words);
             String did = told(name, a);
             if (!did.isEmpty() && !FAILED.matcher(r.text).find()) { Object back = after(name, was); receipts(c).add(did, back == null ? null : name.equals("volume") || name.equals("brightness") ? name : name.equals("always_allow") ? "permit" : name.equals("remember") || name.equals("forget") ? "memory" : "life", back, how); }
@@ -355,6 +356,7 @@ final class PhoneTools implements ChatClient.Tools {
             return say(done);
         }
         if (name.equals("recall")) return recall(a);
+        if (name.equals("my_usage")) return say(Brain.get(c).usage.words(Math.max(1, Math.min(35, a.optInt("days", 7)))));
         if (name.equals("search_screen_memory")) {
             List<String> q = new ArrayList<>(); JSONArray l = a.optJSONArray("queries"); for (int i = 0; l != null && i < Math.min(6, l.length()); i++) q.add(l.optString(i));
             if (!quiet) sawScreen = true; String gap = !new Prefs(c).on("seen", false) ? "Screen memory is switched off on this phone." : ScreenService.live == null ? "Screen memory is NOT saving anything on this phone right now, because Android has Krys's screen access switched off. Tell the user so, and that they can turn it on in Krys under Screen memory." : "";

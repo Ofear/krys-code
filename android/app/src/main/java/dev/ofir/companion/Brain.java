@@ -43,10 +43,20 @@ final class Brain {
         dir = new File(c.getFilesDir(), "history");
         openHistory();
         openSeen(c);
+        openUsage(c);
         final Context app = c;
         Sync.tokens = new GoogleAuth(app);
         link();
         main.postDelayed(new Runnable() { public void run() { meet(app); main.postDelayed(this, front != null ? 5000 : 30000); } }, 4000);
+    }
+    Usage usage;
+    private void openUsage(Context c) {
+        usage = new Usage(new File(c.getFilesDir(), "usage.json"), new Usage.Host() {
+            String me() { return prefs.sp.getString("seenMe", "phone"); }
+            public long now() { return System.currentTimeMillis(); }
+            public void share(JSONObject days) { try { JSONObject x = null; for (JSONObject o : mind.items("use")) if (o.optString("dev").equals(me())) x = o; if (x != null) mind.change(x.optString("id"), "days", days, "name", DEVICE); else mind.keep("use", new JSONObject().put("dev", me()).put("name", DEVICE).put("days", days)); changed(); } catch (JSONException e) { /* next time */ } }
+            public JSONArray others() { JSONArray a = new JSONArray(); try { for (JSONObject o : mind.items("use")) if (!o.optString("dev").equals(me())) a.put(new JSONObject().put("name", o.optString("name")).put("days", o.optJSONObject("days") == null ? new JSONObject() : o.getJSONObject("days"))); } catch (JSONException e) { /* never */ } return a; } });
+        ChatClient.meter = new ChatClient.Meter() { public void add(String w, String p, String m, long[] n, long ms, long first, boolean failed, int pics, JSONObject parts) { usage.add(w, p, m, n, ms, first, failed, pics, parts); } };
     }
     Seen screens; private long screensAt;
     private void openSeen(Context c) {

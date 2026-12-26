@@ -335,8 +335,8 @@ public final class ScreenService extends AccessibilityService {
                 public void execute(final Runnable r) { new Thread(r).start(); }
             }, proxy);
             Object r = box.poll(5, TimeUnit.SECONDS);
-            if (r instanceof Integer && (Integer) r == 3 && attempt < 2) { Thread.sleep(1100); continue; } // asked again too soon
-            if (r == null || r instanceof Integer) throw new Exception("This screen can't be captured. The app may block screenshots.");
+            if ((r == null || r instanceof Integer && ((Integer) r == 1 || (Integer) r == 3)) && attempt < 2) { Thread.sleep(1100); continue; } // asked again too soon, or the system was busy
+            if (r == null || r instanceof Integer) throw new Exception(r == null || (Integer) r != 6 ? "The system gave no picture (" + (r == null ? "no answer" : "code " + r) + "). Use read_screen, or try again." : "This screen can't be captured. The app blocks screenshots.");
             Object hw = r.getClass().getMethod("getHardwareBuffer").invoke(r);
             Bitmap g = (Bitmap) Bitmap.class.getMethod("wrapHardwareBuffer", hw.getClass(), Class.forName("android.graphics.ColorSpace"))
                     .invoke(null, hw, r.getClass().getMethod("getColorSpace").invoke(r));

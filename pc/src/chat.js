@@ -10,11 +10,23 @@ const image = b64 => 'data:image/jpeg;base64,' + b64;
 class Chat {
   constructor(provider, base) { this.provider = provider; this.base = base; this.history = []; }
 
-  async ask({ key, model, system, search, question, images = [], tools, onText = () => {}, onSearch = () => {}, signal }) {
+  /** what: what it is for. meter gets the numbers of every answer, also of one that failed or was stopped. */
+  async ask(o) {
+    const m = this.used = { requests: 0, input: 0, cached: 0, output: 0, think: 0, start: 0, top: 0, first: 0, tools: 0 }, t = performance.now(), onText = o.onText || (() => {}), len = x => typeof x === 'string' ? x.length : JSON.stringify(x || '').length; let failed = true;
+    try { const r = await this.ask_({ ...o, onText: d => { m.first ||= performance.now() - t; onText(d); } }); failed = false; return r; }
+    finally { try { if (m.requests || failed && !o.signal?.aborted) Chat.meter?.({ ...m, failed, what: o.what || 'other', provider: this.provider.id, model: o.model, ms: performance.now() - t, pictures: (o.images || []).length, parts: { instructions: Math.max(0, len(o.system) - (o.known || 0)), memory: o.known || 0, abilities: o.tools ? len(o.tools.specs) : 0, conversation: this.sent || 0, question: len(o.question) + (o.images || []).length * 4000 } }); } catch { /* counting must never break an answer */ } }
+  }
+  /** One request's own count, in whichever words this provider uses. */
+  count(u) {
+    const m = this.used; if (!u) { m.requests++; return; } const d = u.input_tokens_details || u.prompt_tokens_details || {}, cached = (d.cached_tokens || 0) + (u.cache_read_input_tokens || 0), input = (u.input_tokens ?? u.prompt_tokens ?? 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
+    m.requests++; m.input += input; m.cached += cached; m.output += u.output_tokens ?? u.completion_tokens ?? 0; m.think += (u.output_tokens_details || u.completion_tokens_details || {}).reasoning_tokens || 0; m.start ||= input; m.top = Math.max(m.top, input);
+  }
+  async ask_({ key, model, system, search, question, images = [], tools, onText = () => {}, onSearch = () => {}, signal }) {
+    this.sent = JSON.stringify(this.history).length;
     const run = async withTools => {
       const cx = { key, model, system, search: search && this.provider.search, tools: withTools, signal, answer: '', acted: false,
         onSearch, add: s => { if (s) { cx.answer += s; onText(s); } }, gap: () => { if (cx.answer && !/\s$/.test(cx.answer)) cx.add(' '); } };
-      cx.run = async (name, args) => { signal?.throwIfAborted(); cx.acted = true; const r = await withTools.run(name, args); signal?.throwIfAborted(); return r; };
+      cx.run = async (name, args) => { signal?.throwIfAborted(); cx.acted = true; this.used.tools++; const r = await withTools.run(name, args); signal?.throwIfAborted(); return r; };
       try { return [await this[this.provider.format]([...this.history, { role: 'user', content: images.length ? this.shown(question, images) : question }], cx), cx]; }
       catch (e) { e.acted = cx.acted; throw e; }
     };
@@ -83,8 +95,8 @@ class Chat {
         if (e.type === 'response.output_text.delta' || e.type === 'response.refusal.delta') cx.add(e.delta);
         else if (e.type === 'response.web_search_call.in_progress') cx.onSearch();
         else if (e.type === 'response.output_item.done') items.push(e.item);
-        else if (e.type === 'response.completed') { finished = true; break; }
-        else if (e.type === 'response.incomplete') return 'end';
+        else if (e.type === 'response.completed') { this.count(e.response?.usage); finished = true; break; }
+        else if (e.type === 'response.incomplete') { this.count(e.response?.usage); return 'end'; }
         else if (e.type === 'response.failed') throw new Error(errText(e.response));
         else if (e.type === 'error') throw new Error(errText(e));
       }
@@ -108,11 +120,12 @@ class Chat {
     for (const t of cx.tools?.specs || []) ts.push({ name: t.name, description: t.description, input_schema: t.parameters });
     let content = [];
     for (let n = 0; n < MAX_STEPS; n++) {
-      const blocks = []; let stop = '', finished = false;
+      const blocks = [], use = {}; let stop = '', finished = false;
       const body = { model: cx.model, max_tokens: 4096, stream: true, system: cx.system, messages: content.length ? [...messages, { role: 'assistant', content }] : messages };
       if (ts.length) body.tools = ts;
       for await (const e of this.events('/messages', cx, body)) {
-        if (e.type === 'content_block_start') {
+        if (e.type === 'message_start') Object.assign(use, e.message?.usage);
+        else if (e.type === 'content_block_start') {
           const b = blocks[e.index] = { ...e.content_block, _s: '' };
           if (b.type === 'server_tool_use') cx.onSearch();
           if (b.type === 'text' && e.index && blocks[e.index - 1]?.type !== 'text') cx.gap();
@@ -123,8 +136,8 @@ class Chat {
           else if (d.type === 'thinking_delta') b._s += d.thinking;
           else if (d.type === 'signature_delta') b.signature = d.signature;
           else if (d.type === 'citations_delta') (b.citations ||= []).push(d.citation);
-        } else if (e.type === 'message_delta') stop = e.delta.stop_reason || stop;
-        else if (e.type === 'message_stop') { finished = true; break; }
+        } else if (e.type === 'message_delta') { stop = e.delta.stop_reason || stop; if (e.usage?.output_tokens) use.output_tokens = e.usage.output_tokens; }
+        else if (e.type === 'message_stop') { if (use.output_tokens !== undefined || use.input_tokens) this.count(use); finished = true; break; }
         else if (e.type === 'error') throw new Error(errText(e));
       }
       if (!finished) throw new Error('The connection dropped mid-answer.');
@@ -155,10 +168,11 @@ class Chat {
     const ts = cx.search && this.provider.id === 'openrouter' ? [{ type: 'openrouter:web_search' }] : [];
     for (const t of cx.tools?.specs || []) ts.push({ type: 'function', function: t });
     for (let n = 0; n < MAX_STEPS; n++) {
-      const body = { model: cx.model, messages, stream: true }, calls = [], open = {}, from = cx.answer.length;
+      const body = { model: cx.model, messages, stream: true, ...(this.noCount ? {} : { stream_options: { include_usage: true } }) }, calls = [], open = {}, from = cx.answer.length;
       if (ts.length) body.tools = ts;
-      let finish = null;
-      for await (const e of this.events('/chat/completions', cx, body)) {
+      let finish = null, use = null, ev = this.events('/chat/completions', cx, body), head;
+      try { head = await ev.next(); } catch (e) { if (this.noCount || !(e instanceof ApiError) || !/stream_options|include_usage/i.test(e.message)) throw e; this.noCount = true; delete body.stream_options; ev = this.events('/chat/completions', cx, body); head = await ev.next(); } // some local servers can't count
+      for (let it = head; !it.done; it = await ev.next()) { const e = it.value; if (e.usage) use = e.usage;
         if (e.done) { finish ||= 'end'; break; }
         if (e.error) throw new Error(errText(e));
         const c = e.choices?.[0]; if (!c) continue;
@@ -172,7 +186,7 @@ class Chat {
         });
         if (c.finish_reason) finish = c.finish_reason === 'content_filter' ? 'refusal' : 'end';
       }
-      if (!finish) throw new Error('The connection dropped mid-answer.');
+      if (!finish) throw new Error('The connection dropped mid-answer.'); this.count(use);
       if (!calls.length) return finish;
       messages.push({ role: 'assistant', content: cx.answer.slice(from) || null, tool_calls: calls });
       const pictures = [];

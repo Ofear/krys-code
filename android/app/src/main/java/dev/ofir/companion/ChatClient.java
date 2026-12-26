@@ -73,7 +73,27 @@ public final class ChatClient {
     public String ask(String key, String model, String system, boolean search, String question, Listener l)
             throws IOException, JSONException { return ask(key, model, system, search, question, null, l); }
 
-    public String ask(String key, String model, String system, boolean search, String question, Tools t, Listener l)
+    /** Gets the numbers of every answer, also of one that failed. */
+    interface Meter { void add(String what, String provider, String model, long[] n, long ms, long first, boolean failed, int pictures, JSONObject parts); }
+    static volatile Meter meter;
+    /** What this answer is for, and how much of the instructions is about the user, in characters. */
+    String what = "other"; int known;
+    private final long[] used = new long[8];
+    /** One request's own count, in whichever words this provider uses. */
+    private void count(JSONObject u) {
+        used[0]++; if (u == null) return;
+        JSONObject c = u.optJSONObject("input_tokens_details"), o = u.optJSONObject("output_tokens_details"); if (c == null) c = u.optJSONObject("prompt_tokens_details"); if (o == null) o = u.optJSONObject("completion_tokens_details");
+        long read = u.optLong("cache_read_input_tokens"), in = u.optLong("input_tokens", u.optLong("prompt_tokens")) + read + u.optLong("cache_creation_input_tokens");
+        used[1] += in; used[2] += read + (c == null ? 0 : c.optLong("cached_tokens")); used[3] += u.optLong("output_tokens", u.optLong("completion_tokens")); used[4] += o == null ? 0 : o.optLong("reasoning_tokens"); if (used[5] == 0) used[5] = in; used[6] = Math.max(used[6], in);
+    }
+
+    public String ask(String key, String model, String system, boolean search, String question, Tools t, final Listener l)
+            throws IOException, JSONException {
+        final long began = System.nanoTime(); final long[] first = {0}; Arrays.fill(used, 0); boolean ok = false; int sent = 0; synchronized (history) { for (JSONObject m : history) sent += m.toString().length(); }
+        try { String r = ask_(key, model, system, search, question, t, new Listener() { public void onText(String d) { if (first[0] == 0) first[0] = (System.nanoTime() - began) / 1000000; l.onText(d); } public void onSearch() { l.onSearch(); } }); ok = true; return r; }
+        finally { Meter m = meter; if (m != null && (used[0] > 0 || !ok && !cancelled)) try { m.add(what, provider.id, model, used.clone(), (System.nanoTime() - began) / 1000000, first[0], !ok, images.size(), new JSONObject().put("instructions", Math.max(0, system.length() - known)).put("memory", known).put("abilities", t == null ? 0 : t.specs().toString().length()).put("conversation", sent).put("question", question.length() + extra.length() + images.size() * 4000)); } catch (RuntimeException e) { /* counting must never break an answer */ } }
+    }
+    private String ask_(String key, String model, String system, boolean search, String question, Tools t, Listener l)
             throws IOException, JSONException {
         tools = t;
         try { return turn(key, model, system, search, question, l); }
@@ -158,7 +178,7 @@ public final class ChatClient {
         HttpURLConnection c = open(key, "/messages", json(body), JSON);
         try {
             Map<Integer, JSONObject> blocks = new TreeMap<>();
-            Map<Integer, StringBuilder> buffers = new HashMap<>();
+            Map<Integer, StringBuilder> buffers = new HashMap<>(); JSONObject use = null;
             String stop = null;
             boolean done = false;
             BufferedReader in = reader(c);
@@ -167,7 +187,8 @@ public final class ChatClient {
                 JSONObject e = new JSONObject(data);
                 String type = e.optString("type");
                 int i = e.optInt("index");
-                if (type.equals("content_block_start")) {
+                if (type.equals("message_start")) { JSONObject m = e.optJSONObject("message"); if (m != null) use = m.optJSONObject("usage"); }
+                else if (type.equals("content_block_start")) {
                     JSONObject b = e.getJSONObject("content_block");
                     blocks.put(i, b);
                     buffers.put(i, new StringBuilder());
@@ -194,10 +215,12 @@ public final class ChatClient {
                 } else if (type.equals("message_delta")) {
                     JSONObject d = e.getJSONObject("delta");
                     if (!d.isNull("stop_reason")) stop = d.getString("stop_reason");
+                    if (use != null && e.optJSONObject("usage") != null) use.put("output_tokens", e.getJSONObject("usage").optLong("output_tokens"));
                 } else if (type.equals("message_stop")) done = true;
                 else if (type.equals("error")) throw new IOException(message(e));
             }
             if (!done) throw new IOException("The connection dropped mid-answer.");
+            count(use);
             for (Map.Entry<Integer, JSONObject> en : blocks.entrySet()) {
                 JSONObject b = en.getValue();
                 String s = buffers.get(en.getKey()).toString(), t = b.optString("type");
@@ -214,7 +237,7 @@ public final class ChatClient {
 
     private Result run(String name, JSONObject args) throws IOException {
         if (cancelled) throw new InterruptedIOException("cancelled");
-        acted = true;
+        acted = true; used[7]++;
         Result r = tools == null ? new Result("Not available.", null) : tools.run(name, args == null ? new JSONObject() : args);
         if (cancelled) throw new InterruptedIOException("cancelled");
         return r;
@@ -289,8 +312,7 @@ public final class ChatClient {
                     add(e.getString("delta"), answer, l);
                 else if (type.equals("response.web_search_call.in_progress")) l.onSearch();
                 else if (type.equals("response.output_item.done")) items.put(e.getJSONObject("item"));
-                else if (type.equals("response.completed")) return items;
-                else if (type.equals("response.incomplete")) return new JSONArray();
+                else if (type.equals("response.completed") || type.equals("response.incomplete")) { JSONObject r = e.optJSONObject("response"); count(r == null ? null : r.optJSONObject("usage")); return type.equals("response.completed") ? items : new JSONArray(); }
                 else if (type.equals("response.failed")) throw new IOException(message(e.getJSONObject("response")));
                 else if (type.equals("error")) throw new IOException(message(e));
             }
@@ -309,10 +331,13 @@ public final class ChatClient {
         for (int i = 0; i < specs.length(); i++) ts.put(new JSONObject().put("type", "function").put("function", specs.get(i)));
         for (int round = 0; round < MAX_STEPS; round++) {
             JSONObject body = new JSONObject().put("model", model).put("messages", sent).put("stream", true);
+            if (!noCount) body.put("stream_options", new JSONObject().put("include_usage", true));
             if (ts.length() > 0) body.put("tools", ts);
             List<JSONObject> calls = new ArrayList<>();
             int from = answer.length();
-            String finish = chatRound(key, body, calls, answer, l);
+            String finish;
+            try { finish = chatRound(key, body, calls, answer, l); }
+            catch (ApiException e) { if (noCount || !String.valueOf(e.getMessage()).matches("(?is).*(stream_options|include_usage).*")) throw e; noCount = true; body.remove("stream_options"); finish = chatRound(key, body, calls, answer, l); } // some local servers can't count
             if (calls.isEmpty()) return finish;
             JSONArray list = new JSONArray(), pictures = new JSONArray();
             for (JSONObject call : calls) list.put(call);
@@ -333,16 +358,18 @@ public final class ChatClient {
         return "steps";
     }
 
+    private boolean noCount;
     private String chatRound(String key, JSONObject body, List<JSONObject> calls, StringBuilder answer, Listener l)
             throws IOException, JSONException {
         HttpURLConnection c = open(key, "/chat/completions", json(body), JSON);
         try {
             BufferedReader in = reader(c);
             Map<Integer, JSONObject> open = new HashMap<>();
-            String data, finish = null;
+            String data, finish = null; JSONObject use = null;
             while ((data = next(in)) != null) {
-                if (data.equals("[DONE]")) return finish == null ? "end" : finish;
+                if (data.equals("[DONE]")) { count(use); return finish == null ? "end" : finish; }
                 JSONObject e = new JSONObject(data);
+                if (e.optJSONObject("usage") != null) use = e.getJSONObject("usage");
                 if (e.has("error") && !e.isNull("error")) throw new IOException(message(e));
                 JSONArray choices = e.optJSONArray("choices");
                 if (choices == null || choices.length() == 0) continue;
@@ -354,6 +381,7 @@ public final class ChatClient {
                     finish = ch.getString("finish_reason").equals("content_filter") ? "refusal" : "end";
             }
             if (finish == null) throw new IOException("The connection dropped mid-answer.");
+            count(use);
             return finish;
         } finally { close(c); }
     }
