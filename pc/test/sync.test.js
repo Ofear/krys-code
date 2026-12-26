@@ -3,6 +3,7 @@
 const test = require('node:test'), assert = require('node:assert'), path = require('node:path'), { spawn, execSync } = require('node:child_process'), readline = require('node:readline');
 const { Mind } = require('../src/mind'), { Sync, Google } = require('../src/sync'), mock = require('./gist-mock');
 const J = ['../../android', '../../krys-code/android'].map(d => path.join(__dirname, d)).find(d => require('node:fs').existsSync(d)), CP = '/usr/share/java/com.android.json.jar', PASS = 'correct horse battery staple';
+if (!require('node:fs').existsSync(CP)) { console.log('# skipped: no JSON library for the phone code on this machine'); process.exit(0); }
 execSync(`mkdir -p /tmp/ksync && javac -nowarn -cp ${CP} -d /tmp/ksync ${['Mind', 'Sync', 'History', 'Links', 'Guard', 'Permits', 'Reach', 'Seen', 'ScreenNote'].map(c => `${J}/app/src/main/java/dev/ofir/companion/${c}.java`).join(' ')} ${__dirname}/stub/WebSocket.java ${J}/test/SyncCli.java`, { stdio: ['ignore', 'ignore', 'inherit'] });
 const phone = url => { const p = spawn('java', ['-cp', `/tmp/ksync:${CP}`, 'dev.ofir.companion.SyncCli', url], { stdio: ['pipe', 'pipe', 'pipe'] }), q = [], codes = []; p.stderr.on('data', d => { const m = /CODE (.+)/.exec(d); if (m) codes.shift()?.(m[1].trim()); }); readline.createInterface({ input: p.stdout }).on('line', l => q.shift()(JSON.parse(l)));
   const f = (...a) => new Promise((ok, no) => { q.push(x => x.e !== undefined ? no(new Error(x.e)) : ok(x.r)); p.stdin.write(JSON.stringify(a) + '\n'); }); f.stop = () => p.kill(); f.code = () => new Promise(r => codes.push(r)); return f; };
@@ -112,7 +113,7 @@ test('the phone knows names and permissions by the same rules', async () => {
 test('what was on the screens is found on every device, and erased on every device', async () => {
   const { Seen } = require('../src/seen'), fs = require('node:fs'), g = await mock.google(), P = phone(g.url), m = new Mind(), box = { encryptString: s => Buffer.from(s), decryptString: b => b.toString() };
   try {
-    const a = new Seen({ dir: fs.mkdtempSync('/tmp/sn-'), safe: box, me: 'pc1', name: 'PC', cuts: () => m.items('cut') }), TOKEN = JSON.stringify({ client: 'cid', secret: 'sec', refresh: 'refresh-1' });
+    const a = new Seen({ dir: fs.mkdtempSync(require('node:os').tmpdir() + '/sn-'), safe: box, me: 'pc1', name: 'PC', cuts: () => m.items('cut') }), TOKEN = JSON.stringify({ client: 'cid', secret: 'sec', refresh: 'refresh-1' });
     let s; try { s = new Sync(await Sync.connect(TOKEN, PASS, m, g.url), g.url); } catch (e) { const t = await Google.signIn({ client: 'cid', secret: 'sec' }, u => fetch(u).then(r => r.text()), { base: g.url }); s = new Sync(await Sync.connect(t, PASS, m, g.url), g.url); }
     await P('connectGoogle', PASS); await P('seen'); a.add({ app: 'Chrome', title: 'Mail', text: 'Invoice from Galil Water\nThe invoice number is 20417' }); await P('sadd', 'Notes', '', 'הפגישה עם דנה נקבעה ליום שלישי בשעה עשר');
     await s.screens(a, true); await P('ssync', true); await s.screens(a, true);
@@ -121,6 +122,6 @@ test('what was on the screens is found on every device, and erased on every devi
     m.keep('cut', { from: 0, to: Date.now() }); a.tidy(); await s.run(m); await P('run'); await s.screens(a, true); await P('ssync', true); await s.screens(a, true);
     assert.equal(a.search(['invoice']).length + a.search(['פגישה']).length, 0); assert.equal((await P('sfind', 'invoice')).length + (await P('sfind', 'פגישה')).length, 0); assert.equal((await s.at.files('krys-seen-')).length, 0, 'and nothing is left in the Drive');
     // a device with it off shares nothing of its own
-    const b = new Seen({ dir: fs.mkdtempSync('/tmp/sn-'), safe: box, me: 'pc2', name: 'Laptop', cuts: () => [] }); b.add({ app: 'A', title: 'x', text: 'something that was on the laptop screen' }); await s.screens(b, false); assert.equal((await s.at.files('krys-seen-')).length, 0);
+    const b = new Seen({ dir: fs.mkdtempSync(require('node:os').tmpdir() + '/sn-'), safe: box, me: 'pc2', name: 'Laptop', cuts: () => [] }); b.add({ app: 'A', title: 'x', text: 'something that was on the laptop screen' }); await s.screens(b, false); assert.equal((await s.at.files('krys-seen-')).length, 0);
   } finally { P.stop(); g.close(); }
 });

@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), { Seen, safe, barred } = require('../src/seen');
-const box = { encryptString: s => Buffer.from(s).map(b => b ^ 90), decryptString: b => Buffer.from(b).map(b => b ^ 90).toString() }, make = o => { const s = new Seen({ dir: fs.mkdtempSync('/tmp/seen-'), safe: box, me: 'a1', name: 'PC', now: () => s.t, ...o }); s.t = Date.parse('2026-12-20T10:00:00Z'); return s; };
+const box = { encryptString: s => Buffer.from(s).map(b => b ^ 90), decryptString: b => Buffer.from(b).map(b => b ^ 90).toString() }, make = o => { const s = new Seen({ dir: fs.mkdtempSync(require('node:os').tmpdir() + '/seen-'), safe: box, me: 'a1', name: 'PC', now: () => s.t, ...o }); s.t = Date.parse('2026-12-20T10:00:00Z'); return s; };
 test('secrets are never kept', () => {
   const t = safe('Your order is on its way\nCard 4580 1234 5678 9012\nVerification code\n482913\nPassword: hunter22\nThe meeting is at ten\nkey sk-proj-abcdef1234567890\nסיסמה: 1234\nhttps://example.com/a/very/long/path/that/goes/on/and/on/for/ever');
   assert.match(t, /order is on/); assert.match(t, /meeting is at ten/); assert.match(t, /example\.com/); assert.doesNotMatch(t, /4580|482913|hunter|sk-proj|1234/);
