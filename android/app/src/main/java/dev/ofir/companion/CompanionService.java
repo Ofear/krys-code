@@ -49,10 +49,13 @@ public final class CompanionService extends Service implements RecognitionListen
     private Brain brain;
     private final Runnable hideCard = new Runnable() { public void run() { hideCard(); } };
 
-    static void start(Context c) {
-        Intent i = new Intent(c, CompanionService.class);
-        try { Context.class.getMethod("startForegroundService", Intent.class).invoke(c, i); }
-        catch (Exception e) { c.startService(i); }
+    static final String BOOT = "BOOT", MIC = "MIC";
+    /** Started by the phone and not by a person: no microphone yet. */
+    private boolean noMic; private Runnable forMic;
+    static void start(Context c) { start(c, null); }
+    static void start(Context c, String action) {
+        Intent i = new Intent(c, CompanionService.class).setAction(action);
+        c.startForegroundService(i);
     }
 
     @Override public IBinder onBind(Intent i) { return null; }
@@ -83,7 +86,9 @@ public final class CompanionService extends Service implements RecognitionListen
     }
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
+        if (i != null && BOOT.equals(i.getAction())) { noMic = true; return START_NOT_STICKY; }
         if (figure != null) foreground();
+        if (i != null && MIC.equals(i.getAction())) { noMic = false; Runnable r = forMic; forMic = null; if (r != null) main.postDelayed(r, 300); return START_NOT_STICKY; }
         if (BuildConfig.DEBUG && i != null && "ASK".equals(i.getAction()) && figure != null) { ask(i.getStringExtra("q")); return START_NOT_STICKY; } // for the emulator tests
         if (BuildConfig.DEBUG && i != null && "LIVE".equals(i.getAction()) && figure != null) { liveUrl = i.getStringExtra("url"); quietSeconds = 8; tap(); return START_NOT_STICKY; }
         if (BuildConfig.DEBUG && i != null && "BREAK".equals(i.getAction()) && figure != null) { figure.asBefore = i.getBooleanExtra("before", false); figure.breaking = String.valueOf(i.getStringExtra("how")); return START_NOT_STICKY; }
@@ -104,7 +109,7 @@ public final class CompanionService extends Service implements RecognitionListen
     private void foreground() {
         boolean mic = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED;
         int type = (Build.VERSION.SDK_INT >= 34 ? android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE : 0) | (mic && Build.VERSION.SDK_INT >= 30 ? android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : 0);
-        if (Build.VERSION.SDK_INT >= 30 && type != 0) try { startForeground(1, notification(), type); return; } catch (SecurityException e) { /* the microphone can't be used from here yet */ }
+        if (Build.VERSION.SDK_INT >= 30 && type != 0) try { startForeground(1, notification(), type); return; } catch (SecurityException | IllegalStateException e) { /* the microphone can't be used from here yet */ }
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, notification(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); else startForeground(1, notification());
     }
 
@@ -787,6 +792,7 @@ public final class CompanionService extends Service implements RecognitionListen
     }
     /** A question is open and the user wants to answer it aloud. The work behind it waits. */
     private void hearAnswer() {
+        if (noMic) { withMic(new Runnable() { public void run() { noMic = false; if (asking) hearAnswer(); } }); return; }
         final String key = prefs.hasKey(Provider.ALL[1]) ? prefs.key(Provider.ALL[1]) : null, q = caption.getText().toString();
         if (key == null) { show(q, true); return; }
         if (recorder != null) { recorder.finish(); return; }
@@ -809,14 +815,21 @@ public final class CompanionService extends Service implements RecognitionListen
         recorder.start();
     }
 
+    /** Runs it once the microphone may be used. */
+    private void withMic(final Runnable go) {
+        if (!noMic || checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) { go.run(); return; }
+        forMic = go;
+        try { startActivity(new Intent(this, MicActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION)); } catch (RuntimeException e) { /* below */ }
+        main.postDelayed(new Runnable() { public void run() { if (forMic == go) { forMic = null; go.run(); } } }, 2500);
+    }
     private void tap() {
         if (asking && talk == null) { hearAnswer(); return; }
         if (ScreenService.lesson != null) { taught(showing); return; }
         if (talk != null) { stopAll(); show("Talk to you later.", false); main.postDelayed(hideCard, 4000); }
         else if (state == Figure.LISTENING) { if (recorder != null) recorder.finish(); else if (recognizer != null) recognizer.stopListening(); }
         else if (state == Figure.THINKING || state == Figure.SPEAKING) stopAll();
-        else if (prefs.liveTalk() && System.currentTimeMillis() > liveOff) goLive();
-        else listen();
+        else if (prefs.liveTalk() && System.currentTimeMillis() > liveOff) withMic(new Runnable() { public void run() { goLive(); } });
+        else withMic(new Runnable() { public void run() { listen(); } });
     }
 
     // ---- live conversation: both sides can talk at once ----

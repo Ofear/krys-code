@@ -19,7 +19,7 @@ setImmediate(() => watchHangs());
 // A slip in one place must not put an error box on the screen and leave the rest half alive.
 process.on('uncaughtException', e => { console.error(e); try { note('error: ' + (e.stack || e.message)); stopWork(); fail('Something went wrong in Krys. Try again; if it comes back, tell Ofir: ' + String(e.message).slice(0, 120)); } catch { /* too early to show anything */ } });
 const { Store } = require('./store'), { PROVIDERS, checkBase, byId } = require('./providers'), { Chat, openai } = require('./chat');
-const { RealtimeVoice } = require('./realtime'), { Sentences, clean, isHebrew } = require('./speech'), { DeskDive } = require('./deskdive'), { Tools } = require('./tools'), { Brain } = require('./brain'), { Google, loopback } = require('./sync'), { Portal } = require('./portal'), { Seen, barred } = require('./seen'), ocr = require('./ocr'), { Ahead } = require('./ahead'), { DesktopKey } = require('./shortcut'), { LiveTalk, yesNo } = require('./live'), { words } = require('./history'), permit = require('./permit'), { Permits } = permit, { Reach } = require('./reach'), life = require('./life'), { Keeper, Judge } = require('./keeper'), { Receipts } = require('./receipts'), system_ = require('./system'), { check, find } = require('./check'), { Mcp, parseConfig } = require('./mcp'), { Door, Agent } = require('./a2a'), attached = require('./files'), { Improver } = require('./improve'), { Proofs } = require('./proof');
+const { RealtimeVoice } = require('./realtime'), { Sentences, clean, isHebrew } = require('./speech'), { DeskDive } = require('./deskdive'), { Tools } = require('./tools'), { Brain } = require('./brain'), { Google, loopback } = require('./sync'), { Portal } = require('./portal'), { Seen, barred } = require('./seen'), ocr = require('./ocr'), { Ahead } = require('./ahead'), { Startup } = require('./startup'), { DesktopKey } = require('./shortcut'), { LiveTalk, yesNo } = require('./live'), { words } = require('./history'), permit = require('./permit'), { Permits } = permit, { Reach } = require('./reach'), life = require('./life'), { Keeper, Judge } = require('./keeper'), { Receipts } = require('./receipts'), system_ = require('./system'), { check, find } = require('./check'), { Mcp, parseConfig } = require('./mcp'), { Door, Agent } = require('./a2a'), attached = require('./files'), { Improver } = require('./improve'), { Proofs } = require('./proof');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal');
 // carries settings over from when the app was called Companion
@@ -525,10 +525,10 @@ ipcMain.on('send', (e, n, ...a) => { if (Object.hasOwn(on, n)) on[n](...a); });
 function view() {
   const p = store.provider();
   return { platform: 'desktop', mind: brain.view(), version: app.getVersion(), running: !hidden, provider: p.id, providers: PROVIDERS.map(q => ({ id: q.id, name: q.name, search: q.search, custom: !!q.custom, keyHint: q.keyHint, hasKey: store.hasKey(q.id), model: store.model(q), base: store.base(q), ready: !store.missing(q) })),
-    seenUse: store.get('seenUse'), notice: store.get('notice'), early: store.get('early'), drift: store.get('drift'),
+    startup: startup ? startup.on() : store.get('startup'), seenUse: store.get('seenUse'), notice: store.get('notice'), early: store.get('early'), drift: store.get('drift'),
     seen: store.get('seen'), seenPics: store.get('seenPics'), seenNot: store.get('seenNot'), seenDays: store.get('seenDays'), seenWhy: seenWhy(), seenAt: seen?.view(),
     voices: store.voices(), voice: store.voice(), liveVoices: store.liveVoices(), liveVoice: store.liveVoice(), hands: portal || !!divePath(), portal, checked: store.get('checked'), shortcutOk, wayland, os: process.platform,
-    ...Object.fromEntries(['about', 'gender', 'style', 'size', 'captions', 'speak', 'follow', 'talk', 'search', 'actions', 'control', 'ask', 'shortcut', 'startup', 'cli', 'learn', 'door', 'doorLan', 'doorKnows', 'helper', 'night', 'guess', 'reach', 'improve', 'proof'].map(k => [k, store.get(k)])),
+    ...Object.fromEntries(['about', 'gender', 'style', 'size', 'captions', 'speak', 'follow', 'talk', 'search', 'actions', 'control', 'ask', 'shortcut', 'cli', 'learn', 'door', 'doorLan', 'doorKnows', 'helper', 'night', 'guess', 'reach', 'improve', 'proof'].map(k => [k, store.get(k)])),
     servers: mcp.view(), agents: agents.map(a => ({ name: a.name, url: a.url, about: a.about, ask: a.ask || 'ask' })), doorUrl: door?.url || '', doorError, joining, update, permits: permits.list(), devices: reach?.devices.map(d => ({ id: d.id, name: d.name, t: d.t })) || [], myName: reach?.me.name || '', mac, macNeeds: macNeeds(),
     life: Object.fromEntries(['promise', 'watch', 'night', 'routine', 'decision', 'idea', 'slip', 'goal', 'aim', 'hint', 'risk'].map(k => [k, brain.mind.items(k).sort((a, b) => k === 'promise' ? (a.due || 9e15) - (b.due || 9e15) : b.at - a.at).slice(0, 60)])), receipts: (receipts?.view() || []).map(r => ({ ...r, proof: !!r.run && proofs.has(r.run) })), judged: judge?.view() || [], news: (store.d.news || []).slice(-15).reverse() };
 }
@@ -652,7 +652,7 @@ const calls = {
     if (k === 'captions' && !captionsOn()) hideCaption();
     if (k === 'shortcut') bind(); if (k === 'reach') reach.look().then(push, () => {});
     if (k === 'door' || k === 'doorLan') openDoor(); if (k === 'helper') helper(!!v);
-    if (k === 'startup') startWithSystem(!!v);
+    if (k === 'startup' && !startup.set(!!v)) throw new Error(mac ? 'macOS did not allow it. Add Krys under System Settings, General, Login Items.' : 'The system did not take it.');
     return view();
   },
   setKey(id, key) { store.setKey(id, String(key).trim()); brain.pull(); return view(); },
@@ -764,13 +764,12 @@ function menu() {
   tray?.setContextMenu(m);
   return m;
 }
-/** Electron can do this on Windows only; Linux desktops read a file. */
-function startWithSystem(on) {
-  if (!linux) return app.setLoginItemSettings({ openAtLogin: on });
-  const f = path.join(app.getPath('appData'), 'autostart', 'krys.desktop');
-  if (!on) return fs.rmSync(f, { force: true });
-  fs.mkdirSync(path.dirname(f), { recursive: true });
-  fs.writeFileSync(f, `[Desktop Entry]\nType=Application\nName=Krys\nComment=Your companion\nExec="${(process.env.APPIMAGE || process.execPath).replace(/(["\\`$])/g, '\\$1')}"\nX-GNOME-Autostart-enabled=true\n`);
+let startup = null;
+/** Started by the system: nothing opens by itself. The keychain may still be locked for a moment, so keys that could not be read are tried again. */
+function openStartup() {
+  startup = new Startup({ app, store, exe: process.env.APPIMAGE || process.execPath, installed: () => (test ? !!process.env.COMPANION_STARTUP : app.isPackaged) && (!mac || app.isInApplicationsFolder()) });
+  try { startup.begin(); } catch (e) { note('start with the system: ' + e.message); }
+  if (startup.quiet()) { let n = 0; const t = setInterval(() => { if (Object.keys(store.d.aside || {}).length) { store.dropUnreadableKeys(); push(); } if (++n > 30 || !Object.keys(store.d.aside || {}).length) clearInterval(t); }, 10000); }
 }
 let desktopKey = null, lastPress = 0;
 const press = () => { const n = Date.now(); if (n - lastPress > 350) tap(); lastPress = n; }; // holding the key repeats it
@@ -783,7 +782,7 @@ async function bind() {
   try { shortcutOk = globalShortcut.register(store.get('shortcut'), press) && !wayland; } catch { shortcutOk = false; }
   push();
 }
-app.on('second-instance', (e, argv) => { if (argv.includes('--ask')) tap(); else if (argv.includes('--type')) type(); else openSettings(); });
+app.on('second-instance', (e, argv) => { if (argv.includes('--ask')) tap(); else if (argv.includes('--type')) type(); else if (!argv.includes('--startup')) openSettings(); });
 app.on('window-all-closed', () => {}); app.on('activate', () => openSettings());
 app.on('before-quit', () => { quitting = true; mcp.close(); door?.close(); stopWork(); timers.forEach(clearTimeout); });
 
@@ -792,7 +791,7 @@ app.whenReady().then(() => {
   store = new Store(app.getPath('userData'), test ? { isEncryptionAvailable: () => true, encryptString: s => Buffer.from(s), decryptString: b => b.toString() } : safeStorage);
   store.dropUnreadableKeys();
   brain = new Brain({ file: path.join(app.getPath('userData'), 'mind'), store, device: mac ? 'Mac' : process.platform === 'win32' ? 'Windows PC' : 'Linux PC', base: test ? process.env.COMPANION_TEST_GIST || 'http://127.0.0.1:9' : undefined, onChange: push });
-  brain.pull(); setInterval(() => brain.pull(), 60000); setInterval(meetDevices, test ? 200 : 10000); loadConnections(); openDoor(); watchUpdates(); openReach(); openSelf(); openSeen();
+  brain.pull(); setInterval(() => brain.pull(), 60000); setInterval(meetDevices, test ? 200 : 10000); loadConnections(); openDoor(); watchUpdates(); openReach(); openSelf(); openSeen(); openStartup();
   if (process.platform === 'win32' && divePath()) setTimeout(() => execFile(divePath(), ['--version'], { windowsHide: true }, () => {}), 4000); // Windows inspects a new program at its first start; better now than during a request
   session.defaultSession.setPermissionRequestHandler((wc, perm, done) => done(perm === 'media' && wc === crystal?.webContents)); if (mac && !test) require('electron').systemPreferences.askForMediaAccess('microphone').catch(() => {});
   session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media' && wc === crystal?.webContents);
@@ -803,7 +802,7 @@ app.whenReady().then(() => {
   screen.on('display-metrics-changed', () => { const b = crystal.getBounds(); place(b.x, b.y); });
   try { tray = new Tray(nativeImage.createFromPath(path.join(UI, 'icon.png')).resize({ width: mac ? 18 : 22 })); tray.setToolTip('Krys'); tray.on('click', tap); } catch { /* some desktops have no tray */ }
   menu(); bind();
-  if (store.missing(store.provider()) || process.argv.includes('--settings')) openSettings();
+  if (store.missing(store.provider()) && !startup.quiet() || process.argv.includes('--settings')) openSettings();
 });
 if (test) global.companion = { ahead: () => ahead, seen: () => seen, glance, seenWhy, better: () => better, proof: () => lastProof, proofs: () => proofs, ask_: q => confirm(q, turn), viewer: () => view_, trusted: () => onOwn(), tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, judge: () => judge, quietly, teach, ask: q => ask(q), calls, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, type, hide: () => hideCaption(), files: () => files, take: l => take(l), set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
 }

@@ -63,6 +63,7 @@ function look() {
   const r = el('input', { type: 'range', min, max, value: S.size, ariaLabel: 'Crystal size', style: at(S.size), oninput: () => { drag = +r.value; live(drag); }, onchange: () => { clearTimeout(last); drag = null; set('size', +r.value); } });
   return [group('Size', S.running ? 'Shown at its real size. The one on your screen changes too.' : 'Shown at its real size.', r),
     group('On screen', null, toggle('captions', 'Show the text window', S.speak ? 'When off, answers are only spoken' : 'Stays on while answers are not read aloud'),
+      phone() && toggle('startup', 'Start with the phone', /xiaomi|redmi|poco|oppo|realme|oneplus|vivo|huawei|honor/i.test(S.maker || '') ? 'The crystal is there after a restart. This phone may also need Autostart allowed for Krys in its own settings' : 'The crystal is there after a restart'),
       phone() && lab('While a video plays'), phone() && picks([[2, 'Hide'], [1, 'Shrink to a spark'], [0, 'Stay']], S.video, v => set('video', v)))];
 }
 const size = v => document.documentElement.style.setProperty('--size', v + 'px');
@@ -132,7 +133,7 @@ function shortcut() {
   return group(null, null, lab('Keyboard shortcut'), picks([['Control+Alt+Space', 'Ctrl Alt Space'], ['Control+Shift+Space', 'Ctrl Shift Space'], ['F9', 'F9'], ...(['Control+Alt+Space', 'Control+Shift+Space', 'F9'].includes(S.shortcut) ? [] : [[S.shortcut, keyName(S.shortcut)]])], S.shortcut, v => set('shortcut', v)),
     button('Use other keys', e => recordKeys(e.currentTarget)),
     !S.shortcutOk && row('This shortcut is not active', S.wayland ? 'Your desktop would not take it. Add a shortcut in its keyboard settings that runs Krys with --ask' : 'Another app may be using it. Pick a different one'),
-    S.os === 'win32' && toggle('startup', 'Start with Windows'));
+    toggle('startup', S.os === 'win32' ? 'Start with Windows' : 'Start when I log in', 'Krys is then there from the beginning. No window opens'));
 }
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); return !t ? 'Not yet' : m < 1 ? 'Just now' : m < 60 ? `${m} min ago` : new Date(t).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }); };
 const busy = async (b, t, f) => { b.disabled = true; b.textContent = t; try { S = (await f()) || S; } catch { /* shown */ } render(); };
