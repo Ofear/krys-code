@@ -1,38 +1,20 @@
 name: release
+# Publishes the very files that passed their tests in the newest "build" run. Nothing is built again.
 on:
   push: { branches: [main], paths: ['release/**'] }
-permissions: { contents: write }
+permissions: { contents: write, actions: read }
 jobs:
-  build:
-    strategy: { fail-fast: true, matrix: { os: [windows-latest, ubuntu-latest] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    env: { KRYS_GOOGLE: "${{ secrets.KRYS_GOOGLE }}" }
-    steps:
-      - uses: actions/checkout@v4
-      - shell: bash
-        run: '[ -n "$KRYS_GOOGLE" ] || { echo "::error::The secret KRYS_GOOGLE is missing."; exit 1; }'
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - shell: bash
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: bash ci/pc.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.os }}
-          retention-days: 1
-          if-no-files-found: error
-          path: |
-            pc/dist/Krys-*
-            pc/dist/latest*.yml
   publish:
-    needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env: { GH_TOKEN: "${{ github.token }}" }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { path: files, merge-multiple: true }
       - run: |
-          V=v$(node -p "require('./pc/package.json').version"); cp release/Krys.apk files/; ls -la files
-          gh release create "$V" files/* -R "$GITHUB_REPOSITORY" --title "Krys ${V#v}" --notes-file ci/notes.md
+          set -e; R="$GITHUB_REPOSITORY"; V=$(node -p "require('./pc/package.json').version")
+          ID=$(gh run list -R "$R" -w build -L 1 --json databaseId -q '.[0].databaseId'); gh api "repos/$R/actions/runs/$ID/jobs?per_page=50" -q '.jobs[] | "\(.name) \(.conclusion)"' | tee jobs.txt
+          for J in windows linux; do grep -qx "$J success" jobs.txt || { echo "::error::$J did not pass, so nothing is published."; exit 1; }; done
+          mkdir files; for J in windows linux mac; do if grep -qx "$J success" jobs.txt; then gh run download "$ID" -R "$R" -n "$J" -D "got-$J"; find "got-$J" -type f -exec cp {} files/ \; ; fi; done
+          grep -hx "version: $V" files/latest.yml files/latest-linux.yml | wc -l | grep -qx 2 || { echo "::error::The tested files are not version $V."; exit 1; }
+          cp release/Krys.apk files/; rm -f files/builder-debug.yml; ls -la files
+          gh release create "v$V" files/* -R "$R" --title "Krys $V" --notes-file ci/notes.md
