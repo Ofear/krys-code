@@ -370,6 +370,7 @@ final class PhoneTools implements ChatClient.Tools {
         if (name.equals("read_attachment") && !files.isEmpty()) { host.status("Reading the file…"); return Files.more(files, a); }
         if (!actions && !quiet) return say("That is switched off in the settings.");
         if (name.equals("show_user")) return show(a);
+        if (name.equals("always_allow") && !standing) return say("That can only be allowed on this phone itself. Tell the user so.");
         if (name.equals("always_allow") && a.optString("action").equals("everything")) {
             if (!Permits.standing(words) && !Permits.grant(words)) return say("The user has to say that in their own words, such as \"work on your own from now on\".");
             own = true;

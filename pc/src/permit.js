@@ -50,4 +50,7 @@ const GRANT = /\bjust do it\b|\bdo (?:it|this|that|them|everything|things|all of
 const grant = t => { t = String(t || '').replace(/[’‘]/g, "'"); return !REFUSE.test(t) && !/\?\s*$/.test(t) && (GRANT.test(t) || GRANT_HE.test(t)); };
 /** Tools that reach other people. These go only when the user asked for a message, even when Krys works on its own. */
 const SENDISH = W('send|reply|respond|post|message|email|mail|comment|forward|notify|dm').source, reaches = tool => new RegExp(SENDISH, 'iu').test(tool.name.replace(/[_-]/g, ' ') + ' ' + (tool.title || ''));
-module.exports = { grant, reaches, Permits, step, command, service, CONTROL, standing, asked, KINDS };
+/** What a request from another device may lean on here. Its task was written by that device's AI, so it can neither use nor change a standing permission, nor hand over decisions; only this device's own setting does that.
+ *  words: what the user really said there, never the task itself. */
+const forwarded = (far, ask) => ({ permits: null, own: ask === 'own', words: String(far.said || '') });
+module.exports = { forwarded, grant, reaches, Permits, step, command, service, CONTROL, standing, asked, KINDS };
