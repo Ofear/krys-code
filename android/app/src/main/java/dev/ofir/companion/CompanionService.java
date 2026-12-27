@@ -322,7 +322,8 @@ public final class CompanionService extends Service implements RecognitionListen
         b.setContentDescription(name);
         b.setScaleType(ImageView.ScaleType.CENTER);
         b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { r.run(); } });
-        row.addView(b, new LinearLayout.LayoutParams((int) (38 * dp), (int) (48 * dp)));
+        int width = screen().x < 360 * dp ? 33 : 38; // on a small phone the name of the AI needs the room
+        row.addView(b, new LinearLayout.LayoutParams((int) (width * dp), (int) (48 * dp)));
         return b;
     }
 
