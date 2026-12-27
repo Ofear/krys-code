@@ -484,7 +484,7 @@ async function ask(q, from, via, far) {
     openLink: u => shell.openExternal(u), clipboard: () => clipboard.readText(), copy: t => clipboard.writeText(t),
   } });
   brain.mind.heardName(far ? '' : q); const with_ = tools.files; for (const f of with_) f.fresh = false; const given = await attached.told(with_); if (mine !== turn) return;
-  if (from || with_.length) tools.sawScreen = true; // its words count as something read, not as the user's
+  if (from || far || with_.length) tools.sawScreen = true; // an agent's, a device's, or a file's words count as read, not as the user's own
   try {
     const full = await chat.ask({ what: far ? 'far' : from ? 'agent' : 'ask', known: memoryPart().length, key, model: store.model(p), system: systemPrompt(!!dive) + (far ? ` This request comes from the user, who is at their ${far.from} and can't see this screen. Do it here on this computer, then report the outcome in a sentence or two. Don't use speech or ask them to look.` : ''), search: store.get('search'), question: from ? `${from}, another AI agent, asked for this and the user agreed to exactly this: ${q}` : q + given.text, images: given.images, tools, signal,
       onText: here(d => { shown += d; show(clean(shown)); say(cut.push(d)); }), onSearch: here(() => { if (!shown) show('Looking that up…'); }) });

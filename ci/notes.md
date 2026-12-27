@@ -1,8 +1,8 @@
-- **Windows:** `Krys-Setup.exe`
-- **Mac:** `Krys-mac-arm64.dmg` for Apple chips (M1 and later), `Krys-mac-x64.dmg` for Intel
-- **Android:** `Krys.apk`
-- **Ubuntu, Debian:** the `.deb`. **Other Linux:** the `.AppImage`
+Krys 4.9.0
 
-On Windows, Linux and Android, Krys updates itself after this. Windows may say it doesn't know the publisher: choose "More info", then "Run anyway".
+Security hardening for how your devices trust each other:
+- A request sent from one of your devices can no longer spend another device's standing "always allow" permissions. Each device still asks the first time, as before.
+- A forwarded request can no longer switch the receiving device into working on its own.
+- Requests forwarded between devices are now treated like text read off a screen: Krys asks before saving a memory or opening a link.
 
-On a Mac, drag Krys to Applications and open it. macOS will say it can't check it: press Done, then open System Settings, Privacy & Security, and choose "Open Anyway". It asks for this once per version, and new versions are downloaded from here.
+Everything from 4.8.0 (one version number across phone and computers, the About page, usage, startup, watch-a-device, and screen-memory honesty) is included.

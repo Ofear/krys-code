@@ -51,6 +51,7 @@ final class PhoneTools implements ChatClient.Tools {
     /** What the user attached. Its words count as something read, not as the user's. */
     List<Files.Item> files = new ArrayList<>();
     void attach(List<Files.Item> l) { files = l; if (!l.isEmpty()) sawScreen = true; }
+    void fromAfar() { sawScreen = true; } // a device's forwarded words could be steering the model, like a screen read
     private boolean sawScreen; // after reading a screen, its text could be steering the model
 
     private String seen = ""; // the screen as the model last knew it

@@ -1222,8 +1222,9 @@ public final class CompanionService extends Service implements RecognitionListen
         final String model = prefs.model(provider);
         final PhoneTools tools = new PhoneTools(this, prefs.actions(), host(mine, far, q));
         tools.standing = true;
-        tools.own = far == null ? onOwn() : prefs.on("own", true) || Permits.grant(far.said());
+        tools.own = far == null ? onOwn() : prefs.on("own", true); // a device's forwarded words must not grant autonomy; only this phone's own setting does
         tools.words = far == null ? q : far.said() + "\n" + q;
+        if (far != null) tools.fromAfar();
         if (far == null && reach != null && prefs.actions()) { List<String> n = new ArrayList<>(); for (Reach.Device d : reach.devices) n.add(d.name); tools.devices = n.toArray(new String[0]); }
         final boolean search = provider.search && prefs.on("search", true);
         final ChatClient c = new ChatClient(provider, base);
