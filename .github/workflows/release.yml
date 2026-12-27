@@ -10,10 +10,16 @@ jobs:
     env: { GH_TOKEN: "${{ github.token }}" }
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - run: |
           set -e; R="$GITHUB_REPOSITORY"; V=$(node -p "require('./pc/package.json').version")
           ID=$(gh run list -R "$R" -w build -L 1 --json databaseId -q '.[0].databaseId'); gh api "repos/$R/actions/runs/$ID/jobs?per_page=50" -q '.jobs[] | "\(.name) \(.conclusion)"' | tee jobs.txt
-          for J in windows linux; do grep -qx "$J success" jobs.txt || { echo "::error::$J did not pass, so nothing is published."; exit 1; }; done
+          for J in windows linux "phone (30)" "phone (36)"; do grep -qx "$J success" jobs.txt || { echo "::error::$J did not pass, so nothing is published."; exit 1; }; done
+          # The tested source must be the source on main now.
+          SHA=$(gh api "repos/$R/actions/runs/$ID" -q .head_sha); mkdir tested
+          if git cat-file -e "$SHA:inbox/source.tgz" 2>/dev/null; then git show "$SHA:inbox/source.tgz" | tar xz -C tested; else git archive "$SHA" pc android ci | tar x -C tested; fi
+          for D in pc android ci; do diff -rq "tested/$D" "$D" || { echo "::error::The newest build did not test the $D that is on main."; exit 1; }; done
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1); "$AAPT" dump badging release/Krys.apk | grep -q "versionName='$V'" || { echo "::error::release/Krys.apk is not version $V."; exit 1; }
           mkdir files; for J in windows linux mac; do if grep -qx "$J success" jobs.txt; then gh run download "$ID" -R "$R" -n "$J" -D "got-$J"; find "got-$J" -type f -exec cp {} files/ \; ; fi; done
           grep -hx "version: $V" files/latest.yml files/latest-linux.yml | wc -l | grep -qx 2 || { echo "::error::The tested files are not version $V."; exit 1; }
           cp release/Krys.apk files/; rm -f files/builder-debug.yml; ls -la files
