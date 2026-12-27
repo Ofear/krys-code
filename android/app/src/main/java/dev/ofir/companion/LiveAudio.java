@@ -64,7 +64,8 @@ final class LiveAudio {
 
     void add(byte[] pcm) { if (pcm.length == 0) return; queued += pcm.length; queue.add(pcm); }
     /** The user cut in: speech that is waiting is dropped. */
-    void trim() { if (queued > RATE * 2) { queue.clear(); queued = 0; } }
+    void trim() { if (queued > RATE * 2) hush(); }
+    void hush() { queue.clear(); queued = 0; }
 
     private void play() {
         AudioTrack t = null;

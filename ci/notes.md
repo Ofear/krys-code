@@ -1,8 +1,6 @@
-Krys 4.9.0
+Krys 4.10.0
 
-Security hardening for how your devices trust each other:
-- A request sent from one of your devices can no longer use another device's "always allow" permissions, or add new ones. Those count only for what you ask on the device itself.
-- A forwarded request can no longer switch the receiving device into working on its own. If you left "work on its own" on there, which is how Krys starts out, everyday steps you asked for still go ahead without a question; turn it off under Abilities to be asked.
-- Requests forwarded between devices are now treated like text read off a screen: Krys asks before changing a memory or opening a link.
+- A mute button next to the answer, on the computer and the phone. Krys goes quiet at once, also in a live conversation, and keeps answering in text. The switch "Read answers aloud" in the settings is the same thing. If it was off, live conversations now start muted too.
+- Krys knows its own version. Ask "what's new?" and it tells you about this app, not about the AI model it thinks with.
 
-Everything from 4.8.0 (one version number across phone and computers, the About page, usage, startup, watch-a-device, and screen-memory honesty) is included.
+Everything from 4.9.0 is included.

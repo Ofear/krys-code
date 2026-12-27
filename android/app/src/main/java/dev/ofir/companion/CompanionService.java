@@ -306,6 +306,8 @@ public final class CompanionService extends Service implements RecognitionListen
         card.addView(always, new LinearLayout.LayoutParams(-1, -2));
         icon(head, R.drawable.ic_attach, "Attach files", new Runnable() { public void run() { attach(); } });
         icon(head, R.drawable.ic_mic, "Ask by voice", new Runnable() { public void run() { tap(); } });
+        muteBtn = icon(head, R.drawable.ic_sound, "Mute", new Runnable() { public void run() { prefs.sp.edit().putBoolean("speak", !prefs.on("speak", true)).apply(); } });
+        muteLook();
         icon(head, R.drawable.ic_keys, "Type", new Runnable() { public void run() { type(); } });
         icon(head, R.drawable.ic_new, "New chat", new Runnable() { public void run() { newChat(); } });
         icon(head, R.drawable.ic_close, "Close", new Runnable() { public void run() { stopAll(); hideCard(); } });
@@ -314,13 +316,37 @@ public final class CompanionService extends Service implements RecognitionListen
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
     }
 
-    private void icon(LinearLayout row, int picture, String name, final Runnable r) {
+    private ImageView icon(LinearLayout row, int picture, String name, final Runnable r) {
         ImageView b = new ImageView(this);
         b.setImageResource(picture);
         b.setContentDescription(name);
         b.setScaleType(ImageView.ScaleType.CENTER);
         b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { r.run(); } });
-        row.addView(b, new LinearLayout.LayoutParams((int) (40 * dp), (int) (48 * dp)));
+        row.addView(b, new LinearLayout.LayoutParams((int) (38 * dp), (int) (48 * dp)));
+        return b;
+    }
+
+    private ImageView muteBtn;
+    private int aloud; // the turn whose answer is read aloud on this phone
+    private String newest = ""; // what the card shows, or would show if the text window were on
+    private boolean writing() { return cardShown && input.getVisibility() == View.VISIBLE; }
+    private void muteLook() {
+        boolean muted = !prefs.on("speak", true);
+        muteBtn.setImageResource(muted ? R.drawable.ic_muted : R.drawable.ic_sound);
+        muteBtn.setContentDescription(muted ? "Unmute" : "Mute");
+    }
+    /** Mute works at once, also in the middle of a sentence or a call. The answer goes on as text. */
+    private void muteChanged() {
+        muteLook();
+        if (prefs.on("speak", true)) { if (aloud == turn && !answerDone && !reading && state == Figure.THINKING) voice.prepare(heard); return; }
+        if (talk != null) { talk.audio.hush(); show(newest, false); return; }
+        boolean unsaid = voice.busy();
+        voice.stop();
+        if (state != Figure.THINKING && state != Figure.SPEAKING) return;
+        if (state == Figure.SPEAKING) set(Figure.THINKING);
+        if (!writing()) show(newest, false);
+        if (reading) { turn++; reading = false; finished(); } // the next page is not read either
+        else if (unsaid && answerDone) finished();
     }
 
     private void choice(LinearLayout row, String name, int back, int ink, final int yes) {
@@ -393,11 +419,13 @@ public final class CompanionService extends Service implements RecognitionListen
     private final SharedPreferences.OnSharedPreferenceChangeListener changes = new SharedPreferences.OnSharedPreferenceChangeListener() {
         public void onSharedPreferenceChanged(SharedPreferences sp, String k) {
             if (figure == null || k == null) return;
-            if (k.equals("size")) resize(); else if ((k.equals("captions") || k.equals("speak")) && !prefs.captions()) hideCard();
+            if (k.equals("speak")) muteChanged();
+            if (k.equals("size")) resize(); else if ((k.equals("captions") || k.equals("speak")) && !prefs.captions() && !asking && !writing()) hideCard();
         }
     };
 
     private void show(final String text, final boolean typing) {
+        newest = text;
         if (!typing && !needCard && !pictured && !asking && !prefs.captions()) { hideCard(); return; }
         main.removeCallbacks(hideCard);
         Provider p = prefs.provider();
@@ -405,7 +433,7 @@ public final class CompanionService extends Service implements RecognitionListen
         who.setText(p.name + ", " + prefs.model(p));
         who.setContentDescription("Asking " + p.name + (more ? ". Tap to switch." : ""));
         who.setClickable(more);
-        lang.setText(langName());
+        lang.setText(langCode());
         lang.setContentDescription("Listening language: " + langName() + ". Tap to switch and ask again.");
         caption.setText(text);
         scroll.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
@@ -880,7 +908,7 @@ public final class CompanionService extends Service implements RecognitionListen
 
     private String livePrompt() {
         StringBuilder b = new StringBuilder("You are the voice of Krys, a personal companion created by Ofir. Your name is said like Chris and written כריס in Hebrew. You live as a small floating crystal in the user's AR glasses and phone. If asked who made you, say Ofir. Your thinking comes from ")
-                .append(prefs.model(prefs.provider())).append(". Talk like a close, quick-witted friend on a phone call: warm, relaxed, short turns, no lists. Speak the language the user speaks, Hebrew or English or any other, and switch when they switch.").append(prefs.persona())
+                .append(prefs.model(prefs.provider())).append(".").append(News.prompt(News.all(this), BuildConfig.VERSION_NAME)).append("Talk like a close, quick-witted friend on a phone call: warm, relaxed, short turns, no lists. Speak the language the user speaks, Hebrew or English or any other, and switch when they switch.").append(prefs.persona())
                 .append(prefs.style() == 1 ? " Speak calmly, warmly and unhurried." : prefs.style() == 2 ? " Sound poised, clear and quietly confident." : "")
                 .append("\n\n# Backchannel policy\nLight. A brief sound now and then while the user tells a longer story.\n\n# Interruption policy\nWhen the user starts talking, stop at once, listen until they finish, and answer what they said last. Never restart what you were saying unless asked.")
                 .append("\n\n# Delegation policy\nYou have a backend: your own deeper mind. Backend tools: searching the web, everything about the user's past conversations and memories, remembering new things, reading and using the phone's screen, opening apps and links, media, volume, brightness, timers, alarms, connected services and other agents.\n")
@@ -914,7 +942,7 @@ public final class CompanionService extends Service implements RecognitionListen
         });
         t.line = new LiveLine(liveUrl, key, prefs.liveVoice(), livePrompt(), new LiveLine.Ear() {
             public void ready() { live(t, new Runnable() { public void run() { t.began = android.os.SystemClock.elapsedRealtime(); show("I'm here. Just talk, any time. Tap me to hang up.", false); } }); }
-            public void audio(byte[] pcm) { t.audio.add(pcm); }
+            public void audio(byte[] pcm) { if (prefs.on("speak", true)) t.audio.add(pcm); }
             public void heard(final String d) { live(t, new Runnable() { public void run() {
                 if (t.said.length() > 0) keepTalk(t);
                 t.heard.append(d); t.words.append(d);
@@ -1023,6 +1051,11 @@ public final class CompanionService extends Service implements RecognitionListen
         return prefs.auto() ? "Auto" : prefs.hebrew() ? "עברית" : prefs.lang().isEmpty() ? Locale.getDefault().getDisplayLanguage() : "English";
     }
 
+    /** The card has little room. */
+    private String langCode() {
+        return prefs.auto() ? "Auto" : prefs.hebrew() ? "HE" : prefs.lang().isEmpty() ? Locale.getDefault().getLanguage().toUpperCase(Locale.ROOT) : "EN";
+    }
+
     private void listen() {
         turn++;
         stopWork();
@@ -1124,7 +1157,7 @@ public final class CompanionService extends Service implements RecognitionListen
         Provider p = prefs.provider();
         String s = "You are Krys, a companion created by Ofir. Your name is said like Chris and written כריס in Hebrew. No AI company made Krys; it only supplies the model you think with at the moment, which the user can change at any time. If asked who made you, say Ofir did. If asked which AI or model you run on, say so openly: "
                 + prefs.model(p) + (p.maker == null ? "" : ", a model by " + p.maker) + "."
-                + " If an earlier answer said an AI company made you, it was mistaken. You appear as a small floating figure in the user's AR glasses, and they "
+                + " If an earlier answer said an AI company made you, it was mistaken." + News.prompt(News.all(this), BuildConfig.VERSION_NAME) + "You appear as a small floating figure in the user's AR glasses, and they "
                 + "talk to you by voice or short typed questions. Your answer is read aloud and shown in a small caption, so speak "
                 + "naturally: lead with the answer, usually one to three sentences, longer only when asked. No markdown, lists, "
                 + "headings, links or emoji. Questions come from speech recognition, so allow for misheard words. Reply in the "
@@ -1218,7 +1251,7 @@ public final class CompanionService extends Service implements RecognitionListen
         if (far == null) { brain.mind.heardName(q); if (prefs.on("improve", true)) Slips.heard(brain.mind, q); }
         show(far == null ? q : "From your " + far.from() + ": " + q, false);
         answerDone = false;
-        if (prefs.on("speak", true) && live == null && far == null) voice.prepare(heard);
+        if (live == null && far == null) { aloud = mine; if (prefs.on("speak", true)) voice.prepare(heard); }
         final String model = prefs.model(provider);
         final PhoneTools tools = new PhoneTools(this, prefs.actions(), host(mine, far, q));
         tools.standing = far == null; // a device's request can neither use nor change a standing permission here
@@ -1254,6 +1287,7 @@ public final class CompanionService extends Service implements RecognitionListen
                     active[0] = null;
                     if (far != null) { readNext = false; done.offer(new String[]{Speech.clean(full)}); set(Figure.IDLE); show(Speech.clean(full), false); main.postDelayed(hideCard, 12000); return; }
                     if (!teachNext.isEmpty()) { String n = teachNext; teachNext = ""; if (live == null) brain.said(q, full); teach(n); return; }
+                    if (!prefs.on("speak", true)) readNext = false; // muted since it promised to read
                     if (live != null && !readNext) { liveResult(live, Speech.clean(full), true); if (hideAfter != 0) { long h = hideAfter; stopAll(); hideAfter = h; finished(); } return; }
                     if (live != null) endTalk();
                     if (c.kept(q)) { brain.said(q, full); }

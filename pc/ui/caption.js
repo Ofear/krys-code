@@ -7,6 +7,7 @@ $('text').addEventListener('scroll', () => { const t = $('text'); bottom = t.scr
 host.on((n, o) => {
   if (n === 'hidden') { $('in').hidden = true; $('in').value = ''; return; }
   if (n === 'files') { list(o); return; }
+  if (n === 'muted') { muted(o); return; }
   if (n !== 'show') return;
   $('watch').hidden = !o.watch; $('watch').textContent = o.watch ? 'Watch it on ' + o.watch : ''; $('watched').hidden = !o.watched; $('watched').textContent = o.watched ? 'Being watched from your ' + o.watched : '';
   proof = o.proof || ''; $('proof').hidden = !proof;
@@ -15,13 +16,16 @@ host.on((n, o) => {
   $('m').classList.toggle('error', o.error);
   $('yn').hidden = !o.asking; $('always').hidden = !o.always; $('always').textContent = o.always ? 'Always allow ' + o.always : '';
   $('who').textContent = o.model ? `${o.who}, ${o.model}` : o.who; $('who').classList.toggle('more', o.more); $('who').title = o.more ? 'Switch to another AI' : '';
+  muted(o.muted);
   const was = $('in').hidden; $('in').hidden = !o.typing;
   fit(); setTimeout(fit, 30);
   if (o.typing && was) { $('in').value = ''; setTimeout(() => $('in').focus(), 60); }
 });
 $('in').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); host.send('ask', $('in').value); } });
 addEventListener('keydown', e => { if (e.key === 'Escape') host.send('stop'); });
-for (const [id, n, ...a] of [['yes', 'answer', true], ['no', 'answer', false], ['always', 'answer', 'always'], ['who', 'switchProvider'], ['watch', 'watch'], ['talk', 'tap'], ['type', 'type'], ['attach', 'attach'], ['new', 'newChat'], ['close', 'stop']]) $(id).onclick = () => host.send(n, ...a);
+for (const [id, n, ...a] of [['yes', 'answer', true], ['no', 'answer', false], ['always', 'answer', 'always'], ['who', 'switchProvider'], ['watch', 'watch'], ['talk', 'tap'], ['mute', 'mute'], ['type', 'type'], ['attach', 'attach'], ['new', 'newChat'], ['close', 'stop']]) $(id).onclick = () => host.send(n, ...a);
+
+function muted(on) { $('mute').title = $('mute').ariaLabel = on ? 'Unmute' : 'Mute'; $('mute').classList.toggle('on', on); }
 
 // files: the names under the box; a press takes one off. They can also be dropped here or pasted.
 function list(names) {

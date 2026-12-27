@@ -19,7 +19,7 @@ setImmediate(() => watchHangs());
 // A slip in one place must not put an error box on the screen and leave the rest half alive.
 process.on('uncaughtException', e => { console.error(e); try { note('error: ' + (e.stack || e.message)); stopWork(); fail('Something went wrong in Krys. Try again; if it comes back, tell Ofir: ' + String(e.message).slice(0, 120)); } catch { /* too early to show anything */ } });
 const { Store } = require('./store'), { PROVIDERS, checkBase, byId } = require('./providers'), { Chat, openai } = require('./chat');
-const { Updates, RELEASES } = require('./updates');
+const { Updates, RELEASES } = require('./updates'), { NEWS, aboutVersion } = require('./version');
 const { RealtimeVoice } = require('./realtime'), { Sentences, clean, isHebrew } = require('./speech'), { DeskDive } = require('./deskdive'), { Tools } = require('./tools'), { Brain } = require('./brain'), { Google, loopback } = require('./sync'), { Portal } = require('./portal'), { Seen, barred } = require('./seen'), ocr = require('./ocr'), { Ahead } = require('./ahead'), { Startup } = require('./startup'), { Usage } = require('./usage'), { DesktopKey } = require('./shortcut'), { LiveTalk, yesNo } = require('./live'), { words } = require('./history'), permit = require('./permit'), { Permits } = permit, { Reach } = require('./reach'), life = require('./life'), { Keeper, Judge } = require('./keeper'), { Receipts } = require('./receipts'), system_ = require('./system'), { check, find } = require('./check'), { Mcp, parseConfig } = require('./mcp'), { Door, Agent } = require('./a2a'), attached = require('./files'), { Improver } = require('./improve'), { Proofs } = require('./proof');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal');
@@ -104,7 +104,7 @@ function show(text, o = {}) {
   typing = !!o.typing; level.shown = text;
   if (!typing && !asking && !o.force && !eye_ && !captionsOn()) return hideCaption();
   const p = store.provider(), more = store.next(p) !== p;
-  emit(caption, 'show', { watch: eye_ && !typing && !watching_ ? eye_.name : '', watched: watchedBy, proof: !typing && !asking && !o.error ? lastProof : '', text, typing, asking: !!asking, always: asking ? offer : '', who: p.name, model: store.model(p), more, error: !!o.error });
+  emit(caption, 'show', { watch: eye_ && !typing && !watching_ ? eye_.name : '', watched: watchedBy, proof: !typing && !asking && !o.error ? lastProof : '', text, typing, muted: !store.get('speak'), asking: !!asking, always: asking ? offer : '', who: p.name, model: store.model(p), more, error: !!o.error });
   placeCaption();
   if (linux) { if (!typing) letGo(); } else caption.setFocusable(typing);
   if (typing) { caption.show(); caption.focus(); } else if (!caption.isVisible()) caption.showInactive();
@@ -168,6 +168,20 @@ function spoken() {
   if (speaking) { const s = speaking; speaking = null; if (s === 'sample') emit(settings, 'sample', 'idle'); set('idle'); return; }
   if (answerDone) finished();
 }
+let aloud = 0; // the turn whose answer is read aloud on this computer
+/** Mute works at once, also in the middle of a sentence or a call. The answer goes on as text. */
+function muted(on) {
+  emit(caption, 'muted', on); menu();
+  if (!on) { if (aloud === turn && !answerDone && state === 'thinking') prepareVoice(); return; }
+  if (talk) { emit(crystal, 'voice-reset', { echo: store.get('style') === 2 }); show(level.shown); return; }
+  const unsaid = pending > 0;
+  stopVoice();
+  if (speaking) { spoken(); return; }
+  if (state !== 'thinking' && state !== 'speaking') return;
+  if (!typing) show(level.shown);
+  if (state === 'speaking') set('thinking');
+  if (unsaid) spoken();
+}
 function stopSample() { if (speaking === 'sample') { speaking = null; stopVoice(); set('idle'); } }
 
 // ---- conversation ----
@@ -196,7 +210,7 @@ const voiceIn = () => store.get('talk') === 'live' && store.hasKey('openai') && 
 let talk = null, liveOff = false;
 function livePrompt() {
   const p = store.provider(), recent = brain.mind.messages().slice(-12).map(m => (m.role === 'user' ? 'User: ' : 'You: ') + String(m.content).slice(0, 400)).join('\n'), about = store.get('about').trim();
-  return `You are the voice of Krys, a personal companion created by Ofir. Your name is said like Chris and written כריס in Hebrew. You live as a small floating crystal on the user's ${linux ? 'Linux' : 'Windows'} computer. If asked who made you, say Ofir. Your thinking comes from ${store.model(p)}. `
+  return `You are the voice of Krys, a personal companion created by Ofir. Your name is said like Chris and written כריס in Hebrew. You live as a small floating crystal on the user's ${linux ? 'Linux' : 'Windows'} computer. If asked who made you, say Ofir. Your thinking comes from ${store.model(p)}.${aboutVersion(app.getVersion())}`
     + 'Talk like a close, quick-witted friend on a phone call: warm, relaxed, short turns, no lists. Speak the language the user speaks, Hebrew or English or any other, and switch when they switch.' + store.persona() + ' ' + ['', 'Speak calmly, warmly and unhurried.', 'Sound poised, clear and quietly confident.'][store.get('style')]
     + '\n\n# Backchannel policy\nLight. A brief sound now and then while the user tells a longer story.\n\n# Interruption policy\nWhen the user starts talking, stop at once, listen until they finish, and answer what they said last. Never restart what you were saying unless asked.'
     + "\n\n# Delegation policy\nYou have a backend: your own deeper mind. Backend tools: searching the web, everything about the user's past conversations and memories, remembering new things, seeing the screen, mouse and keyboard, opening apps and links, media, volume, timers, files through commands, connected services and other agents.\n"
@@ -212,7 +226,7 @@ function goLive() {
   const here = f => (...a) => { if (talk === t) return f(...a); };
   t.line = new LiveTalk({ key: store.key('openai'), voice: store.liveVoice(), instructions: livePrompt(), url: test && process.env.COMPANION_TEST_LIVE || undefined, ...(test && process.env.COMPANION_TEST_QUIET ? { quiet: +process.env.COMPANION_TEST_QUIET } : {}),
     busy: () => !!t.task || !!asking, onReady: here(() => { t.began = Date.now(); show("I'm here. Just talk, any time. Click me to hang up."); }),
-    onAudio: here(b => emit(crystal, 'pcm', b)),
+    onAudio: here(b => { if (store.get('speak')) emit(crystal, 'pcm', b); }),
     onHeard: here(d => { if (t.said) keepTalk(t); t.heard += d; t.words += d; clearTimeout(t.timer); t.timer = setTimeout(here(() => spokenWords(t)), 450);
       if (t.words.trim().includes(' ')) emit(crystal, 'pcm-trim'); if (!asking && !t.task) show(t.heard.trim()); }),
     onSaid: here(d => { t.said += d; if (!asking && !t.task) show(t.said.trim()); }),
@@ -301,6 +315,7 @@ const memoryPart = () => brain.mind.prompt(brain.device, !!brain.sync, life.prom
 function systemPrompt(hands) {
   const p = store.provider(), about = store.get('about').trim();
   return (`You are Krys, a companion created by Ofir. Your name is said like Chris and written כריס in Hebrew. No AI company made Krys; it only supplies the model you think with at the moment, which the user can change at any time. If asked who made you, say Ofir did. If asked which AI or model you run on, say so openly: ${store.model(p)}${p.maker ? ', a model by ' + p.maker : ''}. If an earlier answer said an AI company made you, it was mistaken.`)
+    + aboutVersion(app.getVersion())
     + " You appear as a small floating crystal on the user's computer screen, and they talk to you by voice or short typed questions. Your answer is read aloud and shown in a small caption, so speak naturally: "
     + 'lead with the answer, usually one to three sentences, longer only when asked. No markdown, lists, headings, links or emoji. Questions come from speech recognition, so allow for misheard words. '
     + 'Reply in the language of the question.' + store.persona() + memoryPart()
@@ -461,7 +476,7 @@ async function ask(q, from, via, far) {
   const chat = new Chat(p, base), signal = (abort = new AbortController()).signal;
   if (far) far.signal.addEventListener('abort', () => { if (mine === turn) stopAll(); }, { once: true });
   set('thinking'); show(far ? `From your ${far.from}: ${q}` : q, far ? { force: true } : {});
-  if (store.get('speak') && !via && !far) prepareVoice();
+  if (!via && !far) { aloud = mine; if (store.get('speak')) prepareVoice(); }
   await Promise.race([brain.pull(), sleep(2500)]); // whatever was said on another device counts here too
   if (mine !== turn) return;
   chat.history = brain.mind.messages(); if (!from && !far) better?.heard(q, brain.mind.d.turns.at(-1)); lastProof = '';
@@ -509,13 +524,14 @@ function timerDone(label) {
   const t = label ? `Time's up: ${label}.` : "Time's up.";
   if (hidden) setHidden(false);
   if (talk) talk.line.tell('commentary', t);
-  else if (state === 'idle' || state === 'error') { prepareVoice(); speaking = 'timer'; say(t); endVoice(); }
-  show(t, { force: true }); hideCaption(30000);
+  else if (store.get('speak') && (state === 'idle' || state === 'error')) { prepareVoice(); speaking = 'timer'; say(t); endVoice(); }
+  show(t, { force: true }); if (store.get('speak')) hideCaption(30000); // when muted, only the text tells, so it stays
 }
 
 // ---- messages from the windows ----
 
 const on = {
+  mute: () => { calls.set('speak', !store.get('speak')); push(); },
   viewClose: () => view_?.close(), proof: id => proof_(id), watch,
   tap, type: () => type(), stop: () => { stopAll(); hideCaption(); }, newChat, openSettings, ask: q => { q = String(q || '').trim() || (files.some(f => f.fresh) ? 'What is in this?' : ''); if (q) { if (linux) letGo(); else caption.setFocusable(false); ask(q); } },
   attach: () => attach(), files: l => take(l).catch(() => {}), dropFile: i => { files.splice(i, 1); emit(caption, 'files', files.map(f => f.name)); },
@@ -545,7 +561,7 @@ ipcMain.on('send', (e, n, ...a) => { if (Object.hasOwn(on, n)) on[n](...a); });
 
 function view() {
   const p = store.provider();
-  return { platform: 'desktop', mind: brain.view(), version: app.getVersion(), running: !hidden, provider: p.id, providers: PROVIDERS.map(q => ({ id: q.id, name: q.name, search: q.search, custom: !!q.custom, keyHint: q.keyHint, hasKey: store.hasKey(q.id), model: store.model(q), base: store.base(q), ready: !store.missing(q) })),
+  return { platform: 'desktop', mind: brain.view(), version: app.getVersion(), changes: NEWS, running: !hidden, provider: p.id, providers: PROVIDERS.map(q => ({ id: q.id, name: q.name, search: q.search, custom: !!q.custom, keyHint: q.keyHint, hasKey: store.hasKey(q.id), model: store.model(q), base: store.base(q), ready: !store.missing(q) })),
     usage: usage?.view(), budget: store.get('budget'), startup: startup ? startup.on() : store.get('startup'), seenUse: store.get('seenUse'), notice: store.get('notice'), early: store.get('early'), drift: store.get('drift'),
     seen: store.get('seen'), seenPics: store.get('seenPics'), seenNot: store.get('seenNot'), seenDays: store.get('seenDays'), seenWhy: seenWhy(), seenAt: seen?.view(),
     voices: store.voices(), voice: store.voice(), liveVoices: store.liveVoices(), liveVoice: store.liveVoice(), hands: portal || !!divePath(), portal, checked: store.get('checked'), shortcutOk, wayland, os: process.platform,
@@ -678,7 +694,7 @@ const calls = {
     if (k === 'size') { v = Math.max(80, Math.min(320, Math.round(Number(v) || 150))); store.d.size = v; }
     if (k === 'size') place(b.x + (b.width - v) / 2, b.y + (b.height - v) / 2);
     brain.setting(k);
-    if (k === 'captions' && !captionsOn()) hideCaption();
+    if (k === 'captions' && !captionsOn()) hideCaption(); if (k === 'speak') muted(!v);
     if (k === 'shortcut') bind(); if (k === 'reach') reach.look().then(push, () => {});
     if (k === 'door' || k === 'doorLan') openDoor(); if (k === 'helper') helper(!!v);
     if (k === 'startup' && !startup.set(!!v)) throw new Error(mac ? 'macOS did not allow it. Add Krys under System Settings, General, Login Items.' : 'The system did not take it.');
@@ -792,7 +808,7 @@ function tellVersion() {
 // ---- tray, shortcut, start ----
 
 function menu() {
-  const m = Menu.buildFromTemplate([{ label: 'Ask by voice', click: () => { if (hidden) setHidden(false); if (!talk) voiceIn(); } }, { label: 'Type a question', click: () => type() }, { label: 'New chat', click: newChat }, { type: 'separator' },
+  const m = Menu.buildFromTemplate([{ label: 'Ask by voice', click: () => { if (hidden) setHidden(false); if (!talk) voiceIn(); } }, { label: 'Type a question', click: () => type() }, { label: 'New chat', click: newChat }, { label: store.get('speak') ? 'Mute' : 'Unmute', click: () => on.mute() }, { type: 'separator' },
     { label: hidden ? 'Show crystal' : 'Hide crystal', click: () => setHidden(!hidden) }, ...(store.get('seen') ? [{ label: Date.now() < quietUntil ? 'Resume screen memory' : 'Pause screen memory for an hour', click: () => { quietUntil = Date.now() < quietUntil ? 0 : Date.now() + 36e5; menu(); push(); } }] : []), { label: 'Settings', click: openSettings }, { type: 'separator' }, { label: 'Quit', click: () => app.quit() }]);
   tray?.setContextMenu(m);
   return m;
@@ -837,5 +853,5 @@ app.whenReady().then(() => {
   menu(); bind();
   if (store.missing(store.provider()) && !startup.quiet() || process.argv.includes('--settings')) openSettings();
 });
-if (test) global.companion = { usage: () => usage, ahead: () => ahead, seen: () => seen, glance, seenWhy, better: () => better, proof: () => lastProof, proofs: () => proofs, ask_: q => confirm(q, turn), viewer: () => view_, eye: () => eye_, frame, watching: () => watching_, watchedBy: () => watchedBy, trusted: () => onOwn(), tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, judge: () => judge, quietly, teach, ask: q => ask(q), calls, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, type, hide: () => hideCaption(), files: () => files, take: l => take(l), set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
+if (test) global.companion = { usage: () => usage, ahead: () => ahead, seen: () => seen, glance, seenWhy, better: () => better, proof: () => lastProof, proofs: () => proofs, ask_: q => confirm(q, turn), viewer: () => view_, eye: () => eye_, frame, watching: () => watching_, watchedBy: () => watchedBy, trusted: () => onOwn(), tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, judge: () => judge, quietly, teach, ask: q => ask(q), calls, timerDone, menu, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, type, hide: () => hideCaption(), files: () => files, take: l => take(l), set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
 }

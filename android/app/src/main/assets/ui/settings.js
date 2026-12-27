@@ -52,7 +52,7 @@ function voice() {
         phone() && sys && button('Change English voice', () => phoneVoice('en', 'English')), phone() && sys && button('Change Hebrew voice', () => phoneVoice('he', 'Hebrew')))),
     group('Conversation', null,
       phone() && lab('Language you speak'), phone() && picks([[3, 'Any, detected'], [1, 'English'], [2, 'Hebrew'], [0, 'Same as phone']], S.lang, v => v === 3 && !openai ? need('Detecting the language') : set('lang', v)),
-      toggle('speak', 'Read answers aloud'), toggle('follow', 'Keep listening after an answer', 'For back and forth without tapping'))];
+      toggle('speak', 'Read answers aloud', 'Off is the same as the mute button next to the answer'), toggle('follow', 'Keep listening after an answer', 'For back and forth without tapping'))];
 }
 async function phoneVoice(lang, name) { const v = await call('phoneVoices', lang); if (!v.list.length) return toast(`The phone doesn't list any ${name} voices`); sheet(`${name} voice`, v.list, v.now, async x => { await call('pickPhoneVoice', lang, x); call('hear', lang); }); }
 
@@ -285,13 +285,6 @@ function screens() {
 }
 function did() { return group('', 'Kept on this ' + (phone() ? 'phone' : 'computer') + ' only. Sent messages can’t be taken back.', !phone() && toggle('proof', 'Keep proof', 'The screen before and after, for its last 60 jobs. Encrypted, and only here'), ...(S.receipts.length ? S.receipts.map(r => row(r.what, [when(r.t), r.asked, r.undone && 'Undone'].filter(Boolean).join('. '), r.proof ? el('button', { className: 'btn', ariaLabel: 'Proof: ' + r.what, onclick: () => call('proof', r.run) }, 'Proof') : r.can && el('button', { className: 'btn', ariaLabel: 'Undo: ' + r.what, onclick: async () => { const v = await call('undo', r.id); if (v) { S = v.state; toast(v.text); } render(); } }, 'Undo'))) : [el('p', { className: 'none' }, 'Nothing yet.')])); }
 
-/** What changed, newest first. Shown under About. */
-const NEWS = [
-  ['4.9.0', '27 December 2026', ['Security: a request from one of your devices can no longer quietly use another device’s standing permissions, or switch it into working on its own', 'A request forwarded from another device now asks before changing memory or opening a link, the same as text read off a screen']],
-  ['4.8.0', '27 December 2026', ['This page: your version, updates, and which version your other devices run', 'Krys has the same version number on every device from now on. The phone was 4.7, the computers 3.8', 'The phone tells you when there is a new version']],
-  ['3.8.0 and 4.7', '26 December 2026', ['Starts with the device', 'Watch your other device’s screen while Krys works there', 'Usage: tokens, context, cost and a monthly limit', 'Screen memory says why when it can’t save']],
-  ['3.6 and 4.5', '25 December 2026', ['Screen memory', 'Getting better: Krys learns from its mistakes', 'Goals, looking ahead, and proof of what it did']],
-];
 const HOME = 'https://github.com/Ofear/krys-code', since = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} minute${m === 1 ? '' : 's'} ago` : when(t); };
 const older = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }) < 0;
 function version() {
@@ -301,7 +294,7 @@ function version() {
   const how = phone() ? 'Krys looks for a new version twice a day and tells you. You press Update, and Android may ask you to confirm.' : !u.self && u.own !== false ? 'Krys looks twice a day. On a Mac it can’t replace itself yet, so you download the new version and drag it to Applications.' : /^Windows/.test(S.system) ? 'Krys looks twice a day and downloads by itself. It installs when you press Update, or when you quit.' : 'Krys looks twice a day and downloads by itself. It installs when you press Update.';
   return [el('section', { className: 'ver' }, el('div', { className: 'num' }, S.version), el('p', { role: 'status' }, said), u.state === 'loading' && el('div', { className: 'load', role: 'progressbar', ariaValuenow: u.percent, ariaValuemin: 0, ariaValuemax: 100, ariaLabel: 'Download' }, el('i', { style: `width:${u.percent}%` })), el('div', { className: 'btns' }, go), el('p', {}, how + ' Your memory and settings stay. Only the newest version gets fixes; there is no separate long-term (LTS) version.')),
     group('Your devices', S.versions?.length ? '' : S.mind.on ? 'Your other devices appear here once they run 4.8.0 or later.' : 'Link your devices to see their versions here.', ...(S.versions?.length ? [row(`This ${phone() ? 'phone' : 'computer'}`, S.version + (older(S.version, best) ? `, ${best} is available` : '')), ...S.versions.map(d => row(cap(d.name || 'Another device'), d.v + (older(d.v, best) ? `, ${best} is available. Update it there` : '')))] : [])),
-    group('What’s new', '', ...NEWS.map(([v, d, l]) => el('div', { className: 'news' }, el('h3', {}, v), el('small', {}, d), el('ul', {}, ...l.map(x => el('li', {}, x)))))),
+    group('What’s new', '', ...S.changes.map(([v, d, l]) => el('div', { className: 'news' }, el('h3', {}, v), el('small', {}, d), el('ul', {}, ...l.map(x => el('li', {}, x)))))),
     group('More', '', link('All versions', 'Every release, on GitHub', HOME + '/releases'), link('Report a problem', 'Opens a public page on GitHub, so leave out anything private', HOME + '/issues/new?body=' + encodeURIComponent('\n\n' + details())), link('Privacy', 'What Krys keeps, and where', 'https://ofear.github.io/krys/privacy.html'), link('Source code', '', HOME), link('Licenses', 'The open source work Krys is built on', HOME + '/tree/main/pc/licenses')),
     group('Details', 'Useful when something goes wrong.', el('p', { className: 'long' }, details()), el('div', { className: 'btns' }, button('Copy', async e => { const b = e.target; await call('copyText', details()); b.textContent = 'Copied'; }))),
     el('p', { className: 'none' }, 'Krys is made by Ofir.')];

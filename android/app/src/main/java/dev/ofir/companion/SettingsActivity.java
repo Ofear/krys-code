@@ -332,7 +332,7 @@ public final class SettingsActivity extends Activity {
         Links l = PhoneTools.links(this);
         for (Links.Server x : new ArrayList<>(l.servers)) sv.put(new JSONObject().put("name", x.name).put("where", x.url).put("ask", x.ask).put("tools", x.tools.size()).put("error", x.error).put("on", x.ready));
         for (Links.Agent x : new ArrayList<>(l.agents)) ag.put(new JSONObject().put("name", x.name).put("url", x.url).put("about", x.about).put("ask", x.ask));
-        s.put("permits", PhoneTools.permits(this).list()).put("reach", prefs.sp.getBoolean("reach", false)).put("myName", CompanionService.myName()).put("devices", devices()).put("servers", sv).put("agents", ag).put("joining", joining).put("update", Updates.ready == null || !Updates.state.equals("ready") ? "" : Updates.ready.optString("version")).put("updates", Updates.view()).put("versions", brain.versions()).put("system", "Android " + Build.VERSION.RELEASE + ", " + Build.MANUFACTURER + " " + Build.MODEL).put("version", BuildConfig.VERSION_NAME);
+        s.put("permits", PhoneTools.permits(this).list()).put("reach", prefs.sp.getBoolean("reach", false)).put("myName", CompanionService.myName()).put("devices", devices()).put("servers", sv).put("agents", ag).put("joining", joining).put("update", Updates.ready == null || !Updates.state.equals("ready") ? "" : Updates.ready.optString("version")).put("updates", Updates.view()).put("versions", brain.versions()).put("system", "Android " + Build.VERSION.RELEASE + ", " + Build.MANUFACTURER + " " + Build.MODEL).put("version", BuildConfig.VERSION_NAME).put("changes", News.all(this));
         for (String k : BOOLS) s.put(k, prefs.on(k, !k.equals("follow")));
         return s;
     }

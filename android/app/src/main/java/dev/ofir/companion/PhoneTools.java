@@ -580,7 +580,7 @@ final class PhoneTools implements ChatClient.Tools {
                 int g = b.equals("back") ? 1 : b.equals("home") ? 2 : b.equals("recent_apps") ? 3 : b.equals("notifications") ? 4 : 5;
                 return s.performGlobalAction(g) ? after("Pressed.", 900) : say("That didn't work.");
             }
-            case "read_aloud": host.readAloud(); return say("Reading starts as soon as you finish. Answer with nothing more than OK.");
+            case "read_aloud": if (!new Prefs(c).on("speak", true)) return say("The user has muted you, so nothing is read aloud. Tell them the speaker button next to your answer turns your voice back on."); host.readAloud(); return say("Reading starts as soon as you finish. Answer with nothing more than OK.");
             default: return say("There is no such tool.");
         }
     }
