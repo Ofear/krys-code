@@ -76,6 +76,48 @@ Krys comes from here and not from an app store, so your device warns you the fir
 
 **What it costs:** Krys is free. You pay the AI service for what you use, and Krys shows you how much, for each day and each kind of work. A live spoken conversation costs about 5 cents a minute, plus what the AI needs for the tasks you give it. For the work it does by itself, you can set a monthly limit.
 
+## How Krys works
+
+```mermaid
+flowchart TD
+    you(["🗣️ You talk or type"])
+    voice["🎙️ Speech<br>OpenAI, or the phone's own"]
+    ai["🧠 The AI you chose<br>OpenAI · Claude · Gemini · OpenRouter · your own"]
+    drive[("☁️ Your Google Drive<br>encrypted, only if you connect it")]
+    other["📱💻 Krys on your other device"]
+
+    subgraph krys["💎 Krys, on your device"]
+        crystal["The crystal<br>hears you, answers you"]
+        core["The request<br>your words + what Krys remembers"]
+        check{"Does this step<br>need your yes?"}
+        tools["Krys does it<br>looks, clicks, types, opens apps, uses your services"]
+        memory[("Memory<br>people, promises, past talks")]
+    end
+
+    you -->|1| crystal
+    crystal <-->|sound and words| voice
+    crystal --> core
+    memory <--> core
+    core -->|2 · the question| ai
+    ai -->|3 · the next step| check
+    check -->|no| tools
+    check -->|yes, and you agree| tools
+    tools -->|4 · what happened| ai
+    ai -->|5 · the answer| crystal
+    memory <--> drive
+    drive <-->|memory and tasks| other
+
+    classDef mine fill:#8ff0f2,stroke:#2b8f93,color:#04161c
+    classDef ask fill:#ffd479,stroke:#a8761a,color:#241700
+    classDef out fill:#c9bcff,stroke:#6a55c9,color:#160c3a
+    style krys fill:transparent,stroke:#2b8f93,stroke-width:2px
+    class crystal,core,tools,memory mine
+    class check ask
+    class you,voice,ai,drive,other out
+```
+
+Steps 3 and 4 repeat until the job is done. The yellow check is ordinary code on your device, so neither the AI nor a text on your screen can talk it round. Only you can loosen it.
+
 ---
 
 <details>
@@ -89,6 +131,18 @@ Krys comes from here and not from an app store, so your device warns you the fir
 | [`android/`](android) | The phone app, in plain Java. `gradle :app:assembleDebug` |
 | [`ci/`](ci) | Tests that drive the real apps. A version goes out only after they pass |
 | [`docs/`](docs) | The two pictures above: the app’s own crystal and card, in drawn windows. `node docs/record.js` makes them again |
+
+**Where each part of the diagram lives**
+
+| Part | Computer, in [`pc/src/`](pc/src) | Phone, in [`android/…/companion/`](android/app/src/main/java/dev/ofir/companion) |
+|---|---|---|
+| The crystal and the request | `main.js` | `CompanionService.java` |
+| Speech | `live.js`, `realtime.js` | `LiveLine.java`, `RealtimeVoice.java`, `Voice.java` |
+| The AI | `chat.js`, `providers.js` | `ChatClient.java`, `Provider.java` |
+| Need your yes? | `guard.js`, `permit.js` | `Guard.java`, `Permits.java` |
+| Doing the step | `tools.js`, `deskdive.js`, `portal.js`, `mcp.js` | `PhoneTools.java`, `ScreenService.java`, `Links.java` |
+| Memory | `brain.js`, `mind.js`, `history.js` | `Brain.java`, `Mind.java`, `History.java` |
+| Google Drive and your other device | `sync.js`, `reach.js` | `Sync.java`, `Reach.java` |
 
 Krys also connects to MCP services and to other AI agents, works with a model on your own computer through any OpenAI-style address, and Claude on your computer can ask Krys for help.
 
