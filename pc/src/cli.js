@@ -1,20 +1,88 @@
 'use strict';
 /** Any command the user agrees to. The exact text is always shown first, unless it plainly only reads. */
 const { spawn } = require('node:child_process'), os = require('node:os'), { fullPath } = require('./mcp'); const WIN = process.platform === 'win32';
-const READS = /^(?:ls|pwd|whoami|uname|df|du|free|uptime|which|ps|hostname|id|lsblk|nproc|git (?:status|log|diff --stat))(?: -{0,2}[\w./~=:@%+,-]+)*$/, PRIVATE = /\.(?:ssh|gnupg|aws|kube|netrc|env)|secret|token|credential|passw|--output|--ext-diff/i;
+const READS = /^(?:ls|pwd|whoami|uname|df|du|free|uptime|which|ps|hostname|id|lsblk|nproc|git (?:status|log|diff --stat))(?: [\w./~=:@%+,-]+)*$/, PRIVATE = /\.(?:ssh|gnupg|aws|kube|netrc|env)|secret|token|credential|passw|--output|--ext-diff/i;
 const HARSH = [[/\brm\s+(-\w*\s+)*-?\w*[rf]|\b(mkfs|dd|shred|wipefs)\b|Remove-Item|\bdel\b|\brmdir\b|git\s+(clean|reset\s+--hard|push\s+.*-f)/i, 'This can delete things for good.'], [/\b(sudo|pkexec|doas|runas)\b/i, 'This runs as administrator.'], [/(curl|wget|iwr|Invoke-WebRequest).*\|\s*(ba|z)?(sh|iex)|\biex\b/i, 'This runs a program straight from the internet.'], [/\b(curl|wget|scp|rsync|ssh|nc)\b/i, 'This can send data out.']];
-/** Commands Krys may run by itself when it works on its own: looking around, opening and arranging things, and everyday project work. A list of what is fine, because a list of what isn't always has holes. */
-const FINE = new Set('ls pwd whoami uname df du free uptime which type ps hostname id lsblk nproc date cal echo printf cat head tail wc sort uniq cut tr grep egrep fgrep rg stat file tree basename dirname realpath readlink diff cmp md5sum sha256sum column jq seq sleep true wmctrl xprop xwininfo xrandr xdpyinfo playerctl pactl wpctl gtk-launch notify-send nautilus xdg-open open mkdir touch pgrep pidof lscpu lsusb lspci sensors acpi sw_vers pbpaste'.split(' ')), ARGS = {
-  find: a => !/-(?:exec|execdir|delete|ok|okdir|fprint|fprintf|fls)\b/.test(a), wmctrl: a => !/(?:^|\s)-\w*c/.test(a), git: a => /^(?:status|log|diff|show|fetch|pull|add|commit|rev-parse|ls-files|blame|remote(?: -v)?$|branch(?!.*\s-\w*[dDmM])|switch|checkout -b|stash list)\b/.test(a) && !/--(?:exec|upload-pack|output|ext-diff|force|config)|(?:^|\s)-c\s/.test(a), npm: a => /^(?:test|run [\w:.-]+$|ls|outdated|-v|--version)/.test(a), pnpm: a => /^(?:test|run [\w:.-]+$|-v|--version)/.test(a), yarn: a => /^(?:test|run [\w:.-]+$|-v|--version)/.test(a),
-  node: a => /^(?:-v|--version)$/.test(a), python3: a => /^(?:-V|--version)$/.test(a), java: a => /^--?version$/.test(a), systemctl: a => /^(?:--user )?(?:status|list-units|list-timers|is-active|is-enabled)\b/.test(a), docker: a => /^(?:ps|images|logs|stats --no-stream|version)\b/.test(a), nmcli: a => /^(?:$|general status|device status|device wifi list|connection show$)/.test(a), ip: a => /^(?:-br )?(?:a|addr|address|route|link)(?: show)?$/.test(a), sort: a => !/(?:^|\s)(?:-\w*o|--output|--compress-program)/.test(a), tree: a => !/(?:^|\s)-o/.test(a), date: a => !/(?:^|\s)(?:-s|--set)/.test(a), rg: a => !/--pre\b/.test(a), xrandr: a => !/--/.test(a) || /^--(?:query|listmonitors)$/.test(a), pactl: a => /^(?:list|info|get-|set-sink-volume|set-sink-mute)/.test(a), hostname: a => !a, file: a => !/(?:^|\s)-C/.test(a) };
-function calm(c) {
-  c = c.trim(); if (!c || c.length > 600 || PRIVATE.test(c) || /history|cookie|\bkey|wallet|\/etc\/shadow|\/proc\/\d*\/?environ|:\/\//i.test(c)) return false;
-  if (WIN) return /^(?:Get-(?!Credential|Clipboard|Content|History)[\w-]+|Test-Path|Start-Process(?= [\w.]+$))(?: [-\w.,*\\:'" ]*)?(?:\| *(?:Select|Sort|Format|Measure)-[\w-]+(?: [-\w.,*'" ]*)?)*$/i.test(c);
-  let s = c.replace(/'[^']*'/g, 'Q'); if (/"[^"]*[$`\\][^"]*"/.test(s)) return false; s = s.replace(/"[^"]*"/g, 'Q').replace(/\s*(?:2>&1|[12]?>\s*\/dev\/null)/g, '').replace(/\$(?:HOME|USER|PWD)\b/g, 'H');
-  if (/[`$<>(){}\\\n'"]/.test(s)) return false;
-  return s.split(/&&|\|\||[;|]/).every(p => { p = p.trim(); if (!p || p.includes('&')) return false; const [w, ...a] = p.split(/\s+/), t = a.join(' '); return (FINE.has(w) || w in ARGS) && (!Object.hasOwn(ARGS, w) || ARGS[w](t)); });
+/** Commands Krys may run by itself when it works on its own: looking around, opening and arranging things, and everyday project work. A list of what is fine, because a list of what isn't always has holes.
+ *  These are harmless with anything after them. */
+const FINE = new Set('ls pwd whoami uname df du free uptime which type id lsblk nproc cal echo cat head tail wc cut tr grep egrep fgrep stat basename dirname realpath readlink diff cmp md5sum sha256sum column seq sleep true wpctl notify-send mkdir touch pgrep pidof lscpu lsusb sensors acpi sw_vers pbpaste'.split(' '));
+const has = (a, re) => re.test(a), PROGRAM = /\.(?:command|tool|terminal|workflow|scpt|app|desktop|jar|run|webloc|inetloc|url|appimage|sh|bash|py|pl|rb|js|exe|deb|rpm|pkg|dmg)$/i;
+/** One document or folder, never a link or a file that is itself a program. */
+const opens = a => has(a, /^[^-\s*?[:][^\s*?[:]*$/) && !PROGRAM.test(a.replace(/[./]+$/, ''));
+/** A test file inside the project. */
+const TEST = '(?!/|~|H(?:/|$)|\\S*\\.\\.)(?=\\S*(?:test|spec))[^-\\s]\\S*';
+/** Looking at this screen, not at one on another computer. */
+const screen = a => !has(a, /(?:^|\s)-(?:d|set|remove)/);
+/** These are fine only with what is named here. Each rule gets everything after the program's name. */
+const ARGS = {
+  // looking
+  hostname: a => !a,
+  printf: a => a[0] !== '-',
+  date: a => !has(a, /^\d|(?:^|\s)(?:-[uR]*s|--s)/),
+  ps: a => has(' ' + a, /^ ?$|^(?: (?:[auxwfjl]+|-[aAdefFlwjHLTy]+|-[aAdefFlwy]*[oCuUpgt] [^-\s]\S*|--sort=\S+|--no-headers|--forest))+$/), // a bare e would print every program's environment
+  find: a => !has(a, /-(?:exec|execdir|delete|ok|okdir|fprint\w*|fls)\b/),
+  file: a => !has(a, /(?:^|\s)(?:-\w*C|--c)/),
+  tree: a => !has(a, /(?:^|\s)-\w*[oR]/),
+  rg: a => !has(a, /--(?:pre|hostname)/),
+  sort: a => !has(a, /(?:^|\s)(?:-\w*o|--o|--co)/),
+  uniq: a => has(a, /^(?:-[a-zA-Z]+\s?)*(?:[^-\s*?[][^\s*?[]*)?$/), // a second name would be written to
+  jq: a => !has(a, /env/i),
+  sed: a => has(a, /^-n \d+(?:,\d+)?p(?: [^-\s]\S*)*$/),
+  command: a => has(a, /^-v [\w.-]+$/),
+  dpkg: a => has(a, /^-[lLsS](?: [^-\s]\S*)*$/),
+  apt: a => has(a, /^list(?: --installed| --upgradable)?$/),
+  snap: a => a === 'list',
+  flatpak: a => has(a, /^list(?: --app)?$/),
+  gsettings: a => has(a, /^(?:get|list-keys|list-schemas)\b/),
+  systemctl: a => has(a, /^(?:--user )?(?:status|list-units|list-timers|is-active|is-enabled)(?: (?:--no-pager|--all|--failed|--quiet|--type=\w+|-l|-n \d+|[\w@.][\w@.:-]*))*$/),
+  docker: a => has(a, /^(?:ps|images|logs|stats --no-stream|version)\b/),
+  nmcli: a => has(a, /^(?:$|general status|device status|device wifi list|connection show$)/),
+  ip: a => has(a, /^(?:-br )?(?:a|addr|address|route|link)(?: show)?$/),
+  java: a => has(a, /^--?version$/),
+  lspci: a => !has(a, /(?:^|\s)-\w*[qO]/), // these two ask the network
+  xprop: screen, xwininfo: screen, xdpyinfo: screen,
+  // opening and arranging
+  cd: a => !has(a, /[*?[]/),
+  open: opens, 'xdg-open': opens, nautilus: a => !a || opens(a),
+  'gtk-launch': a => has(a, /^[\w.][\w.-]*$/),
+  playerctl: a => !has(a, /\bopen\b/),
+  wmctrl: a => !has(a, /(?:^|\s)-\w*c/),
+  xrandr: a => has(a, /^(?:-q|--query|--current|--listmonitors)?$/),
+  pactl: a => has(a, /^(?:list|info|get-|set-sink-volume|set-sink-mute)/) && !has(a, /(?:^|\s)-(?:\w*s|-s)/),
+  // everyday project work
+  npm: a => has(a, /^(?:test|run \w[\w:.-]*|ls(?: (?:-g|--depth=\d+|\w[\w/.-]*))*|outdated|-v|--version)$/),
+  pnpm: a => has(a, /^(?:test|run \w[\w:.-]*|-v|--version)$/),
+  yarn: a => has(a, /^(?:test|run \w[\w:.-]*|-v|--version)$/),
+  node: a => has(a, new RegExp(`^(?:-v|--version|--test(?: ${TEST})*)$`, 'i')),
+  python3: a => has(a, new RegExp(`^(?:-V|--version|-m (?:unittest|pytest)(?: (?:-[vqx]+|${TEST}))*)$`, 'i')),
+  git: a => GIT.some(re => re.test(a)) && !has(a, /(?:^|\s)--(?:exec|up|ou|ext|config)/),
+};
+const NAME = '\\w[\\w./-]*', GIT = [
+  /^(?:status|log|diff|show|rev-parse|ls-files|blame|stash list)(?: |$)/, /^remote(?: -v)?$/, /^add(?: (?:-A|-u|--all|[^-\s]\S*))+$/,
+  /^commit(?: (?:-m \S+|-am \S+|-a|-s|--all))+$/, /^branch(?: -(?:[arv]+|-show-current|-list|-all|-merged|-no-merged))*$/, new RegExp(`^branch (?:--contains )?${NAME}(?: ${NAME})?$`),
+  new RegExp(`^(?:switch|switch -c|switch --detach|checkout -b) ${NAME}(?: ${NAME})?$`), new RegExp(`^(?:fetch|pull)(?: (?:--all|--prune|-p|--tags|--rebase|--ff-only|--no-edit|${NAME}))*$`),
+];
+/** Private things, web addresses, and what running programs were started with. */
+const SECRET = /history|cookie|\bkey|wallet|keyring|\/etc\/shadow|\benviron\b|(?:^|[\s/=])proc(?!\/(?:cpuinfo|meminfo|loadavg|uptime|version)\b)(?:\/|\s|$)|:\/\/|\bfd\b|\bhosts\.yml|\.(?:npmrc|pgpass|pypirc|docker|mozilla|pem|p12)\b|\bid_(?:rsa|dsa|ecdsa|ed25519)/i;
+const hidden = c => PRIVATE.test(c) || SECRET.test(c), GLOBBED = /(?:^|[\s/])\.[^\s/]*[*?[]|[*?[][^\s/]*\/[^\s]/; // a pattern such as ~/.s*h/x would reach what is named above
+/** The command with its quotes resolved from left to right, as the shell reads them: an option in quotes is still seen as one, and spaces and signs in them become _. Null when the shell would still work something out in there. */
+function unquote(c) {
+  let ok = true; const s = c.replace(/'([^']*)'|"([^"]*)"/g, (_, one, two, at) => {
+    if (c[at - 1] === '$') ok = false; // $'…' has codes of its own
+    if (two !== undefined) { two = two.replace(/\$(?:HOME|USER|PWD)\b/g, 'H'); if (/[$`]|\\(?![nt])/.test(two)) ok = false; }
+    return (one ?? two).replace(/[^\w./:@%+,~=-]/g, '_');
+  });
+  return ok ? s : null;
 }
-const reads = c => !WIN && READS.test(c.trim()) && !PRIVATE.test(c), warning = c => HARSH.filter(h => h[0].test(c)).map(h => h[1]).join(' ');
+function calm(c) {
+  c = c.trim(); if (!c || c.length > 600 || /#[^]*[\r\n]|[\r\n][^]*#/.test(c) || hidden(c)) return false;
+  if (WIN) return /^(?:Get-(?!Credential|Clipboard|Content|History)[\w-]+|Test-Path|Start-Process(?= [\w.]+$))(?: [-\w.,*\\:'" ]*)?(?:\| *(?:Select|Sort|Format|Measure)-[\w-]+(?: [-\w.,*'" ]*)?)*$/i.test(c);
+  let s = unquote(c); if (s === null || hidden(s) || GLOBBED.test(s)) return false;
+  s = s.replace(/\s*(?:2>&1|[12]?>\s*\/dev\/null)(?![^\s;|&])/g, '').replace(/\$(?:HOME|USER)\b/g, 'H'); if (/[`$<>(){}\\'"\r\n]/.test(s)) return false; // $PWD without quotes can hold spaces, and so options
+  // For ARGS no word may start with a pattern: a file can be named -delete.
+  return s.split(/&&|\|\||[;|]/).every(p => { const [w, ...a] = p.trim().split(/\s+/); return !p.includes('&') && (FINE.has(w) || Object.hasOwn(ARGS, w) && !a.some(x => /^[*?[]/.test(x)) && ARGS[w](a.join(' '))); });
+}
+const reads = c => !WIN && READS.test(c.trim()) && calm(c), warning = c => HARSH.filter(h => h[0].test(c)).map(h => h[1]).join(' ');
 function run(command, { folder, signal, ms = 120000 } = {}) {
   return fullPath().then(PATH => new Promise(done => {
     const env = { ...process.env, PATH, PAGER: 'cat', GIT_PAGER: 'cat', GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1' }; delete env.ELECTRON_RUN_AS_NODE;
