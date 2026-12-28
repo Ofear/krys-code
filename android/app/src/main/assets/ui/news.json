@@ -1,4 +1,5 @@
 [
+  ["4.10.1", "28 December 2026", ["On the computer, Krys asks less while it works on a project. With “Only what matters” chosen, it reads files and runs the project’s own tests without a question", "Security: some commands could be written so that they slipped past the question, for example with misleading quotes. Those ways are closed"]],
   ["4.10.0", "27 December 2026", ["A mute button next to the answer. Krys goes quiet at once, also in a live conversation, and keeps answering in text", "Ask Krys what is new and it tells you about this app, not about the AI model it thinks with"]],
   ["4.9.0", "27 December 2026", ["Security: a request from one of your devices can no longer quietly use another device’s standing permissions, or switch it into working on its own", "A request forwarded from another device now asks before changing memory or opening a link, the same as text read off a screen"]],
   ["4.8.0", "27 December 2026", ["This page: your version, updates, and which version your other devices run", "Krys has the same version number on every device from now on. The phone was 4.7, the computers 3.8", "The phone tells you when there is a new version"]],

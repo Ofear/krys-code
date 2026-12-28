@@ -1,6 +1,6 @@
-Krys 4.10.0
+Krys 4.10.1
 
-- A mute button next to the answer, on the computer and the phone. Krys goes quiet at once, also in a live conversation, and keeps answering in text. The switch "Read answers aloud" in the settings is the same thing. If it was off, live conversations now start muted too.
-- Krys knows its own version. Ask "what's new?" and it tells you about this app, not about the AI model it thinks with.
+- **Security, on the computer:** when Krys works on its own, it runs everyday commands without asking. Some commands could be written so that they slipped past that check, for example with misleading quotes. Those ways are closed. Please update.
+- Krys asks less while it works on a project. With "Only what matters" chosen under Abilities, it reads files and runs the project's own tests without a question. Deleting, installing and unknown programs still ask.
 
-Everything from 4.9.0 is included.
+The phone app has the same features as 4.10.0. Everything from 4.10.0 is included.
