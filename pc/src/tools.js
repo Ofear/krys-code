@@ -259,7 +259,7 @@ class Tools {
     if (cli.own(c, this.home) || a.folder && cli.own(String(a.folder) + '/', this.home)) return "NOT run: that is Krys' own settings. Only the user changes them, in the settings window.";
     this.fresh = false;
     if (this.commands !== 'read' || !cli.reads(c)) { const w = cli.warning(c), scope = w ? null : permit.command(c, a.folder), core = `Run this${a.folder ? ` in ${a.folder}` : ''}?\n${c}`; if (!await this.may(`${core}\n${w ? w + ' ' : ''}(${String(a.why || 'no reason given').slice(0, 140)})${scope?.again && this.ask !== 'every' ? `\nA yes covers ${scope.label}, until this request is done.` : ''}`, scope, cli.calm(c), core)) return "The user said no. Don't try another way round."; }
-    this.host.status(`Running ${c.split(/\s/)[0].slice(0, 40)}…`); const { c: inner, folder: where } = cli.within(c, a.folder), project = cli.project(where), box_ = this.broker?.strict() && !this.fresh ? { kind: cli.work(inner) && project ? 'work' : 'look', project, own: this.home } : null;
+    this.host.status(`Running ${c.split(/\s/)[0].slice(0, 40)}…`); const { c: inner, folder: where } = cli.within(c, a.folder), project = cli.project(where), box_ = this.broker?.strict() && !this.fresh ? { kind: cli.work(inner) && project && !/^\s*git\s/.test(inner) ? 'work' : 'look', project, own: this.home } : null;
     const r = await cli.run(c, { folder: a.folder, signal: this.signal, box: box_ }); this.heldNow = !!r.held; if (box_ && !r.held && !Tools.saidNoBox) { Tools.saidNoBox = true; this.broker.noted('sandbox', 'not there on this computer'); } this.signal?.throwIfAborted(); this.sawScreen = true; return r.text;
   }
   async agent(a) {

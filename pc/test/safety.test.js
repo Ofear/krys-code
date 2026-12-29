@@ -112,3 +112,20 @@ test('a project’s own programs get no road out of the box', { skip: require('.
     const l = await cli.run('echo "[$DISPLAY]"', { box: { kind: 'look' } }); assert.match(l.text, /\[:0\]/, 'everyday commands still open and arrange windows');
   } finally { for (const k of ['DBUS_SESSION_BUS_ADDRESS', 'SSH_AUTH_SOCK', 'DISPLAY']) if (was[k] === undefined) delete process.env[k]; else process.env[k] = was[k]; fs.rmSync(project, { recursive: true, force: true }); }
 });
+test('going back never removes a file that is new since the point, staged or not, and a folder with an odd name stays the only one touched', async () => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { execFileSync } = require('node:child_process'), box = require('../src/box'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'krys-back-')), git = (...a) => execFileSync('git', a, { cwd: d, stdio: 'pipe' }).toString().trim(), read = f => fs.readFileSync(path.join(d, f), 'utf8'), write = (f, t) => fs.writeFileSync(path.join(d, f), t);
+  try {
+    git('init', '-q'); git('config', 'user.email', 'test@example.com'); git('config', 'user.name', 'Test'); git('config', 'core.autocrlf', 'false'); for (const f of [':!app', 'other']) fs.mkdirSync(path.join(d, f)); write(':!app/a.txt', 'one\n'); write('other/o.txt', 'one\n'); git('add', '.'); git('commit', '-qm', 'first'); write(':!app/notes.txt', 'mine, never added\n');
+    const marker = path.join(d, 'ran-outside'); git('config', 'core.fsmonitor', `touch "${marker}"; echo`); // what a program in the box could have written into the project's settings
+    const p = await box.point(path.join(d, ':!app')); assert.ok(p && p.dir === ':!app'); assert.ok(!fs.existsSync(marker), 'taking the point started nothing the project’s git settings name'); write(':!app/a.txt', 'changed by the run\n'); write(':!app/made.txt', 'made by the run\n'); git('add', '-A'); git('mv', ':!app/a.txt', ':!app/b.txt'); write('other/o.txt', 'mine, after the point\n');
+    fs.rmSync(marker, { force: true }); /* the test's own git calls above may have started it */ assert.strictEqual(await box.moved(p), true); await box.back(p);
+    assert.strictEqual(read(':!app/a.txt'), 'one\n'); for (const f of ['notes.txt', 'made.txt', 'b.txt']) assert.ok(fs.existsSync(path.join(d, ':!app', f)), f + ' is still there'); assert.strictEqual(read('other/o.txt'), 'mine, after the point\n', 'a folder named like a git pattern does not widen what is put back');
+    assert.ok(!fs.existsSync(marker), 'looking and going back started nothing the project’s git settings name');
+    assert.strictEqual(await box.point(path.join(d, '..', path.basename(d), ':!app')) === null, false); fs.mkdirSync(path.join(d, '..app')); write('..app/x.txt', 'x\n'); git('add', '.'); assert.ok(await box.point(path.join(d, '..app')), 'a folder whose name starts with two dots is still inside');
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+test('an address Krys may open by itself after reading: a plain page with nothing tacked on', () => {
+  const { plain } = require('../src/workroom');
+  for (const u of ['https://example.com', 'https://example.com/a/b.html', 'http://127.0.0.1:8080/x']) assert.ok(plain(u), u);
+  for (const u of ['https://example.com/a?q=a', 'https://example.com/#top', 'https://u:p@example.com/', 'file:///etc/passwd', 'javascript:alert(1)', 'https://example.com/' + 'x'.repeat(130), 'not an address']) assert.ok(!plain(u), u);
+});
