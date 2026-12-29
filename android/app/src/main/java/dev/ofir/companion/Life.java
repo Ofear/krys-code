@@ -36,10 +36,11 @@ public final class Life {
             case "aim": return "matters now: " + w;
             case "hint": return "noticed: " + x.optString("title") + ". " + x.optString("why") + " " + x.optString("offer");
             case "risk": return "early warning: " + x.optString("title") + ", " + day(x.optLong("date")) + ". " + x.optString("why") + " To prevent it: " + x.optString("step");
+            case "task": return Tasks.line(x);
             default: return "";
         }
     }
-    /** Something that takes days. A computer with Krys does the work; it is noted, shown and answered here. */
+    /** Something that takes days. The device it was given to does the work; another one takes over when that one is off. */
     static JSONObject goal(Mind mind, String what, String done, long by, String me) throws JSONException { return mind.keep("goal", new JSONObject().put("what", cut(what, 1200)).put("done", cut(done, 400)).put("by", by).put("state", "active").put("next", System.currentTimeMillis()).put("dev", me)); }
     static int openGoals(Mind mind) { int n = 0; for (JSONObject g : mind.items("goal")) if (!g.optString("state").equals("finished")) n++; return n; }
 
@@ -105,12 +106,12 @@ public final class Life {
             case "start_goal": {
                 if (a.optString("goal").trim().isEmpty()) return "Say what the goal is.";
                 if (openGoals(mind) >= 5) return "There are five already. Ask which one to stop.";
-                return "Taken on [" + goal(mind, a.optString("goal"), a.optString("done_when"), when(a.optString("by"), 0), me).optString("id") + "]. The work is done on the user's computer while Krys is on there: up to six steps a day, only looking things up and preparing, with a report in the evening. Tell the user that in one sentence.";
+                return "Taken on [" + goal(mind, a.optString("goal"), a.optString("done_when"), when(a.optString("by"), 0), me).optString("id") + "]. This " + device + " does the work by itself, or another device when this one can't: up to six steps a day, only looking things up and preparing, with a report in the evening. Tell the user that in one sentence.";
             }
             case "answer_goal": {
                 JSONObject x = mind.item(a.optString("id").trim()); if (x == null || !x.optString("k").equals("goal")) return "There is no goal with that id.";
                 if (a.optBoolean("pause")) mind.change(x.optString("id"), "state", "paused"); else mind.change(x.optString("id"), "state", "active", "answered", cut(a.optString("answer"), 1500), "next", System.currentTimeMillis(), "fails", 0);
-                return a.optBoolean("pause") ? "Paused." : "Going on with it, on the computer.";
+                return a.optBoolean("pause") ? "Paused." : "Going on with it.";
             }
             case "note_aim": {
                 if (what.isEmpty()) return "Say what matters."; List<JSONObject> l = mind.items("aim"); for (JSONObject x : l) if (x.optString("what").equalsIgnoreCase(what)) return "Already kept.";
@@ -153,6 +154,8 @@ public final class Life {
         StringBuilder b = new StringBuilder("You are meant to be a second self for the user, not a tool they operate: notice promises and decisions in what they say and keep them with note_promise and note_decision without making a fuss, and use what you know. Always be open that you are Krys, never pretend to be the user to other people.");
         List<JSONObject> n = new ArrayList<>();
         for (JSONObject x : mind.items("night")) if (x.optString("result").isEmpty()) n.add(x);
+        List<JSONObject> t = new ArrayList<>(); for (JSONObject x : mind.items("task")) if (x.optString("state").matches("working|waiting|queued")) t.add(x);
+        add(b, "Requests that are not finished (my_tasks shows them all):", t, 12);
         add(b, "Open promises the user made:", byDue(mind.items("promise")), 25);
         add(b, "Standing tasks:", mind.items("watch"), 20);
         add(b, "On the list for tonight:", n, 20);

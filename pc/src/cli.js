@@ -75,7 +75,7 @@ function unquote(c) {
   return ok ? s : null;
 }
 /** A file or a folder of the project the command runs in, never somewhere else. */
-const INSIDE = '(?!\\S*\\.\\.)[\\w][\\w./@-]*', WORDS = '(?: [\\w./:@%+,=-]+)*', OUTWARD = /\b(?:install|uninstall|deploy|publish|release|upload|push|login|logout|destroy|prune|clean\w*|remove|delete|drop|reset|wipe|erase|purge)\b/i;
+const INSIDE = '(?!\\S*\\.\\.)[\\w][\\w./@-]*', WORDS = '(?: [\\w./:@%+,=-]+)*', OUTWARD = /install|deploy|publish|release|upload|push|login|logout|destroy|prune|clean|remove|delete|drop|reset|wipe|erase|purge|migrat|send/i;
 /** Running what belongs to a project: its programs, builds and checks. One yes covers these, because they are what working on a project is; they still never start without one. */
 const WORK = {
   node: a => has(a, new RegExp(`^${INSIDE}\\.[cm]?js${WORDS}$`)), python3: a => has(a, new RegExp(`^${INSIDE}\\.py${WORDS}$`)), python: a => WORK.python3(a),

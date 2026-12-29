@@ -174,7 +174,22 @@ final class Brain {
         t.renameTo(f);
     }
     /** Keeps an exchange. */
-    void said(String q, String a) { mind.heardName(q); old.add(Collections.singletonList(mind.add(q, a, DEVICE)), 0); changed(); }
+    void said(String q, String a) { said(q, a, null); }
+    void said(String q, String a, List<String> did) { mind.heardName(q); old.add(Collections.singletonList(mind.add(q, a, DEVICE, did)), 0); changed(); }
+    /** A request that never got its answer: kept for the user to find, but not part of the conversation. how: failed or stopped. */
+    void unanswered(String q, String how, List<String> did) {
+        try { JSONObject t = new JSONObject().put("id", UUID.randomUUID().toString().replace("-", "").substring(0, 12)).put("t", System.currentTimeMillis()).put("d", DEVICE).put("q", q.length() > 4000 ? q.substring(0, 4000) : q).put("a", "").put("s", how); if (!did.isEmpty()) t.put("did", Mind.did(did)); old.add(Collections.singletonList(t), 0); } catch (JSONException e) { throw new IllegalStateException(e); }
+        changed();
+    }
+    private Tasks tasks;
+    /** The list of tasks, one per process like everything here. */
+    synchronized Tasks tasks() {
+        if (tasks == null) tasks = new Tasks(new Tasks.Host() {
+            public Mind mind() { return mind; } public String me() { return prefs.sp.getString("me", ""); } public String name() { return DEVICE; } public long now() { return System.currentTimeMillis(); }
+            public Permits.Store doing() { return new Permits.Store() { public String get() { return prefs.sp.getString("doing", ""); } public void set(String v) { prefs.sp.edit().putString("doing", v).commit(); } }; }
+            public void changed() { Brain.this.changed(); } public boolean trusts() { return prefs.sp.getBoolean("reach", false); } });
+        return tasks;
+    }
     void wipeHistory() { mind.set("wiped", System.currentTimeMillis(), 0); mind.newChat(); gather(); written.clear(); changed(); }
 
     private Object out(String k) {

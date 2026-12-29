@@ -51,6 +51,16 @@ public final class History {
         return l;
     }
 
+    /** One page for the user to read, newest first. before: only older than this; 0 for the newest. device: only from there. query: only what matches. */
+    public synchronized JSONObject page(String query, long before, String device, int max) throws JSONException {
+        List<JSONObject> all = new ArrayList<>(), found = new ArrayList<>(); TreeSet<String> devices = new TreeSet<>();
+        for (Map<String, JSONObject> b : months.values()) for (JSONObject x : b.values()) { all.add(x); if (!x.optString("d").isEmpty()) devices.add(x.optString("d")); }
+        for (JSONObject x : query.trim().isEmpty() ? all : search(Collections.singletonList(query), 0, Long.MAX_VALUE, 400)) if ((before <= 0 || x.optLong("t") < before) && (device.isEmpty() || x.optString("d").equals(device))) found.add(x);
+        Collections.sort(found, (a, b) -> Long.compare(b.optLong("t"), a.optLong("t")));
+        JSONArray l = new JSONArray(); for (JSONObject x : found.subList(0, Math.min(max, found.size()))) l.put(x);
+        return new JSONObject().put("list", l).put("more", found.size() > max).put("devices", new JSONArray(devices)).put("total", all.size());
+    }
+
     private static final class Hit { JSONObject x; Map<String, Integer> n = new HashMap<>(); int len; double s; }
 
     /** Best matches for any of the queries (BM25), newest first among equals. */

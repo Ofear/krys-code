@@ -1,7 +1,7 @@
 'use strict';
 const app = document.getElementById('app'), stone = new Crystal(document.getElementById('c'));
 const phone = () => S.platform === 'android', wide = matchMedia('(min-width: 860px)');
-let S = null, page = '', drag = null; // page '' is the home screen, on narrow screens only
+let S = null, page = location.hash.slice(1), drag = null; // page '' is the home screen, on narrow screens only
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) if (k.startsWith('aria') || k === 'role') e.setAttribute(k.replace('aria', 'aria-').toLowerCase(), v); else if (k === 'style') e.style.cssText = v; else e[k] = v; e.append(...kids.filter(k => k !== null && k !== undefined && k !== false)); return e; };
 let toastTimer; const toast = t => { const x = document.getElementById('toast'); x.textContent = t; x.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => x.hidden = true, 5000); };
 async function call(n, ...a) { const r = await host.call(n, ...a); if (r?.error) { toast(r.error); throw new Error(r.error); } return r?.value; }
@@ -372,6 +372,7 @@ function steps() {
 
 function render() {
   if (!S || drag !== null) return;
+  if (page && !PAGES[page]) page = '';
   if (wide.matches && !page) page = 'think';
   const $ = id => document.getElementById(id), keep = [...document.querySelectorAll('button,input,textarea')].indexOf(document.activeElement), y = [scrollY, app.scrollTop];
   document.body.dataset.page = page || 'home';

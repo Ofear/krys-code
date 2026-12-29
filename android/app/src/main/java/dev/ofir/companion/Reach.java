@@ -9,13 +9,13 @@ import org.json.*;
 public final class Reach {
     public static final class Device { public String id, name, tag; public long t; }
     /** A task from another device. ask puts a question to the user there; the answer comes to the callback: 0 no, 1 yes, 2 always. */
-    public interface Task { String q(); String said(); String from(); void status(String s); void ask(String text, String always, Answer a); void settled(); boolean stopped(); /** A picture that goes back with the answer. */ void pic(String jpeg); }
+    public interface Task { String q(); String said(); String from(); void status(String s); void ask(String text, String always, Answer a); void settled(); boolean stopped(); /** A picture that goes back with the answer. */ void pic(String jpeg); /** What was done here, for the history there. */ void did(List<String> l); }
     public interface Answer { void is(int v); }
     public interface Me { Sync sync(); String id(); String name(); boolean allowed(); boolean firstTime(String task); String work(Task t) throws Exception; /** This screen as a small JPEG in base64, or null when it can't be shown. */ String frame() throws Exception; boolean canShow(); /** Someone started watching, or null: stopped. */ void watched(String from); }
     /** Watching the other device's screen while it works. n counts the pictures; null when it is over. */
     public interface Frames { void frame(String jpeg); }
     public interface Eye { void start(Frames f); void stop(); }
-    public interface Host { void status(String s); int confirm(String text, String always); boolean stopped(); void pic(String jpeg); /** There is something to watch, or null: not any more. */ void viewable(Eye e); }
+    public interface Host { void status(String s); int confirm(String text, String always); boolean stopped(); void pic(String jpeg); void did(List<String> l); /** There is something to watch, or null: not any more. */ void viewable(Eye e); }
 
     private static final String DEV = "krys-dev-", DO = "krys-do-";
     private static final long FRESH = 600000;
@@ -113,7 +113,7 @@ public final class Reach {
             public void run() { while (!over[0]) try { if (watch[0] && !stop[0]) shoot(); Thread.sleep(pace); } catch (InterruptedException e) { return; } catch (Exception e) { try { Thread.sleep(pace); } catch (InterruptedException x) { return; } } if (watch[0]) try { shoot(); } catch (Exception e) { /* the last one stays */ } }
         });
         show.start();
-        final String[] pic = {null};
+        final String[] pic = {null}; final List<String> did = new ArrayList<>();
         String text; boolean ok = true;
         try {
             text = me.work(new Task() {
@@ -125,13 +125,14 @@ public final class Reach {
                 public void settled() { synchronized (state) { if (state.has("ask")) { state.remove("ask"); dirty[0] = true; } waiting[0] = null; } }
                 public boolean stopped() { return stop[0]; }
                 public void pic(String p) { pic[0] = p; }
+                public void did(List<String> l) { did.addAll(l); }
             });
         } catch (Exception e) { ok = false; text = e.getMessage() == null ? "something went wrong" : e.getMessage(); }
         over[0] = true;
         pump.join(30000); show.join(15000);
         if (watch[0]) me.watched(null);
         busy = false;
-        try { s.drive().write(mine, put(s, new JSONObject().put("v", 1).put("id", j.getString("id")).put("state", ok ? "done" : "failed").put("text", cut(text, 12000)).putOpt("pic", ok ? pic[0] : null).putOpt("film", film[0]))); } catch (Exception e) { /* the asking side gives up by itself */ }
+        try { s.drive().write(mine, put(s, new JSONObject().put("v", 1).put("id", j.getString("id")).put("state", ok ? "done" : "failed").put("text", cut(text, 12000)).putOpt("pic", ok ? pic[0] : null).putOpt("film", film[0]).putOpt("did", ok && !did.isEmpty() ? Mind.did(did) : null))); } catch (Exception e) { /* the asking side gives up by itself */ }
         Thread t = new Thread(new Runnable() { public void run() { try { Thread.sleep(30000); del(s, film[0]); Thread.sleep(60000); } catch (InterruptedException e) { /* now */ } del(s, mine); } });
         t.setDaemon(true); t.start();
     }
@@ -181,6 +182,7 @@ public final class Reach {
                 if (!b.optString("film").isEmpty()) eye.film = b.optString("film");
                 if (st.equals("working") && b.optInt("view") != 0 && !offered) { offered = true; host.viewable(eye); }
                 if (st.equals("done") && b.optString("pic").length() > 0 && b.optString("pic").length() < 4000000) host.pic(b.optString("pic"));
+                if (st.equals("done") && b.optJSONArray("did") != null) { List<String> l = new ArrayList<>(); JSONArray x = b.optJSONArray("did"); for (int i = 0; i < Math.min(20, x.length()); i++) l.add(cut(x.optString(i), 200)); host.did(l); }
                 if (st.equals("done")) return "On " + name + ": " + b.optString("text");
                 if (st.equals("failed")) return "NOT done. " + name + " says: " + b.optString("text");
                 JSONObject k = b.optJSONObject("ask");

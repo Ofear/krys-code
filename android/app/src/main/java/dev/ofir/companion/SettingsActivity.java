@@ -47,8 +47,11 @@ public final class SettingsActivity extends Activity {
             return in.consumeSystemWindowInsets();
         });
         setContentView(root);
-        web.loadUrl("file:///android_asset/ui/index.html");
+        web.loadUrl("file:///android_asset/ui/index.html#" + page(getIntent()));
     }
+    /** Which page a notification leads to. */
+    private static String page(Intent i) { String p = i == null ? null : i.getStringExtra("page"); return p != null && p.matches("[a-z]+") ? p : ""; }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (!page(i).isEmpty()) web.evaluateJavascript("window.__open&&__open('" + page(i) + "')", null); }
 
     @Override public void onBackPressed() {
         web.evaluateJavascript("!!(window.__back&&__back())", new ValueCallback<String>() {
@@ -106,6 +109,16 @@ public final class SettingsActivity extends Activity {
             case "ideaCopy": { JSONObject i = brain.mind.item(a.getString(0)); if (i != null) ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Krys", Slips.request(brain.mind, i))); reply(id, null, null); return; }
             case "openSource": if (a.getString(0).startsWith("https://")) startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(a.getString(0)))); reply(id, null, null); return;
             case "dropItem": brain.mind.drop(a.getString(0)); brain.changed(); reply(id, state(), null); return;
+            case "history": { final JSONObject o = a.getJSONObject(0); later2(id, () -> brain.old.page(o.optString("query"), o.optLong("before"), o.optString("device"), 30)); return; }
+            case "task": if (!brain.tasks().act(a.getString(0), a.getString(1))) { reply(id, null, "That task is being done right now, or it is gone."); return; } go(CompanionService.NEXT); reply(id, state(), null); return;
+            case "addTask": {
+                String q = a.getString(0).trim(), d = a.optString(1), to = ""; Reach k = CompanionService.known; if (q.isEmpty()) { reply(id, null, "Say what to do."); return; }
+                if (!d.isEmpty()) { if (k != null) for (Reach.Device x : k.devices) if (x.name.equals(d)) to = x.id; if (to.isEmpty()) { reply(id, null, d + " isn't there right now."); return; } }
+                brain.tasks().add(q, to, d, q, ""); go(CompanionService.NEXT); reply(id, state(), null); return;
+            }
+            case "stopTask": go(CompanionService.HALT); web.postDelayed(() -> { try { reply(id, state(), null); } catch (JSONException e) { reply(id, null, e.getMessage()); } }, 600); return;
+            case "readNotes": for (JSONObject n : brain.mind.items("note")) if (n.optLong("seen") == 0) brain.mind.change(n.optString("id"), "seen", System.currentTimeMillis()); clearNotes(); brain.changed(); reply(id, state(), null); return;
+            case "dropNote": brain.mind.drop(a.getString(0)); brain.changed(); reply(id, state(), null); return;
             case "dropNews": { JSONArray l = CompanionService.news(prefs.sp), o = new JSONArray(); for (int i = 0; i < l.length(); i++) if (l.getJSONObject(i).optLong("t") != a.optLong(0)) o.put(l.get(i)); prefs.sp.edit().putString("news", o.toString()).apply(); reply(id, state(), null); return; }
             case "copy": ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Krys", a.getString(0))); reply(id, null, null); return;
             case "teachMe": if (!CompanionService.running) { reply(id, null, "Bring Krys up first"); return; } startService(new Intent(this, CompanionService.class).setAction("TEACH").putExtra("name", a.getString(0))); reply(id, null, null); moveTaskToBack(true); return;
@@ -197,6 +210,7 @@ public final class SettingsActivity extends Activity {
             case "newChat": brain.mind.newChat(); brain.changed(); reply(id, state(), null); return;
             case "tokenPage": startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/settings/tokens/new?scopes=gist&description=Krys"))); reply(id, null, null); return;
             case "toggle": {
+                prefs.sp.edit().putBoolean("up", !CompanionService.running).apply();
                 if (CompanionService.running) stopService(new Intent(this, CompanionService.class));
                 else CompanionService.start(this);
                 CompanionService.running = !CompanionService.running;
@@ -207,6 +221,16 @@ public final class SettingsActivity extends Activity {
         }
     }
 
+    private void go(String what) { if (CompanionService.running) CompanionService.start(this, what); }
+    /** What was read here needs no notification any more. The one that says Krys is on stays. */
+    private void clearNotes() { android.app.NotificationManager m = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE); for (android.service.notification.StatusBarNotification n : m.getActiveNotifications()) if (n.getId() == 7) m.cancel(n.getTag(), 7); }
+    /** The notes from every device, and what this phone kept before there were any. */
+    private JSONArray news() throws JSONException {
+        List<JSONObject> l = new ArrayList<>(); String me = prefs.sp.getString("me", "");
+        for (JSONObject n : brain.mind.items("note")) l.add(new JSONObject().put("id", n.optString("id")).put("t", n.optLong("at")).put("title", n.optString("title")).put("text", n.optString("text")).put("copy", n.optString("copy")).put("from", n.optString("dev").equals(me) ? "" : n.optString("name")).put("fresh", n.optLong("seen") == 0));
+        JSONArray old = CompanionService.news(prefs.sp), o = new JSONArray(); for (int i = 0; i < old.length(); i++) l.add(old.getJSONObject(i));
+        Collections.sort(l, (x, y) -> Long.compare(y.optLong("t"), x.optLong("t"))); for (JSONObject n : l.subList(0, Math.min(40, l.size()))) o.put(n); return o;
+    }
     private static Links.Server named(Links l, String n) { for (Links.Server s : new ArrayList<>(l.servers)) if (s.name.equals(n)) return s; return null; }
 
     /** One press of Continue with Google. */
@@ -308,7 +332,7 @@ public final class SettingsActivity extends Activity {
         else if (k.equals("seenDays")) { int n = ((Number) v).intValue(); e.putInt(k, n == 7 || n == 30 || n == 365 ? n : 90).apply(); if (brain.screens != null) brain.screens.tidy(); }
         else if (k.equals("seenNot")) { String t = (String) v; e.putString(k, t.length() > 2000 ? t.substring(0, 2000) : t).apply(); }
         else if (k.equals("gender")) prefs.setGender(((Number) v).intValue());
-        else if (k.equals("provider") || k.equals("voice") || k.equals("talk") || k.equals("liveVoice") || k.equals("about") || k.matches("(model|base)_[a-z]+")) { e.putString(k, ((String) v).trim()).apply(); if (k.startsWith("model_")) prefs.touch(k, System.currentTimeMillis()); }
+        else if (k.equals("provider") || k.equals("voice") || k.equals("talk") || k.equals("liveVoice") || k.equals("tellMe") || k.equals("about") || k.matches("(model|base)_[a-z]+")) { e.putString(k, ((String) v).trim()).apply(); if (k.startsWith("model_")) prefs.touch(k, System.currentTimeMillis()); }
     }
 
     private static JSONArray devices() throws JSONException { JSONArray a = new JSONArray(); Reach k = CompanionService.known; if (k != null) for (Reach.Device d : k.devices) a.put(new JSONObject().put("id", d.id).put("name", d.name).put("t", d.t)); return a; }
@@ -316,6 +340,7 @@ public final class SettingsActivity extends Activity {
         long q = prefs.sp.getLong("seenQuiet", 0);
         return !prefs.on("seen", false) ? "Off" : q > System.currentTimeMillis() ? "Paused until " + android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date(q)) : brain.screens == null ? "The phone’s key store can’t be opened, so nothing can be kept safely" : ScreenService.live == null ? "Not saving anything. Krys needs screen access for this" : "";
     }
+    private JSONArray tasks() { JSONArray o = new JSONArray(); List<JSONObject> l = brain.tasks().list(); for (JSONObject t : l.subList(0, Math.min(80, l.size()))) o.put(t); return o; }
     private JSONObject state() throws JSONException {
         JSONArray ps = new JSONArray();
         for (Provider p : Provider.ALL) ps.put(new JSONObject().put("id", p.id).put("name", p.name).put("search", p.search).put("custom", p.custom()).put("keyHint", p.keyHint)
@@ -324,9 +349,9 @@ public final class SettingsActivity extends Activity {
                 .put("voices", new JSONArray(Arrays.asList(prefs.voiceChoices()))).put("voice", prefs.voice()).put("talk", prefs.talk()).put("liveVoice", prefs.liveVoice()).put("liveVoices", new JSONArray(Arrays.asList(prefs.liveVoices()))).put("gender", prefs.gender()).put("style", prefs.style())
                 .put("size", prefs.size()).put("video", prefs.video()).put("about", prefs.about()).put("lang", prefs.auto() || prefs.sp.getInt("lang", 0) != 3 ? prefs.sp.getInt("lang", 0) : 0)
                 .put("perms", new JSONObject().put("mic", checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
-                        .put("overlay", Settings.canDrawOverlays(this)).put("screen", ScreenService.live != null).put("brightness", Settings.System.canWrite(this)).put("notices", Notices.on(this)).put("noticesLive", Notices.live != null).put("calendar", checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED));
+                        .put("overlay", Settings.canDrawOverlays(this)).put("screen", ScreenService.live != null).put("brightness", Settings.System.canWrite(this)).put("notices", Notices.on(this)).put("noticesLive", Notices.live != null).put("post", ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).areNotificationsEnabled()).put("calendar", checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED));
         long until = prefs.sp.getLong("holdUntil", 0);
-        s.put("life", Life.view(brain.mind)).put("receipts", PhoneTools.receipts(this).view(80)).put("judged", PhoneTools.judge(this).view()).put("news", CompanionService.news(prefs.sp)).put("night", prefs.sp.getInt("night", 3)).put("guess", prefs.on("guess", true)).put("improve", prefs.on("improve", true)).put("startup", prefs.on("startup", true)).put("usage", brain.usage.view()).put("budget", prefs.sp.getInt("budget", 0)).put("maker", Build.MANUFACTURER + " " + Build.BRAND).put("seen", prefs.on("seen", false)).put("seenNot", prefs.sp.getString("seenNot", "")).put("seenDays", prefs.sp.getInt("seenDays", 90)).put("seenAt", brain.screens == null ? new JSONObject() : brain.screens.view()).put("seenWhy", seenWhy()).put("seenNote", ScreenService.note).put("own", prefs.on("own", true)).put("whisper", prefs.on("whisper", true))
+        s.put("life", Life.view(brain.mind)).put("receipts", PhoneTools.receipts(this).view(80)).put("judged", PhoneTools.judge(this).view()).put("news", news()).put("tasks", tasks()).put("me", prefs.sp.getString("me", "")).put("tellMe", prefs.sp.getString("tellMe", "speak")).put("night", prefs.sp.getInt("night", 3)).put("guess", prefs.on("guess", true)).put("improve", prefs.on("improve", true)).put("startup", prefs.on("startup", true)).put("usage", brain.usage.view()).put("budget", prefs.sp.getInt("budget", 0)).put("maker", Build.MANUFACTURER + " " + Build.BRAND).put("seen", prefs.on("seen", false)).put("seenNot", prefs.sp.getString("seenNot", "")).put("seenDays", prefs.sp.getInt("seenDays", 90)).put("seenAt", brain.screens == null ? new JSONObject() : brain.screens.view()).put("seenWhy", seenWhy()).put("seenNote", ScreenService.note).put("own", prefs.on("own", true)).put("whisper", prefs.on("whisper", true))
                 .put("hold", until > System.currentTimeMillis() ? new JSONObject().put("until", until).put("n", Notices.count()).put("list", Notices.list()) : JSONObject.NULL);
         JSONArray sv = new JSONArray(), ag = new JSONArray();
         Links l = PhoneTools.links(this);
@@ -377,7 +402,11 @@ public final class SettingsActivity extends Activity {
         else if (what.equals("app")) startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, me));
         else if (what.equals("screen")) openAccessibility();
         else if (what.equals("notices")) startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));
-        else if (what.equals("calendar")) requestPermissions(new String[]{Manifest.permission.READ_CALENDAR}, 2);
+        else if (what.equals("post")) {
+            if (Build.VERSION.SDK_INT >= 33 && !prefs.on("askedPost", false)) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 3);
+            else startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+            prefs.sp.edit().putBoolean("askedPost", true).apply();
+        } else if (what.equals("calendar")) requestPermissions(new String[]{Manifest.permission.READ_CALENDAR}, 2);
     }
 
     /** Goes as close to Krys's own switch as this phone allows: its page, then the installed services list, then the main page. */

@@ -30,10 +30,10 @@ class Tasks {
       step: (tool, what) => { if (over || LOOKS.has(tool)) return; const fresh = !id; make(); if (what && (fresh || this.now() - told > STEP)) { told = this.now(); mind.change(id, { step: cut(what, 160) }); this.changed(); } else if (fresh) this.changed(); },
       /** state: done, failed, stopped, waiting, or joined when a later request took it over. */
       end: (state, { a = '', why = '', ask = '' } = {}) => {
-        if (over) return; over = true; const d = { ...this.doing.get() }; delete d[key]; this.doing.set(d);
-        if (state === 'joined') { if (id) mind.drop(id); } else if (state === 'failed' || state === 'waiting') make();
+        if (over) return; over = true; if (state === 'joined') { if (id) mind.drop(id); } else if (state === 'failed' || state === 'waiting') make();
+        const d = { ...this.doing.get() }; delete d[key]; this.doing.set(d);
         if (!id || state === 'joined') return void (id && this.changed());
-        mind.change(id, { state, ended: this.now(), step: '', a: cut(a, 3000), why: cut(why, 300), ask: cut(ask, 1200), okay: '', okBy: '' }); this.changed();
+        mind.change(id, { state, ended: this.now(), step: '', a: cut(a, 3000), why: cut(why, 300), ask: cut(ask, 1200), okay: '', okBy: '' }); this.tidy(); this.changed();
       },
     };
   }

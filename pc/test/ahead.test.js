@@ -12,7 +12,7 @@ test('it does not call a goal reached until a second look agrees', async () => {
   a.m.change(id, { next: 0 }); a.say = [done, { reached: true }]; await a.goals(); assert.equal(a.m.item(id).state, 'finished'); assert.match(a.cards[0].title, /^Reached/); assert.match(a.cards[0].text, /Three listings/);
 });
 test('a question stops the work until it is answered; three failures ask instead of going on', async () => {
-  const a = make(), id = start(a); a.say = [{ did: 'Looked', question: 'With parking?' }]; await a.goals(); assert.equal(a.m.item(id).state, 'waiting'); a.report(); assert.equal(a.cards.length, 0, 'not while they are away'); a.gone = false; a.report(); assert.equal(a.cards[0].text, 'With parking?'); a.report(); assert.equal(a.cards.length, 1);
+  const a = make(), id = start(a); a.say = [{ did: 'Looked', question: 'With parking?' }]; await a.goals(); assert.equal(a.m.item(id).state, 'waiting'); a.report(); assert.equal(a.cards[0].text, 'With parking?', 'also while they are away: the phone brings it to them'); a.gone = false; a.report(); assert.equal(a.cards.length, 1, 'and only once');
   a.m.change(id, { next: 0 }); await a.goals(); assert.equal(a.asked.length, 1); await life.run('answer_goal', { id, answer: 'Yes, with parking' }, { mind: a.m, me: a.me }); a.m.change(id, { next: 0 }); a.say = [{ did: 'Filtered' }]; await a.goals(); assert.match(a.asked.at(-1), /Yes, with parking/); assert.equal(a.m.item(id).answered, '');
   for (let i = 0; i < 3; i++) { a.m.change(id, { next: 0 }); a.t += H; a.say = [new Error('no internet')]; await a.goals(); } assert.equal(a.m.item(id).state, 'waiting'); assert.match(a.m.item(id).ask, /three times.*no internet/);
 });

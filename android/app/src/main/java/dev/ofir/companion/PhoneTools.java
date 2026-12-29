@@ -37,6 +37,12 @@ final class PhoneTools implements ChatClient.Tools {
         /** What the AI privately thinks the user will answer; null when it can't tell. */
         Boolean guess(String question, JSONArray past);
         void offer(Permits.Scope s, String text);
+        /** Something was done: for the list of tasks. */
+        void stepped(String tool, String what);
+        /** The queue. Returns what to say about it, or null where there is none. */
+        String queue(String task, String device); String tasks(String action, String id);
+        /** It needs the screen, and the phone is locked. */
+        void locked();
     }
     boolean own; // the user has handed over the everyday decisions
     boolean quiet; // background work: looking only, and nobody to ask
@@ -82,16 +88,20 @@ final class PhoneTools implements ChatClient.Tools {
     private boolean yes(String q) { return host.confirm(q, "") > 0; }
     /** Asks, unless the user has said this kind of thing may always be done and it is what they just asked for. */
     private String how = "";
+    final List<String> did = new ArrayList<>();
+    private final Set<String> given = new HashSet<>(); // what one yes covers until this request is done
     private boolean may(String q, Permits.Scope s) { return may(q, s, false); }
     private boolean may(final String q, Permits.Scope s, boolean calm) {
         if (calm && own) { how = "On its own"; return true; }
+        if (s != null && s.again && given.contains(s.key)) { how = "You said yes"; return true; }
+        final Permits.Scope covers = s;
         if (!standing) s = null;
         if (s != null && permits.ok(s, words)) { host.status("Going ahead: you always allow " + s.label + "."); how = "You always allow this"; return true; }
         final Permits.Scope sc = s;
         final java.util.concurrent.FutureTask<Boolean> g = new java.util.concurrent.FutureTask<>(new java.util.concurrent.Callable<Boolean>() { public Boolean call() { return host.guess(q, judge(c).past(sc.key)); } });
         if (s != null && new Prefs(c).on("guess", true)) new Thread(g).start();
         final int v = host.confirm(q, s == null ? "" : s.label);
-        if (v > 0) how = "You said yes";
+        if (v > 0) { how = "You said yes"; if (covers != null && covers.again) given.add(covers.key); }
         if (s != null && new Prefs(c).on("guess", true)) new Thread(new Runnable() { public void run() {
             Boolean said = null;
             try { said = g.get(30, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception e) { /* no guess */ }
@@ -209,7 +219,8 @@ final class PhoneTools implements ChatClient.Tools {
             Brain.get(c).usage.tool(name, r.text.matches("(?s)(?:NOT done|That didn't work|Android refused|NOT shown|Not found\\.|It FAILED).*"));
             if (new Prefs(c).on("improve", true)) Slips.tool(Brain.get(c).mind, name, r.text, words);
             String did = told(name, a);
-            if (!did.isEmpty() && !FAILED.matcher(r.text).find()) { Object back = after(name, was); receipts(c).add(did, back == null ? null : name.equals("volume") || name.equals("brightness") ? name : name.equals("always_allow") ? "permit" : name.equals("remember") || name.equals("forget") ? "memory" : "life", back, how); }
+            if (r.text.equals("The phone is locked.")) host.locked();
+            if (!did.isEmpty() && !FAILED.matcher(r.text).find()) { this.did.add(did); host.stepped(name, did); Object back = after(name, was); receipts(c).add(did, back == null ? null : name.equals("volume") || name.equals("brightness") ? name : name.equals("always_allow") ? "permit" : name.equals("remember") || name.equals("forget") ? "memory" : "life", back, how); }
             return r;
         }
         catch (SecurityException e) { return say("Android refused: " + e.getMessage()); }
@@ -259,6 +270,7 @@ final class PhoneTools implements ChatClient.Tools {
             case "forget": return "Forgot something it remembered";
             case "forget_screens": return a.optInt("minutes") > 0 ? "Erased the last " + a.optInt("minutes") + " minutes of screen memory" : "Erased the screen memory";
             case "note_promise": return "Kept your promise: " + what;
+            case "queue_task": return "Put in the queue: " + first(a.optString("task"), 140);
             case "start_goal": return "Took on a goal: " + first(a.optString("goal"), 140);
             case "answer_goal": return a.optBoolean("pause") ? "Paused a goal" : "Went on with a goal";
             case "note_aim": return "Kept what matters to you: " + what;
@@ -291,6 +303,8 @@ final class PhoneTools implements ChatClient.Tools {
             return say(done);
         }
         switch (name) {
+            case "queue_task": if (sawScreen && !own && !yes(told(name, a) + "?")) return say("The user said no."); return say(host.queue(a.optString("task").trim(), a.optString("device").trim()));
+            case "my_tasks": return say(host.tasks(a.optString("action", "list"), a.optString("id").trim()));
             case "what_i_did": {
                 JSONArray l = receipts(c).view(25); StringBuilder o = new StringBuilder();
                 for (int i = 0; i < l.length(); i++) { JSONObject x = l.getJSONObject(i); o.append(i > 0 ? "\n[" : "[").append(x.optString("id")).append("] ").append(Life.day(x.optLong("t"))).append(": ").append(x.optString("what")).append(x.has("undone") ? " (undone)" : x.optBoolean("can") ? " (can be undone)" : ""); }
