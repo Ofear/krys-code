@@ -9,6 +9,8 @@ class Reach {
   /** sync() the live connection or null. me: { id, name }. allowed() this device's own switch. work(task) does one task here. seen: { get, set } remembers finished ids. frame(): this screen as a small JPEG in base64, or '' ; watched(from or ''): someone started or stopped watching. */
   /** keys: { pub, key } this device's own pair. pins: { get, set } the devices known here, by id: { pub, name, ok }. strict(): only a device allowed here may ask. noted(rule, what). */
   constructor(o) { Object.assign(this, { devices: [], busy: false, beat: 1200, pace: 1500, wait: 45000, frame: null, watched: () => {}, told: 0, keys: null, pins: { get: () => ({}), set: () => {} }, strict: () => false, noted: () => {} }, o); }
+  /** This device's own keys now: given as they are, or as a way to get them, since a locked keychain opens later. */
+  get pair() { try { return typeof this.keys === 'function' ? this.keys() : this.keys; } catch { return null; } }
   /** Is this request really from a device the user knows here? '' when it is, otherwise why not. A device seen for the first time is remembered; it counts at once only while the newer rules just note. */
   knows(j) {
     const pins = this.pins.get(), pin = pins[j.from], pub = String(j.pub || ''), name = String(j.name || 'another device').slice(0, 40);
@@ -26,7 +28,7 @@ class Reach {
     if (!this.at || this.looking) return; this.looking = true;
     try {
       const all = await this.at.files('krys-d'), mine = all.find(f => f.name === `${DEV}${this.me.id}.json`), on = this.allowed();
-      if (on && (!mine || Date.now() - this.told > 240000)) { const t = this.put({ v: 1, ...this.me, t: Date.now(), ...(this.keys ? { pub: this.keys.pub } : {}) }); if (mine) await this.at.write(mine.id, t); else await this.at.create(t, `${DEV}${this.me.id}.json`); this.told = Date.now(); }
+      if (on && (!mine || Date.now() - this.told > 240000)) { const t = this.put({ v: 1, ...this.me, t: Date.now(), ...(this.pair ? { pub: this.pair.pub } : {}) }); if (mine) await this.at.write(mine.id, t); else await this.at.create(t, `${DEV}${this.me.id}.json`); this.told = Date.now(); }
       else if (!on && mine) { await this.del(mine.id); this.told = 0; }
       const out = []; for (const f of all) if (f.name.startsWith(DEV) && f !== mine) { const known = this.devices.find(d => d.tag === f.md5Checksum); if (known) { out.push(known); continue; } try { const d = await this.take(f.id); if (Date.now() - d.t > 30 * 864e5) await this.del(f.id); else out.push({ id: String(d.id), name: String(d.name).slice(0, 40), t: d.t, tag: f.md5Checksum, pub: String(d.pub || '') }); } catch { /* another key, or gone */ } }
       this.devices = out;
@@ -40,7 +42,7 @@ class Reach {
   }
 
   /** An answer with this device's name under it. */
-  signed(state) { return this.keys && (state.state === 'done' || state.state === 'failed') ? { ...state, sig: ident.sign(this.keys.key, ident.answered(state.id, state.state, state.text)) } : state; }
+  signed(state) { const k = this.pair; return k && (state.state === 'done' || state.state === 'failed') ? { ...state, sig: ident.sign(k.key, ident.answered(state.id, state.state, state.text)) } : state; }
   /** The working side. */
   async serve(file, j) {
     this.busy = true; let mine, state = { v: 1, id: j.id, state: 'working', status: '', ...(this.frame ? { view: 1 } : {}) }, dirty = false, over = false, watch = false, film = null, n = 0, answers = {}; const stop = new AbortController(), waiting = new Map();
@@ -61,7 +63,7 @@ class Reach {
   async send(name, q, said, { status, confirm, signal, viewable = () => {}, did = () => {} }) {
     if (!this.at) return "NOT done: this device isn't linked to others. The user can link them in the settings, under Your devices.";
     await this.look().catch(() => {}); const d = this.devices.find(d => d.name === name); if (!d) return `NOT done: ${name} isn't there. On that device, under Your devices, "Let my other devices use this one" must be on.`;
-    const id = randomBytes(9).toString('hex'), a = { v: 1, id, to: d.id, from: this.me.id, name: this.me.name, t: Date.now(), q, said, answers: {} }; if (this.keys) { a.pub = this.keys.pub; a.sig = ident.sign(this.keys.key, ident.asked(a)); }
+    const id = randomBytes(9).toString('hex'), a = { v: 1, id, to: d.id, from: this.me.id, name: this.me.name, t: Date.now(), q, said, answers: {} }; const mine_ = this.pair; if (mine_) { a.pub = mine_.pub; a.sig = ident.sign(mine_.key, ident.asked(a)); }
     /** Did the answer come from the device that was asked? Its key is the one it showed when it was first seen here. */
     const theirs = b => { const pins = this.pins.get(), pub = pins[d.id]?.pub || d.pub; if (pub && !pins[d.id]) this.pins.set({ ...pins, [d.id]: { pub, name, ok: !this.strict(), t: Date.now() } }); const ok = !!pub && !!b.sig && ident.verify(pub, ident.answered(id, b.state, b.text), b.sig); if (!ok) this.noted('device', `${name}: its answer is not signed with the key known here`); return ok || !this.strict(); }; let fa, fb, heard = Date.now(), asked = '', last = '', film = '', on = null, offered = false, over = false, chain = Promise.resolve(); const save = () => (chain = chain.catch(() => {}).then(async () => { for (let i = 0; ; i++) try { return await this.at.write(fa, this.put(a)); } catch (e) { if (i > 2 || e.status === 404) throw e; await sleep(this.beat); } }));
     // Watching runs beside the task, so a question waiting for an answer doesn't freeze the picture.

@@ -272,14 +272,14 @@ function answered(q) {
 }
 /** The user has handed over the everyday decisions: for the work at hand, which outlives a restart, or for good when they said so. */
 const HANDED = 45 * 60000, trust = words => { store.d.trusted = Date.now() + HANDED; store.d.trustedIn = store.d.req || 0; if (permit.lasting(words) && store.get('ask') !== 'own' && strict()) lasting_ = 'settings'; else if (permit.lasting(words) && store.get('ask') !== 'own') { noted('lasting', words); receipts.add('You let me work on my own from now on', { back: { way: 'ask', value: store.get('ask') }, asked: 'You said so', q: words }); store.set('ask', 'own'); lasting_ = true; } store.save(); push(); };
-let lasting_ = false, leaned_ = 0, tools_ = null, broker = null, taskNo = 0;
+let lasting_ = false, leaned_ = 0, tools_ = null, broker = null, taskNo = 0, oneRun = null;
 /** The newer rules first only keep a note of what they would have stopped, so their cost is known before they count. They count once the user turns them on. */
 const strict = () => store.get('rules') === 'on', noted = (rule, what) => { store.d.watched = [...(store.d.watched || []), { t: Date.now(), rule, what: String(what || '').slice(0, 120) }].slice(-200); store.save(); };
 /** This device's own pair of keys. The secret half is kept in the system's keychain; without one it lasts until Krys is closed. */
 function ownKeys() {
   const key = store.key('device'); if (key && store.d.pub) return { pub: store.d.pub, key };
-  const k = require('./ident').make(); if (store.d.keys?.device || store.d.aside?.device) return k; // the keychain is only locked now: the real key is still there for next time
-  try { store.setKey('device', k.key); store.d.pub = k.pub; store.save(); } catch { /* no keychain here */ } return k;
+  if (store.d.keys?.device || store.d.aside?.device) return null; // the keychain is only locked now: nothing is signed until it opens, and the real key is never replaced
+  const k = require('./ident').make(); try { store.setKey('device', k.key); store.d.pub = k.pub; store.save(); } catch { return oneRun ||= k; /* no keychain here: one for as long as Krys runs */ } return k;
 }
 /** "Just do it" was said for one request. A later, different request is not what it was said for. */
 const carried = () => (store.d.trustedIn || 0) !== (store.d.req || 0);
@@ -479,7 +479,7 @@ let reach = null;
 function openReach() {
   if (!store.d.me) { store.d.me = require('node:crypto').randomBytes(6).toString('hex'); store.save(); }
   const host = require('node:os').hostname().replace(/[^\w.-]/g, '').slice(0, 20);
-  reach = new Reach({ keys: ownKeys(), pins: { get: () => store.d.pins || {}, set: v => { store.d.pins = v; store.save(); } }, strict, noted, sync: () => brain.sync, me: { id: store.d.me, name: `${mac ? 'Mac' : linux ? 'Linux PC' : 'Windows PC'}${host ? ` (${test && process.env.COMPANION_TEST_NAME || host})` : ''}` }, allowed: () => store.get('reach'), seen: { get: () => store.d.reached || [], set: v => { store.d.reached = v; store.save(); } }, ...(test ? { beat: 150, pace: 300, wait: 5000 } : {}), frame: () => frame(), watched: by => { watchedBy = by; if (caption.isVisible() || by) show(level.shown, { force: true }); },
+  reach = new Reach({ keys: ownKeys, pins: { get: () => store.d.pins || {}, set: v => { store.d.pins = v; store.save(); } }, strict, noted, sync: () => brain.sync, me: { id: store.d.me, name: `${mac ? 'Mac' : linux ? 'Linux PC' : 'Windows PC'}${host ? ` (${test && process.env.COMPANION_TEST_NAME || host})` : ''}` }, allowed: () => store.get('reach'), seen: { get: () => store.d.reached || [], set: v => { store.d.reached = v; store.save(); } }, ...(test ? { beat: 150, pace: 300, wait: 5000 } : {}), frame: () => frame(), watched: by => { watchedBy = by; if (caption.isVisible() || by) show(level.shown, { force: true }); },
     work: async j => {
       if (!test && require('electron').powerMonitor.getSystemIdleState(1) === 'locked') return { failed: 'the screen is locked, so nothing can be done there.' };
       if (state !== 'idle' && state !== 'error' || asking || talk) { tasks.add(j.q, { said: j.said, from: j.from }); return { text: 'It is in the middle of something else now, so this is in its queue. It comes next, and the user is told how it went.' }; }

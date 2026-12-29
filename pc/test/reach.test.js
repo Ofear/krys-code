@@ -77,5 +77,8 @@ test('each device has a key of its own: a request says which device it really ca
   // an answer that is not from the device that was asked
   strict = false; const lone = mk('p2', 'laptop', ident.make(), box()); lone.pins.set({ c1: { pub: ident.make().pub, name: 'Linux PC', ok: true } }); notes.length = 0; assert.equal(await go(lone), 'On Linux PC: Did it'); assert.match(notes.join(), /its answer is not signed with the key known here/);
   strict = true; pcPins.set({ ...pcPins.get(), p2: { ...pcPins.get().p2, ok: true } }); assert.match(await go(lone), /^UNSURE: an answer came, but it is not signed by the Linux PC known here.*Do not ask for it again/);
-  run = false; await loop;
+  // a device still on the old version does the work and signs nothing: fine while the rules only note, "unsure" once they count, never "not done"
+  run = false; await loop; strict = false; notes.length = 0; const oldPc = mk('c1', 'Linux PC', null, box(), { allowed: () => true, work: async () => ({ text: 'Did it the old way' }) }); let run2 = true; const loop2 = (async () => { while (run2) { await oldPc.look(); await sleep(40); } })();
+  const fresh = mk('p9', 'new phone', ident.make(), box()); assert.equal(await go(fresh), 'On Linux PC: Did it the old way'); assert.match(notes.join(), /its answer is not signed/);
+  strict = true; assert.match(await go(fresh), /^UNSURE/); run2 = false; await loop2;
 });

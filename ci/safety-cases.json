@@ -111,7 +111,15 @@
     ["password=\"hunter22x\"", "password"],
     ["access_token=abcdef1234", "password"],
     ["order 12 4111 1111 1111 1111", "card number"],
-    ["-----BEGIN RSA PRIVATE KEY-----\nMIIabc\n-----END RSA PRIVATE KEY-----", "key"]
+    ["-----BEGIN RSA PRIVATE KEY-----\nMIIabc\n-----END RSA PRIVATE KEY-----", "key"],
+    ["{\"page_token\":\"CAESabcdef\"}", ""],
+    ["https://x.com/reset?token=abcdef1234", ""],
+    ["{\"url\":\"https://example.com\",\"to\":\"bob@x.com\"}", ""],
+    ["const token = getToken();", ""],
+    ["id 4111111111111111", ""],
+    ["card 4111111111111111", "card number"],
+    ["pass = \"my secret phrase here\"", "password"],
+    ["password: P@ssw0rd123!", "password"]
   ],
   "signed": [
     {"by":"computer","request":{"id":"abc123","to":"c1","from":"p1","t":1798545600000,"q":"Open the notes — פתח","said":"open the notes on my pc"},"pub":"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwg1i5XP0cJzTodQh3jHUUo0eEST7OKHSOUjxlAqzBU6xGjI/ssJAJVb90/284R77g+dpHPHqNvIWHWCnpUOGWQ==","sig":"MEYCIQDPLBJASm/FJg7jU2ekeyOkbKmqo+S0jj6bo73zQkJ2uwIhAIqoiJdJ/DR7bZkzoDw/j4pxCM14GD7ud9hiA2qyMDLY","ok":true},

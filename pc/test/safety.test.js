@@ -28,10 +28,10 @@ test('shared safety cases: every action is described the same way as on the phon
 });
 test('the broker keeps a record of each action, and sees a request that runs in circles', () => {
   const notes = []; let strict = false; const b = new Broker({ strict: () => strict, noted: (r, w) => notes.push(r + ':' + w), most: 5, same: 3 }), act = n => describe(n, { task: 't1', origin: 'device', seen: true });
-  for (let i = 0; i < 3; i++) assert.strictEqual(b.over(act('click'), { x: 1 }), null);
-  assert.strictEqual(b.over(act('click'), { x: 1 }), null, 'while the newer rules only note, nothing is stopped'); assert.deepStrictEqual(notes, ['limit:click']);
-  strict = true; assert.match(b.over(act('click'), { x: 1 }), /the same step 4 times/); assert.match(b.over(act('see_screen'), {}), /5 steps/);
-  assert.strictEqual(b.over(describe('click', { task: 't2' }), { x: 1 }), null, 'another request starts from nothing');
+  for (let i = 0; i < 3; i++) assert.strictEqual(b.over(act('run_command'), { x: 1 }), null);
+  assert.strictEqual(b.over(act('run_command'), { x: 1 }), null, 'while the newer rules only note, nothing is stopped'); assert.deepStrictEqual(notes, ['limit:run_command']);
+  strict = true; assert.match(b.over(act('run_command'), { x: 1 }), /the same step 4 times/); assert.match(b.over(act('see_screen'), {}), /5 steps/);
+  assert.strictEqual(b.over(describe('run_command', { task: 't2' }), { x: 1 }), null, 'another request starts from nothing');
   b.see(act('use_device'), 'On Phone: done', 'You said yes'); const l = b.list()[0];
   assert.deepStrictEqual([l.tool, l.kind, l.level, l.out, l.origin, l.seen, l.task, l.how, l.end], ['use_device', 'device', 3, true, 'device', true, 't1', 'You said yes', 'done']);
 });
@@ -49,7 +49,7 @@ test('what leaves the device: a key in it is noted, and stopped once the newer r
   assert.strictEqual(b.leaves(out, key), null); assert.deepStrictEqual(notes, ['leak:key in ask_agent']);
   assert.strictEqual(b.leaves(describe('remember', {}), key), null, 'what stays here is not checked'); assert.strictEqual(b.leaves(out, { message: 'hello' }), null);
   strict = true; assert.match(b.leaves(out, key), /NOT done: this holds what looks like a key/);
-  const cmd = describe('run_command', {}), text = 'TOKEN=abcdef123456\nfine line\nsk-proj-abcdefghijklmnopqrstuvwxyz123456';
+  const cmd = describe('run_command', {}), text = 'API_KEY=abcdef123456\nfine line\nsk-proj-abcdefghijklmnopqrstuvwxyz123456';
   const got = b.shown(cmd, text); assert.ok(!/abcdef123456|sk-proj/.test(got) && /fine line/.test(got), got); strict = false; assert.strictEqual(b.shown(cmd, text), text);
 });
 
@@ -60,10 +60,18 @@ test('shared safety cases: a request signed on the phone is checked the same way
 
 test('the broker: a tool named like something every object has is still a connected tool, and looking again is not running in circles', () => {
   for (const n of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) { const a = describe(n, {}); assert.deepStrictEqual([a.kind, a.level, a.out], ['service', 3, true], n); }
-  const b = new Broker({ strict: () => true, same: 3 }); for (let i = 0; i < 9; i++) assert.strictEqual(b.over(describe('see_screen', { task: 't' }), {}), null);
+  const b = new Broker({ strict: () => true, same: 3 }); for (let i = 0; i < 9; i++) { assert.strictEqual(b.over(describe('see_screen', { task: 't' }), {}), null); assert.strictEqual(b.over(describe('press_keys', { task: 't' }), { keys: 'tab' }), null); }
 });
 test('what the AI reads: all of a private key, a password and a card number are covered once the newer rules count', () => {
-  const { cover } = require('../src/broker'), got = cover('a -----BEGIN RSA PRIVATE KEY-----\nMIIabc\ndef\n-----END RSA PRIVATE KEY----- b; pay 12 4111 1111 1111 1111 now; token: abcdef123; at 1798545600000');
-  assert.strictEqual(got, 'a [a key, kept from you] b; pay 12 [a card number, kept from you] now; token: [kept from you]; at 1798545600000');
+  const { cover } = require('../src/broker'), got = cover('a -----BEGIN RSA PRIVATE KEY-----\nMIIabc\ndef\n-----END RSA PRIVATE KEY----- b; pay 12 4111 1111 1111 1111 now; password: P@ssw0rd123!; {"password":"hunter2, the long one"} at 1798545600000 for id 4111111111111111');
+  assert.strictEqual(got, 'a [a key, kept from you] b; pay 12 [a card number, kept from you] now; password: [kept from you]; {"password":[kept from you]} at 1798545600000 for id 4111111111111111');
   const b = new Broker({ strict: () => true }); assert.match(b.leaves(describe('ask_agent', {}), { message: 'log in with password="hunter22x"' }), /password/);
+});
+
+test('the broker knows every built-in tool of the computer and of the phone by name', () => {
+  const fs = require('node:fs'), path = require('node:path'), { KIND } = require('../src/broker'), src = path.join(__dirname, '../src'), names = new Set();
+  for (const f of fs.readdirSync(src).filter(f => f.endsWith('.js'))) for (const m of fs.readFileSync(path.join(src, f), 'utf8').matchAll(/\bT\('([a-z_]+)'/g)) names.add(m[1]);
+  const phone = fs.readFileSync(path.join(__dirname, '../../android/app/src/main/java/dev/ofir/companion/PhoneTools.java'), 'utf8'), act = phone.slice(phone.indexOf('ChatClient.Result act('));
+  for (const m of act.matchAll(/case "([a-z_]+)"|name\.equals\("([a-z_]+)"\)/g)) names.add(m[1] || m[2]);
+  assert.ok(names.size > 50, 'found the tools: ' + names.size); assert.deepStrictEqual([...names].filter(n => !Object.hasOwn(KIND, n)), []);
 });

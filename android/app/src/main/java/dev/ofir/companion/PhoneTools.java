@@ -228,7 +228,7 @@ final class PhoneTools implements ChatClient.Tools {
         try {
             how = "";
             boolean reads = false; for (Links.Tool t : links().tools()) if (t.name.equals(name) || name.equals("use_tool") && t.name.equals(a.optString("name"))) reads = t.reads;
-            JSONObject action = Broker.describe(name, quiet ? "self" : origin, sawScreen, task, reads, false); String round = broker(c).over(action, a);
+            JSONObject action = Broker.describe(name, quiet ? "self" : origin, sawScreen, task, reads, name.equals("queue_task") && !a.optString("device").isEmpty()); String round = broker(c).over(action, a);
             if (round != null) { broker(c).see(action, round, ""); return say(round); }
             String kept = broker(c).leaves(action, a); if (kept != null) { broker(c).see(action, kept, ""); return say(kept); }
             if (quiet) {

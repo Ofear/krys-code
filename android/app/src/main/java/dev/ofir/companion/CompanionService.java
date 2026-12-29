@@ -1358,7 +1358,7 @@ public final class CompanionService extends Service implements RecognitionListen
             private String[] pair;
             public synchronized String[] keys() {
                 if (pair != null) return pair;
-                try { String k = p.secret("ident"), pub = p.sp.getString("pub", ""); if (k != null && !k.isEmpty() && !pub.isEmpty()) return pair = new String[] { pub, k }; String[] n = Ident.make(); try { p.setSecret("ident", n[1]); p.sp.edit().putString("pub", n[0]).apply(); } catch (Exception e) { /* it lasts until Krys is closed */ } return pair = n; }
+                try { String k = p.secret("ident"), pub = p.sp.getString("pub", ""); if (k != null && !k.isEmpty() && !pub.isEmpty()) return pair = new String[] { pub, k }; if (!pub.isEmpty()) return null; /* it has a key that can't be read just now: nothing is signed until it can, and it is never replaced */ String[] n = Ident.make(); try { p.setSecret("ident", n[1]); p.sp.edit().putString("pub", n[0]).apply(); } catch (Exception e) { /* it lasts until Krys is closed */ } return pair = n; }
                 catch (Exception e) { return null; }
             }
             public String pins() { return p.sp.getString("pins", "{}"); }
