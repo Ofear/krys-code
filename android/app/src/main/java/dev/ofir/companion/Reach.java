@@ -7,11 +7,11 @@ import org.json.*;
 
 /** Lets the user's own devices do things for each other, through the same hidden Drive folder and key as everything else. The same protocol as reach.js. Blocking; call off the main thread. */
 public final class Reach {
-    public static final class Device { public String id, name, tag; public long t; }
+    public static final class Device { public String id, name, tag, pub = ""; public long t; }
     /** A task from another device. ask puts a question to the user there; the answer comes to the callback: 0 no, 1 yes, 2 always. */
     public interface Task { String q(); String said(); String from(); void status(String s); void ask(String text, String always, Answer a); void settled(); boolean stopped(); /** A picture that goes back with the answer. */ void pic(String jpeg); /** What was done here, for the history there. */ void did(List<String> l); }
     public interface Answer { void is(int v); }
-    public interface Me { Sync sync(); String id(); String name(); boolean allowed(); boolean firstTime(String task); String work(Task t) throws Exception; /** This screen as a small JPEG in base64, or null when it can't be shown. */ String frame() throws Exception; boolean canShow(); /** Someone started watching, or null: stopped. */ void watched(String from); }
+    public interface Me { /** This device's own pair of keys, { public, secret }, or null. */ default String[] keys() { return null; } /** The devices known here, by id: { pub, name, ok }, as JSON. */ default String pins() { return "{}"; } default void pins(String json) { } /** Only a device allowed here may ask. */ default boolean strict() { return false; } default void noted(String rule, String what) { } Sync sync(); String id(); String name(); boolean allowed(); boolean firstTime(String task); String work(Task t) throws Exception; /** This screen as a small JPEG in base64, or null when it can't be shown. */ String frame() throws Exception; boolean canShow(); /** Someone started watching, or null: stopped. */ void watched(String from); }
     /** Watching the other device's screen while it works. n counts the pictures; null when it is over. */
     public interface Frames { void frame(String jpeg); }
     public interface Eye { void start(Frames f); void stop(); }
@@ -40,7 +40,7 @@ public final class Reach {
         for (int i = 0; i < all.length(); i++) if (all.getJSONObject(i).getString("name").equals(my)) mine = all.getJSONObject(i).getString("id");
         boolean on = me.allowed();
         if (on && (mine == null || System.currentTimeMillis() - told > 240000)) {
-            String t = put(s, new JSONObject().put("v", 1).put("id", me.id()).put("name", me.name()).put("t", System.currentTimeMillis()));
+            String t = put(s, new JSONObject().put("v", 1).put("id", me.id()).put("name", me.name()).put("t", System.currentTimeMillis()).putOpt("pub", me.keys() == null ? null : me.keys()[0]));
             if (mine != null) g.write(mine, t); else g.create(t, my);
             told = System.currentTimeMillis();
         } else if (!on && mine != null) { del(s, mine); told = 0; }
@@ -53,7 +53,7 @@ public final class Reach {
             for (Device k : devices) if (k.tag.equals(f.optString("md5Checksum"))) d = k;
             if (d == null) try {
                 JSONObject o = take(s, f.getString("id"));
-                d = new Device(); d.id = o.getString("id"); d.name = cut(o.getString("name"), 40); d.t = o.optLong("t"); d.tag = f.optString("md5Checksum");
+                d = new Device(); d.id = o.getString("id"); d.name = cut(o.getString("name"), 40); d.t = o.optLong("t"); d.tag = f.optString("md5Checksum"); d.pub = o.optString("pub");
                 if (System.currentTimeMillis() - d.t > 30L * 86400000) { del(s, f.getString("id")); d = null; }
             } catch (Exception e) { continue; /* another key, or gone */ }
             if (d != null) out.add(d);
@@ -68,9 +68,35 @@ public final class Reach {
             long age = System.currentTimeMillis() - j.optLong("t");
             if (age > FRESH * 6) { del(s, f.getString("id")); continue; }
             if (!j.optString("to").equals(me.id()) || Math.abs(age) > FRESH || !n.equals(DO + j.optString("id") + "-a.json") || !me.firstTime(j.optString("id"))) continue;
+            String why = knows(j), who = cut(j.optString("name", "device"), 40); if (!why.isEmpty()) me.noted("device", who + ": " + why);
+            if (!why.isEmpty() && me.strict()) {
+                String text = "this " + me.name() + " does not take requests from your " + who + " yet, because " + why + ". Allow it there, in the settings under Your devices.";
+                final String gone = s.drive().create(put(s, signed(new JSONObject().put("v", 1).put("id", j.optString("id")).put("state", "failed").put("text", text))), DO + j.optString("id") + "-b.json");
+                Thread t = new Thread(new Runnable() { public void run() { try { Thread.sleep(90000); } catch (InterruptedException e) { /* now */ } del(s, gone); } }); t.setDaemon(true); t.start();
+                continue;
+            }
             serve(s, f.getString("id"), j);
             return;
         }
+    }
+    /** Is this request really from a device the user knows here? "" when it is, otherwise why not. A device seen for the first time is remembered; it counts at once only while the newer rules just note. */
+    String knows(JSONObject j) throws JSONException { JSONObject pins = new JSONObject(me.pins()); String before = pins.toString(), why = knows(j, pins, me.strict(), System.currentTimeMillis()); if (!pins.toString().equals(before)) me.pins(pins.toString()); return why; }
+    /** pins: the devices known here; a new one is added to it. */
+    static String knows(JSONObject j, JSONObject pins, boolean strict, long now) throws JSONException {
+        JSONObject pin = pins.optJSONObject(j.optString("from")); String pub = j.optString("pub"), sig = j.optString("sig");
+        if (sig.isEmpty() || pub.isEmpty()) return "it is not signed";
+        if (!Ident.verify(pin != null ? pin.optString("pub") : pub, Ident.asked(j), sig)) return pin != null ? "its key is not the one known here" : "its signature is wrong";
+        if (pin == null) { pins.put(j.optString("from"), new JSONObject().put("pub", pub).put("name", cut(j.optString("name", "another device"), 40)).put("ok", !strict).put("t", now)); return strict ? "it is new here" : ""; }
+        return pin.optBoolean("ok") ? "" : "it is not allowed here yet";
+    }
+    /** An answer with this device's name under it. */
+    private JSONObject signed(JSONObject state) throws Exception { String[] k = me.keys(); return k == null ? state : state.put("sig", Ident.sign(k[1], Ident.answered(state.optString("id"), state.optString("state"), state.optString("text")))); }
+    /** Did the answer come from the device that was asked? Its key is the one it showed when it was first seen here. */
+    private boolean theirs(Device d, String name, String id, JSONObject b) throws JSONException {
+        JSONObject pins = new JSONObject(me.pins()), pin = pins.optJSONObject(d.id); String pub = pin != null ? pin.optString("pub") : d.pub;
+        if (!pub.isEmpty() && pin == null) me.pins(pins.put(d.id, new JSONObject().put("pub", pub).put("name", name).put("ok", !me.strict()).put("t", System.currentTimeMillis())).toString());
+        boolean ok = !pub.isEmpty() && !b.optString("sig").isEmpty() && Ident.verify(pub, Ident.answered(id, b.optString("state"), b.optString("text")), b.optString("sig"));
+        if (!ok) me.noted("device", name + ": its answer is not signed with the key known here"); return ok || !me.strict();
     }
     private static String cut(String s, int n) { return s.length() > n ? s.substring(0, n) : s; }
 
@@ -132,7 +158,7 @@ public final class Reach {
         pump.join(30000); show.join(15000);
         if (watch[0]) me.watched(null);
         busy = false;
-        try { s.drive().write(mine, put(s, new JSONObject().put("v", 1).put("id", j.getString("id")).put("state", ok ? "done" : "failed").put("text", cut(text, 12000)).putOpt("pic", ok ? pic[0] : null).putOpt("film", film[0]).putOpt("did", ok && !did.isEmpty() ? Mind.did(did) : null))); } catch (Exception e) { /* the asking side gives up by itself */ }
+        try { s.drive().write(mine, put(s, signed(new JSONObject().put("v", 1).put("id", j.getString("id")).put("state", ok ? "done" : "failed").put("text", cut(text, 12000)).putOpt("pic", ok ? pic[0] : null).putOpt("film", film[0]).putOpt("did", ok && !did.isEmpty() ? Mind.did(did) : null)))); } catch (Exception e) { /* the asking side gives up by itself */ }
         Thread t = new Thread(new Runnable() { public void run() { try { Thread.sleep(30000); del(s, film[0]); Thread.sleep(60000); } catch (InterruptedException e) { /* now */ } del(s, mine); } });
         t.setDaemon(true); t.start();
     }
@@ -164,6 +190,7 @@ public final class Reach {
         StringBuilder id = new StringBuilder();
         for (byte b : r) id.append(String.format("%02x", b));
         JSONObject answers = new JSONObject(), a = new JSONObject().put("v", 1).put("id", id.toString()).put("to", d.id).put("from", me.id()).put("name", me.name()).put("t", System.currentTimeMillis()).put("q", q).put("said", said).put("answers", answers);
+        if (me.keys() != null) a.put("pub", me.keys()[0]).put("sig", Ident.sign(me.keys()[1], Ident.asked(a)));
         String fa = s.drive().create(put(s, a), DO + id + "-a.json"), fb = null, asked = "", last = ""; boolean offered = false;
         final Watch eye = new Watch(s, a, fa);
         try {
@@ -179,6 +206,7 @@ public final class Reach {
                 } catch (Sync.Failure e) { if (e.status == 404) return "NOT done: " + name + " stopped answering."; continue; } catch (IOException e) { continue; }
                 if (b == null) { if (System.currentTimeMillis() - began > wait) return "NOT done: " + name + " didn't answer. It may be off, asleep or offline."; continue; }
                 String st = b.optString("state");
+                if ((st.equals("done") || st.equals("failed")) && !theirs(d, name, id.toString(), b)) return "NOT done: the answer did not come from the " + name + " known here. Look under Your devices in the settings.";
                 if (!b.optString("film").isEmpty()) eye.film = b.optString("film");
                 if (st.equals("working") && b.optInt("view") != 0 && !offered) { offered = true; host.viewable(eye); }
                 if (st.equals("done") && b.optString("pic").length() > 0 && b.optString("pic").length() < 4000000) host.pic(b.optString("pic"));

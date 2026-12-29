@@ -275,6 +275,11 @@ const HANDED = 45 * 60000, trust = words => { store.d.trusted = Date.now() + HAN
 let lasting_ = false, leaned_ = 0, tools_ = null, broker = null, taskNo = 0;
 /** The newer rules first only keep a note of what they would have stopped, so their cost is known before they count. They count once the user turns them on. */
 const strict = () => store.get('rules') === 'on', noted = (rule, what) => { store.d.watched = [...(store.d.watched || []), { t: Date.now(), rule, what: String(what || '').slice(0, 120) }].slice(-200); store.save(); };
+/** This device's own pair of keys. The secret half is kept in the system's keychain; without one it lasts until Krys is closed. */
+function ownKeys() {
+  const key = store.key('device'); if (key && store.d.pub) return { pub: store.d.pub, key };
+  const k = require('./ident').make(); try { store.setKey('device', k.key); store.d.pub = k.pub; store.save(); } catch { /* no keychain here */ } return k;
+}
 /** "Just do it" was said for one request. A later, different request is not what it was said for. */
 const carried = () => (store.d.trustedIn || 0) !== (store.d.req || 0);
 const onOwn = () => store.get('ask') === 'own' || Date.now() < (store.d.trusted || 0) && !(strict() && carried());
@@ -473,7 +478,7 @@ let reach = null;
 function openReach() {
   if (!store.d.me) { store.d.me = require('node:crypto').randomBytes(6).toString('hex'); store.save(); }
   const host = require('node:os').hostname().replace(/[^\w.-]/g, '').slice(0, 20);
-  reach = new Reach({ sync: () => brain.sync, me: { id: store.d.me, name: `${mac ? 'Mac' : linux ? 'Linux PC' : 'Windows PC'}${host ? ` (${test && process.env.COMPANION_TEST_NAME || host})` : ''}` }, allowed: () => store.get('reach'), seen: { get: () => store.d.reached || [], set: v => { store.d.reached = v; store.save(); } }, ...(test ? { beat: 150, pace: 300, wait: 5000 } : {}), frame: () => frame(), watched: by => { watchedBy = by; if (caption.isVisible() || by) show(level.shown, { force: true }); },
+  reach = new Reach({ keys: ownKeys(), pins: { get: () => store.d.pins || {}, set: v => { store.d.pins = v; store.save(); } }, strict, noted, sync: () => brain.sync, me: { id: store.d.me, name: `${mac ? 'Mac' : linux ? 'Linux PC' : 'Windows PC'}${host ? ` (${test && process.env.COMPANION_TEST_NAME || host})` : ''}` }, allowed: () => store.get('reach'), seen: { get: () => store.d.reached || [], set: v => { store.d.reached = v; store.save(); } }, ...(test ? { beat: 150, pace: 300, wait: 5000 } : {}), frame: () => frame(), watched: by => { watchedBy = by; if (caption.isVisible() || by) show(level.shown, { force: true }); },
     work: async j => {
       if (!test && require('electron').powerMonitor.getSystemIdleState(1) === 'locked') return { failed: 'the screen is locked, so nothing can be done there.' };
       if (state !== 'idle' && state !== 'error' || asking || talk) { tasks.add(j.q, { said: j.said, from: j.from }); return { text: 'It is in the middle of something else now, so this is in its queue. It comes next, and the user is told how it went.' }; }
@@ -604,7 +609,7 @@ function view() {
     seen: store.get('seen'), seenPics: store.get('seenPics'), seenNot: store.get('seenNot'), seenDays: store.get('seenDays'), seenWhy: seenWhy(), seenAt: seen?.view(),
     voices: store.voices(), voice: store.voice(), liveVoices: store.liveVoices(), liveVoice: store.liveVoice(), hands: portal || !!divePath(), portal, checked: store.get('checked'), shortcutOk, wayland, os: process.platform,
     ...Object.fromEntries(['about', 'gender', 'style', 'size', 'captions', 'speak', 'follow', 'talk', 'search', 'actions', 'control', 'ask', 'shortcut', 'cli', 'learn', 'door', 'doorLan', 'doorKnows', 'helper', 'night', 'guess', 'reach', 'improve', 'proof'].map(k => [k, store.get(k)])),
-    servers: mcp.view(), agents: agents.map(a => ({ name: a.name, url: a.url, about: a.about, ask: a.ask || 'ask' })), doorUrl: door?.url || '', doorError, joining, update: updates?.ready || '', updates: updates?.view(), versions: brain.mind.items('app').filter(x => x.dev !== store.d.me).map(x => ({ name: x.name, v: x.v })), system: `${mac ? 'macOS' : linux ? 'Linux' : 'Windows'} ${process.getSystemVersion()}, ${process.arch}`, permits: permits.list(), devices: reach?.devices.map(d => ({ id: d.id, name: d.name, t: d.t })) || [], myName: reach?.me.name || '', mac, macNeeds: macNeeds(),
+    known: Object.entries(store.d.pins || {}).map(([id, p]) => ({ id, name: p.name, ok: !!p.ok })), servers: mcp.view(), agents: agents.map(a => ({ name: a.name, url: a.url, about: a.about, ask: a.ask || 'ask' })), doorUrl: door?.url || '', doorError, joining, update: updates?.ready || '', updates: updates?.view(), versions: brain.mind.items('app').filter(x => x.dev !== store.d.me).map(x => ({ name: x.name, v: x.v })), system: `${mac ? 'macOS' : linux ? 'Linux' : 'Windows'} ${process.getSystemVersion()}, ${process.arch}`, permits: permits.list(), devices: reach?.devices.map(d => ({ id: d.id, name: d.name, t: d.t })) || [], myName: reach?.me.name || '', mac, macNeeds: macNeeds(),
     life: Object.fromEntries(['promise', 'watch', 'night', 'routine', 'decision', 'idea', 'slip', 'goal', 'aim', 'hint', 'risk'].map(k => [k, brain.mind.items(k).sort((a, b) => k === 'promise' ? (a.due || 9e15) - (b.due || 9e15) : b.at - a.at).slice(0, 60)])), receipts: (receipts?.view() || []).map(r => ({ ...r, proof: !!r.run && proofs.has(r.run) })), judged: judge?.view() || [], news: [...brain.mind.items('note').map(n => ({ id: n.id, t: n.at, title: n.title, text: n.text, copy: n.copy, from: n.dev === store.d.me ? '' : n.name, fresh: !n.seen })), ...(store.d.news || [])].sort((a, b) => b.t - a.t).slice(0, 40), tasks: tasks?.list().slice(0, 80) || [], me: store.d.me, tellMe: store.get('tellMe') };
 }
 function push() { emit(settings, 'state', view()); }
@@ -806,6 +811,9 @@ const calls = {
   removeServer(n) { const all = secret('mcp') || {}; delete all[n]; keep('mcp', all); mcp.servers.get(n)?.close(); mcp.servers.delete(n); return view(); },
   async addAgent(url, token) { const a = new Agent({ url: String(url).trim(), token: String(token || '').trim() }), c = await a.meet(), all = (secret('agents') || []).filter(x => x.name !== c.name); all.push({ name: String(c.name).slice(0, 60), about: String(c.description || '').slice(0, 300), url: a.url, token: a.token }); keep('agents', all); loadConnections(); return view(); },
   agentRule(n, ask) { keep('agents', (secret('agents') || []).map(a => a.name === n ? { ...a, ask } : a)); const a = agents.find(x => x.name === n); if (a) a.ask = ask; return view(); },
+  /** The user's word on another device: it may ask this one, or it is forgotten here. */
+  allowDevice(id) { const p = store.d.pins?.[String(id)]; if (p) { store.d.pins = { ...store.d.pins, [String(id)]: { ...p, ok: true } }; store.save(); } return view(); },
+  forgetDevice(id) { const { [String(id)]: gone, ...rest } = store.d.pins || {}; void gone; store.d.pins = rest; store.save(); return view(); },
   removeAgent(n) { keep('agents', (secret('agents') || []).filter(a => a.name !== n)); agents = agents.filter(a => a.name !== n); return view(); },
   doorCopy(what) { clipboard.writeText(what === 'token' ? store.key('door') : door?.url || ''); },
   async doorNew() { store.dropKey('door'); await openDoor(); return view(); },

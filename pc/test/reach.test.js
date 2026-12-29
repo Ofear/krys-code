@@ -54,3 +54,28 @@ test('one device works for another, with questions going back', async () => {
   const c = new AbortController(); let stopped = false; pc.work = j => new Promise(r => j.signal.addEventListener('abort', () => { stopped = true; r({ failed: 'stopped' }); })); const p = go(true, { signal: c.signal }).catch(e => e); await sleep(500); c.abort(); await p; await sleep(300); assert.ok(stopped);
   on = false; await sleep(200); await phone.look(); assert.equal(phone.devices.length, 0, 'switching it off takes it away'); run = false; await loop; assert.match(await go(true), /isn't there/);
 });
+
+test('each device has a key of its own: a request says which device it really came from', async () => {
+  const ident = require('../src/ident'), g = await require('./gist-mock').google(), m = new Mind(), l = await Sync.join(TOKEN, m, { base: g.url, name: 'PC' }), s = new Sync(l, g.url), seen = [], notes = [], did = []; let strict = false;
+  const box = () => { let p = {}; return { get: () => p, set: v => { p = v; } }; }, pcPins = box(), phonePins = box();
+  const mk = (id, name, keys, pins, o) => new Reach({ sync: () => s, me: { id, name }, keys, pins, allowed: () => false, strict: () => strict, noted: (r, w) => notes.push(r + ': ' + w), seen: { get: () => seen, set: v => { seen.length = 0; seen.push(...v); } }, beat: 40, wait: 900, ...o });
+  const phoneKeys = ident.make(), pc = mk('c1', 'Linux PC', ident.make(), pcPins, { allowed: () => true, work: async j => { did.push(j.q); return { text: 'Did it' }; } }), phone = mk('p1', 'phone', phoneKeys, phonePins);
+  const host = { status() {}, confirm: async () => true }, go = (from = phone) => from.send('Linux PC', 'Open the notes', 'open the notes on my pc', host);
+  await pc.look(); let run = true; const loop = (async () => { while (run) { await pc.look(); await sleep(40); } })();
+  // seen for the first time while the newer rules only note: it works, and both sides remember the other's key
+  assert.equal(await go(), 'On Linux PC: Did it'); assert.equal(pcPins.get().p1.pub, phoneKeys.pub); assert.equal(pcPins.get().p1.ok, true); assert.ok(phonePins.get().c1.pub); assert.deepEqual(notes, []);
+  // another device that says it is the phone, with another key
+  const fake = mk('p1', 'phone', ident.make(), box()); assert.equal(await go(fake), 'On Linux PC: Did it'); assert.match(notes.join(), /phone: its key is not the one known here/, 'noted, while the rules only note');
+  // an old version, which signs nothing
+  const old = mk('p1', 'phone', null, box()); notes.length = 0; assert.equal(await go(old), 'On Linux PC: Did it'); assert.match(notes.join(), /not signed/);
+  // once the rules count: the known phone goes on, the others are told why not
+  strict = true; did.length = 0; assert.equal(await go(), 'On Linux PC: Did it'); assert.match(await go(fake), /NOT done.*does not take requests from your phone yet, because its key is not the one known here/); assert.match(await go(old), /because it is not signed/); assert.equal(did.length, 1);
+  // a device never seen before waits for the user's yes on the working side
+  const tablet = mk('t1', 'tablet', ident.make(), box()); assert.match(await go(tablet), /because it is new here/); assert.equal(pcPins.get().t1.ok, false); pcPins.set({ ...pcPins.get(), t1: { ...pcPins.get().t1, ok: true } }); assert.equal(await go(tablet), 'On Linux PC: Did it');
+  // and taking a device away again
+  const { p1, ...rest } = pcPins.get(); void p1; pcPins.set(rest); assert.match(await go(), /because it is new here/);
+  // an answer that is not from the device that was asked
+  strict = false; const lone = mk('p2', 'laptop', ident.make(), box()); lone.pins.set({ c1: { pub: ident.make().pub, name: 'Linux PC', ok: true } }); notes.length = 0; assert.equal(await go(lone), 'On Linux PC: Did it'); assert.match(notes.join(), /its answer is not signed with the key known here/);
+  strict = true; pcPins.set({ ...pcPins.get(), p2: { ...pcPins.get().p2, ok: true } }); assert.match(await go(lone), /the answer did not come from the Linux PC known here/);
+  run = false; await loop;
+});

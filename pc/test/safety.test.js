@@ -52,3 +52,8 @@ test('what leaves the device: a key in it is noted, and stopped once the newer r
   const cmd = describe('run_command', {}), text = 'TOKEN=abcdef123456\nfine line\nsk-proj-abcdefghijklmnopqrstuvwxyz123456';
   const got = b.shown(cmd, text); assert.ok(!/abcdef123456|sk-proj/.test(got) && /fine line/.test(got), got); strict = false; assert.strictEqual(b.shown(cmd, text), text);
 });
+
+test('shared safety cases: a request signed on the phone is checked the same way on the computer, and the other way round', () => {
+  const ident = require('../src/ident'); for (const c of cases.signed) assert.strictEqual(ident.verify(c.pub, ident.asked(c.request), c.sig), c.ok, c.by);
+  const k = ident.make(), text = ident.answered('abc', 'done', 'Did it'); assert.ok(ident.verify(k.pub, text, ident.sign(k.key, text))); assert.ok(!ident.verify(k.pub, text + '.', ident.sign(k.key, text))); assert.ok(!ident.verify('x', text, 'y'));
+});

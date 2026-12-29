@@ -99,7 +99,7 @@ function checked() {
 }
 const macSwitch = (which, title, note) => row(title, note, S.macNeeds === null || which === 'screen' && S.macNeeds === 'hands' ? el('span', { className: 'good' }, 'On') : button('Allow', async () => { S = await call('macAllow', which); render(); }, true));
 const rules = () => [lab('Newer safety rules'), picks([['watch', 'Only note'], ['on', 'On']], S.rules, v => set('rules', v)),
-  el('p', { style: 'color:var(--fog);margin-bottom:12px' }, `With these, “just do it” counts for the request it was said in, working on its own for good is turned on only here, keys, passwords and card numbers stay on this device, and a request that runs in circles is stopped. ${S.rules === 'on' ? 'They are on.' : `For now they only note what they would have changed: ${S.watched || 0} time${S.watched === 1 ? '' : 's'} in the last 7 days.`}`)];
+  el('p', { style: 'color:var(--fog);margin-bottom:12px' }, `With these, “just do it” counts for the request it was said in, working on its own for good is turned on only here, keys, passwords and card numbers stay on this device, only a device known here may ask this one, and a request that runs in circles is stopped. ${S.rules === 'on' ? 'They are on.' : `For now they only note what they would have changed: ${S.watched || 0} time${S.watched === 1 ? '' : 's'} in the last 7 days.`}`)];
 function reach() {
   if (S.platform === 'android') return group(null, 'It looks at the screen only when a request needs it, never fills in passwords, and asks before sending, paying or deleting.',
     toggle('actions', 'Use the phone', 'Media, volume, apps, timers and more'),
@@ -154,7 +154,8 @@ function together() {
   return group(null, m.on ? `The same conversations, memories, voice and AI keys on every device you allow. They travel through ${m.where === 'Google' ? 'a hidden folder in your Google Drive' : 'a hidden page in your GitHub account'}, locked so that only your devices can read them.`
     : 'One Krys on your phone and computers, with the same memory. It keeps a hidden folder in your Google Drive, locked so that only devices you allow can read it.', ...kids,
     S.reach !== undefined && m.on && m.where === 'Google' && toggle('reach', 'Let my other devices use this one', S.reach ? `On your other devices, ask Krys to do something on ${S.myName}. Risky steps ask you there. It doesn't work while this one is locked` : 'So you can ask from there to have something done here'),
-    ...(S.devices || []).map(d => row(d.name, Date.now() - d.t < 900000 ? 'Ready. Just ask for something on it' : 'Not seen lately. It may be off or asleep')));
+    ...(S.devices || []).map(d => row(d.name, Date.now() - d.t < 900000 ? 'Ready. Just ask for something on it' : 'Not seen lately. It may be off or asleep')),
+    ...(S.known || []).map(d => row(d.name, d.ok ? 'Known here by its own key' : 'It asked to use this one. Not allowed yet', el('span', {}, !d.ok && el('button', { className: 'btn', ariaLabel: 'Allow ' + d.name, onclick: async () => { S = await call('allowDevice', d.id); render(); } }, 'Allow'), ' ', el('button', { className: 'btn', ariaLabel: 'Forget ' + d.name, onclick: async () => { S = await call('forgetDevice', d.id); render(); } }, 'Forget')))));
 }
 const google = async fresh => { try { S = await call('google', fresh); toast(S.mind.on ? 'Connected. Krys is the same here now.' : ''); } catch { /* shown */ } render(); }, stopGoogle = async () => { S = await call('googleCancel'); render(); };
 /** What may be done without asking. */

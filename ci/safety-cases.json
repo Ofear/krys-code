@@ -104,5 +104,11 @@
     ["sk-short", ""],
     ["0000 0000 0000 0000", ""],
     ["", ""]
+  ],
+  "signed": [
+    {"by":"computer","request":{"id":"abc123","to":"c1","from":"p1","t":1798545600000,"q":"Open the notes — פתח","said":"open the notes on my pc"},"pub":"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwg1i5XP0cJzTodQh3jHUUo0eEST7OKHSOUjxlAqzBU6xGjI/ssJAJVb90/284R77g+dpHPHqNvIWHWCnpUOGWQ==","sig":"MEYCIQDPLBJASm/FJg7jU2ekeyOkbKmqo+S0jj6bo73zQkJ2uwIhAIqoiJdJ/DR7bZkzoDw/j4pxCM14GD7ud9hiA2qyMDLY","ok":true},
+    {"by":"phone","request":{"id":"abc123","to":"c1","from":"p1","t":1798545600000,"q":"Open the notes — פתח","said":"open the notes on my pc"},"pub":"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE7cOHNAvmcjrb+5XU/mKNyTLFcVoeTadkH5eGv0F4HWxffHhuK1JxP5pRCihCmXirfXL5nL/TeqKGe8+plTOPyg==","sig":"MEQCICKNP9LPiYIM2FWjEWLrXmACYfWWXBDvQX9BlVXcKEhYAiA4CuWkvh93QMde00OPz5gP09SLp5yD7wqVnllrWoER3A==","ok":true},
+    {"by":"phone, then the request was changed","request":{"id":"abc123","to":"c1","from":"p1","t":1798545600000,"q":"Delete the notes","said":"open the notes on my pc"},"pub":"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE7cOHNAvmcjrb+5XU/mKNyTLFcVoeTadkH5eGv0F4HWxffHhuK1JxP5pRCihCmXirfXL5nL/TeqKGe8+plTOPyg==","sig":"MEQCICKNP9LPiYIM2FWjEWLrXmACYfWWXBDvQX9BlVXcKEhYAiA4CuWkvh93QMde00OPz5gP09SLp5yD7wqVnllrWoER3A==","ok":false},
+    {"by":"another key","request":{"id":"abc123","to":"c1","from":"p1","t":1798545600000,"q":"Open the notes — פתח","said":"open the notes on my pc"},"pub":"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwg1i5XP0cJzTodQh3jHUUo0eEST7OKHSOUjxlAqzBU6xGjI/ssJAJVb90/284R77g+dpHPHqNvIWHWCnpUOGWQ==","sig":"MEQCICKNP9LPiYIM2FWjEWLrXmACYfWWXBDvQX9BlVXcKEhYAiA4CuWkvh93QMde00OPz5gP09SLp5yD7wqVnllrWoER3A==","ok":false}
   ]
 }

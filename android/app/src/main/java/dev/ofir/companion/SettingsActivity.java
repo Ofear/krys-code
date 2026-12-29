@@ -179,6 +179,13 @@ public final class SettingsActivity extends Activity {
                 l.agents.add(g);
                 prefs.setSecret("links", l.json());
             } }); return;
+            case "allowDevice": case "forgetDevice": {
+                JSONObject pins = new JSONObject(prefs.sp.getString("pins", "{}")), pin = pins.optJSONObject(a.getString(0));
+                if (pin != null && name.equals("allowDevice")) pin.put("ok", true); if (name.equals("forgetDevice")) pins.remove(a.getString(0));
+                prefs.sp.edit().putString("pins", pins.toString()).apply();
+                reply(id, state(), null);
+                return;
+            }
             case "serverRule": case "removeServer": case "agentRule": case "removeAgent": {
                 Links l = PhoneTools.links(this);
                 Links.Server s = named(l, a.getString(0));
@@ -324,6 +331,12 @@ public final class SettingsActivity extends Activity {
     private static Provider provider(String id) { for (Provider p : Provider.ALL) if (p.id.equals(id)) return p; return Provider.ALL[0]; }
 
     private static final List<String> BOOLS = Arrays.asList("speak", "captions", "follow", "search", "actions"), INTS = Arrays.asList("style", "size", "video", "lang", "night");
+    /** The user's other devices that are known here by their own key. */
+    private JSONArray known() throws JSONException {
+        JSONObject pins = new JSONObject(prefs.sp.getString("pins", "{}")); JSONArray out = new JSONArray();
+        for (java.util.Iterator<String> it = pins.keys(); it.hasNext();) { String id = it.next(); JSONObject p = pins.optJSONObject(id); if (p != null) out.put(new JSONObject().put("id", id).put("name", p.optString("name")).put("ok", p.optBoolean("ok"))); }
+        return out;
+    }
     private void set(String k, Object v) {
         SharedPreferences.Editor e = prefs.sp.edit();
         if (BOOLS.contains(k) || k.equals("reach") || k.equals("guess") || k.equals("improve") || k.equals("startup") || k.equals("seen") || k.equals("own") || k.equals("whisper")) e.putBoolean(k, (Boolean) v).apply();
@@ -358,7 +371,7 @@ public final class SettingsActivity extends Activity {
         Links l = PhoneTools.links(this);
         for (Links.Server x : new ArrayList<>(l.servers)) sv.put(new JSONObject().put("name", x.name).put("where", x.url).put("ask", x.ask).put("tools", x.tools.size()).put("error", x.error).put("on", x.ready));
         for (Links.Agent x : new ArrayList<>(l.agents)) ag.put(new JSONObject().put("name", x.name).put("url", x.url).put("about", x.about).put("ask", x.ask));
-        s.put("permits", PhoneTools.permits(this).list()).put("reach", prefs.sp.getBoolean("reach", false)).put("myName", CompanionService.myName()).put("devices", devices()).put("servers", sv).put("agents", ag).put("joining", joining).put("update", Updates.ready == null || !Updates.state.equals("ready") ? "" : Updates.ready.optString("version")).put("updates", Updates.view()).put("versions", brain.versions()).put("system", "Android " + Build.VERSION.RELEASE + ", " + Build.MANUFACTURER + " " + Build.MODEL).put("version", BuildConfig.VERSION_NAME).put("changes", News.all(this));
+        s.put("permits", PhoneTools.permits(this).list()).put("reach", prefs.sp.getBoolean("reach", false)).put("myName", CompanionService.myName()).put("devices", devices()).put("known", known()).put("servers", sv).put("agents", ag).put("joining", joining).put("update", Updates.ready == null || !Updates.state.equals("ready") ? "" : Updates.ready.optString("version")).put("updates", Updates.view()).put("versions", brain.versions()).put("system", "Android " + Build.VERSION.RELEASE + ", " + Build.MANUFACTURER + " " + Build.MODEL).put("version", BuildConfig.VERSION_NAME).put("changes", News.all(this));
         for (String k : BOOLS) s.put(k, prefs.on(k, !k.equals("follow")));
         return s;
     }

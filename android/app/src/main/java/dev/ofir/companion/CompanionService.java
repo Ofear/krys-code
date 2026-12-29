@@ -1355,6 +1355,16 @@ public final class CompanionService extends Service implements RecognitionListen
             public String id() { return p.sp.getString("me", ""); }
             public String name() { return myName(); }
             public boolean allowed() { return p.sp.getBoolean("reach", false); }
+            private String[] pair;
+            public synchronized String[] keys() {
+                if (pair != null) return pair;
+                try { String k = p.secret("ident"), pub = p.sp.getString("pub", ""); if (k != null && !k.isEmpty() && !pub.isEmpty()) return pair = new String[] { pub, k }; String[] n = Ident.make(); try { p.setSecret("ident", n[1]); p.sp.edit().putString("pub", n[0]).apply(); } catch (Exception e) { /* it lasts until Krys is closed */ } return pair = n; }
+                catch (Exception e) { return null; }
+            }
+            public String pins() { return p.sp.getString("pins", "{}"); }
+            public void pins(String json) { p.sp.edit().putString("pins", json).apply(); }
+            public boolean strict() { return CompanionService.this.strict(); }
+            public void noted(String rule, String what) { CompanionService.this.noted(rule, what); }
             public boolean canShow() { return Build.VERSION.SDK_INT >= 30 && ScreenService.live != null; }
             public String frame() throws Exception { ScreenService s = ScreenService.live; return s == null ? null : android.util.Base64.encodeToString(s.shot(1100, 60, false), android.util.Base64.NO_WRAP); }
             public void watched(final String by) { main.post(new Runnable() { public void run() { watchedBy = by == null ? "" : by; if (cardShown || by != null) { needCard |= by != null; show(caption.getText().toString(), false); } } }); }
