@@ -218,7 +218,7 @@ function tasks() {
 /** Every conversation and what was done in it, from all devices. Asked for page by page, because it can be long. */
 let H = { query: '', device: '', list: null, more: false, devices: [], total: 0, busy: false }, typed = 0;
 async function loadHistory(further) {
-  const last = H.list?.at(-1), ask = { query: H.query, device: H.device, before: further && last ? last.t : 0 }, run = H.run = {}; H.busy = true;
+  const last = H.list?.[H.list.length - 1], ask = { query: H.query, device: H.device, before: further && last ? last.t : 0 }, run = H.run = {}; H.busy = true;
   try { const r = await call('history', ask); if (H.run !== run) return; H = { ...H, ...r, list: further ? [...H.list, ...r.list] : r.list, at: S.mind.history }; } catch { if (H.run === run) H.list = H.list || []; } finally { if (H.run === run) { H.busy = false; if (page === 'history') render(); } }
 }
 function history_() {
