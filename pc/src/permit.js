@@ -18,13 +18,16 @@ function step({ what, app, title, enter }) {
   app = tidy(app); if (!app || /^(browser|chrome|firefox|edge|window|desktop|app|web ?site)$/i.test(app)) return null;
   if (title && !names(title, app)) return null; // the system names another app
   if (guard.guarded(title) || guard.guarded(app) || guard.terminal(title) || guard.terminal(app) || NEVER.test(what)) return null;
-  for (const [k, d] of Object.entries(KINDS)) if (d.is.test(what) || (k === 'send' && enter)) return { key: `${k}@${same(app)}`, label: d.label(app), kind: k, app, sure: !!title };
+  for (const [k, d] of Object.entries(KINDS)) if (d.is.test(what) || (k === 'send' && enter)) return { key: `${k}@${same(app)}`, label: d.label(app), kind: k, app, sure: !!title, again: k !== 'send' };
   return null;
 }
-const command = c => cli.calm(c) ? { key: 'run:calm', label: 'commands that only look, open or arrange things', kind: 'run' } : c.length < 200 ? { key: 'run:' + c, label: `running exactly “${c.length > 60 ? c.slice(0, 60) + '…' : c}”`, kind: 'run' } : null;
+/** What a yes to this command covers. again: one yes counts for the whole request. A command of its own kind is covered word for word. */
+const command = c => cli.calm(c) ? { key: 'run:calm', label: 'commands that only look, open or arrange things', kind: 'run', again: true }
+  : cli.work(c) ? { key: 'run:work', label: 'ordinary project work: running a project’s own programs, builds and tests', kind: 'run', again: true }
+  : c.length < 200 ? { key: 'run:' + c, label: `running exactly “${c.length > 60 ? c.slice(0, 60) + '…' : c}”`, kind: 'run', again: true } : null;
 const service = (server, tool) => tool.annotations?.destructiveHint === true || NEVER.test(tool.name.replace(/[_-]/g, ' ')) || NEVER.test(tool.title || '') ? null
-  : { key: `tool:${server.name}/${tool.name}`, label: `${server.name}: ${tool.title || tool.name.replace(/[_-]/g, ' ')}`, kind: 'tool', words: (server.name + ' ' + tool.name + ' ' + (tool.title || '')).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [] };
-const CONTROL = { key: 'control', label: 'using the mouse and keyboard for what you ask', kind: 'control' };
+  : { key: `tool:${server.name}/${tool.name}`, label: `${server.name}: ${tool.title || tool.name.replace(/[_-]/g, ' ')}`, kind: 'tool', again: !reaches(tool), words: (server.name + ' ' + tool.name + ' ' + (tool.title || '')).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [] };
+const CONTROL = { key: 'control', label: 'using the mouse and keyboard for what you ask', kind: 'control', again: true };
 
 /** Is this what the user just asked for, in their own words? Otherwise something on a screen could spend the permission. */
 function asked(scope, words) {
@@ -46,11 +49,14 @@ class Permits {
 const standing = t => /\balways\b|without asking|(?:don'?t|stop|no need to|never) (?:ask|check)/i.test(t) || /תמיד|בלי לשאול|אל תשאל|תפסיק לשאול|תפסיקי לשאול/.test(t);
 /** Did the user hand over the decisions, in their own words? "It's OK, just do it", "don't ask me". A question or a refusal never counts. */
 const GRANT = /\bjust do it\b|\bdo (?:it|this|that|them|everything|things|all of it)(?: all)? (?:by yourself|on your own|yourself|without (?:me|asking))|\b(?:work|continue|go on|act|handle it|manage) (?:by yourself|on your own|without (?:me|asking))|\b(?:don'?t|do not|no need to|stop|without) ask(?:ing)?\b(?! (?:him|her|them|dana))|\bi trust you\b|\byou have my (?:permission|approval|ok|okay)\b|\bi (?:approve|allow it|give you permission)\b|(?:^|[,.!] *|\band |\byes,? )(?:it'?s|that'?s|all) (?:is )?(?:ok|okay|fine|approved)(?=$|[,.!]| (?:to|do|go|just|with me|you can))|\byou (?:can|may) (?:just )?(?:do it|go ahead|run (?:it|them|commands)|continue)\b/i,
-  GRANT_HE = /תעש[הי] (?:את זה |הכל |הכול )?(?:לבד|בעצמך|בלי לשאול)|(?:בלי|אל|לא צריך|אין צורך) (?:לשאול|תשאל|תשאלי)|תפסיק(?:י)? לשאול|אני (?:מאשר|מאשרת|סומך|סומכת)|יש לך (?:אישור|רשות)|(?:^|[,.!] *)זה בסדר(?=$|[,.!]| ל| ת)|מאושר/, REFUSE = /\b(?:not|isn'?t|wasn'?t|never) (?:ok|okay|fine|approved|allowed)\b|\bi (?:don'?t|do not|didn'?t) (?:approve|allow|trust)|\bis (?:it|that|this) (?:ok|okay|fine)\b|לא (?:בסדר|מאשר|מאשרת|מאושר)/i;
+  GRANT_HE = /(?<!(?:אל|לא|האם)\s)תעבו?ד[יו]?\s+(?:מעכשיו\s+)?(?:בעצמך|לבד)|תעש[הי] (?:את זה |הכל |הכול )?(?:לבד|בעצמך|בלי לשאול)|(?:בלי|אל|לא צריך|אין צורך) (?:לשאול|תשאל|תשאלי)|תפסיק(?:י)? לשאול|אני (?:מאשר|מאשרת|סומך|סומכת)|יש לך (?:אישור|רשות)|(?:^|[,.!] *)זה בסדר(?=$|[,.!]| ל| ת)|מאושר/, REFUSE = /\b(?:not|isn'?t|wasn'?t|never) (?:ok|okay|fine|approved|allowed)\b|\bi (?:don'?t|do not|didn'?t) (?:approve|allow|trust)|\bis (?:it|that|this) (?:ok|okay|fine)\b|לא (?:בסדר|מאשר|מאשרת|מאושר)/i;
 const grant = t => { t = String(t || '').replace(/[’‘]/g, "'"); return !REFUSE.test(t) && !/\?\s*$/.test(t) && (GRANT.test(t) || GRANT_HE.test(t)); };
+/** "From now on", "always", "stop asking": handed over for good, not only for the work at hand. */
+const LASTING = /\bfrom now on\b|\balways\b|\bnever ask\b|\b(?:don'?t|do not) ask(?: me)? (?:again|any ?more)\b|\bstop asking\b|מעכשיו|מהיום|תמיד|תפסיקי? לשאול|(?:אל תשאלי?|בלי לשאול)(?: אותי)? (?:יותר|שוב)/i;
+const lasting = t => grant(t) && LASTING.test(String(t).replace(/[’‘]/g, "'"));
 /** Tools that reach other people. These go only when the user asked for a message, even when Krys works on its own. */
 const SENDISH = W('send|reply|respond|post|message|email|mail|comment|forward|notify|dm').source, reaches = tool => new RegExp(SENDISH, 'iu').test(tool.name.replace(/[_-]/g, ' ') + ' ' + (tool.title || ''));
 /** What a request from another device may lean on here. Its task was written by that device's AI, so it can neither use nor change a standing permission, nor hand over decisions; only this device's own setting does that.
  *  words: what the user really said there, never the task itself. */
 const forwarded = (far, ask) => ({ permits: null, own: ask === 'own', words: String(far.said || '') });
-module.exports = { forwarded, grant, reaches, Permits, step, command, service, CONTROL, standing, asked, KINDS };
+module.exports = { forwarded, grant, lasting, reaches, Permits, step, command, service, CONTROL, standing, asked, KINDS };

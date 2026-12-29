@@ -3,7 +3,7 @@
 <style>
 html,body{background:transparent;overflow:hidden}
 main{margin:6px;background:rgba(10,14,26,.94);border-radius:24px;padding:14px 8px 8px 20px;box-shadow:inset 0 0 0 1px rgba(143,240,242,.16)}
-#text{font-size:18px;line-height:1.42;max-height:300px;overflow:auto;padding-right:14px;scrollbar-width:thin;scrollbar-color:var(--line) transparent;overflow-wrap:anywhere;white-space:pre-wrap}
+#text{user-select:text;-webkit-user-select:text;cursor:text;unicode-bidi:plaintext;font-size:18px;line-height:1.42;max-height:300px;overflow:auto;padding-right:14px;scrollbar-width:thin;scrollbar-color:var(--line) transparent;overflow-wrap:anywhere;white-space:pre-wrap}
 .error #text{color:var(--rose)}
 textarea{width:calc(100% - 12px);background:none;border:0;outline:0;resize:none;font-size:18px;line-height:1.42;height:52px;display:block}
 textarea:focus-visible{outline:none}
@@ -20,16 +20,19 @@ textarea::placeholder{color:var(--fog)}
 footer{display:flex;align-items:center;margin-top:6px;color:var(--fog)}
 #who{font-size:13.5px;padding:8px 10px 8px 0;flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default}
 #who.more{cursor:pointer}#who.more:hover,footer .b:hover{color:var(--frost)}
+#next{font-size:13.5px;color:var(--fog);margin:2px 12px 4px 0}#copy.ok{color:var(--ice)}#copy .tick,#copy.ok .two{display:none}#copy.ok .tick{display:inline}
 .b{padding:9px;border-radius:12px}.b:hover{background:var(--lift)}
 #mute .off,#mute.on .sound{display:none}#mute.on .off{display:inline}#mute.on{color:var(--rose)}
 </style>
 <main id="m"><div id="text" dir="auto" aria-live="polite"></div>
 <textarea id="in" dir="auto" placeholder="Ask anything" aria-label="Your question" hidden></textarea>
+<div id="next" dir="auto" hidden></div>
 <button id="watch" hidden></button><button id="proof" hidden>See the proof</button>
 <div id="watched" hidden></div>
 <div id="files" hidden></div>
 <div id="yn" hidden><button id="yes">Yes, go ahead</button><button id="no">No</button><button id="always" hidden></button></div>
 <footer><button id="who"></button>
+<button class="b" id="copy" title="Copy" aria-label="Copy the answer"><svg class="i" viewBox="0 0 24 24"><path class="two" d="M9 8.500h10.500v11.500H9zM15 8.500V4H4.500v11.500H9"/><path class="tick" d="M5 12.500l4.500 4.500L19 7.500"/></svg></button>
 <button class="b" id="attach" title="Attach files" aria-label="Attach files"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 <button class="b" id="talk" title="Ask by voice" aria-label="Ask by voice"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
 <button class="b" id="mute" title="Mute" aria-label="Mute"><svg class="i" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="sound" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>

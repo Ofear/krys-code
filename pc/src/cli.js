@@ -74,13 +74,27 @@ function unquote(c) {
   });
   return ok ? s : null;
 }
-function calm(c) {
+/** A file or a folder of the project the command runs in, never somewhere else. */
+const INSIDE = '(?!\\S*\\.\\.)[\\w][\\w./@-]*', WORDS = '(?: [\\w./:@%+,=-]+)*', OUTWARD = /\b(?:install|uninstall|deploy|publish|release|upload|push|login|logout|destroy|prune|clean\w*|remove|delete|drop|reset|wipe|erase|purge)\b/i;
+/** Running what belongs to a project: its programs, builds and checks. One yes covers these, because they are what working on a project is; they still never start without one. */
+const WORK = {
+  node: a => has(a, new RegExp(`^${INSIDE}\\.[cm]?js${WORDS}$`)), python3: a => has(a, new RegExp(`^${INSIDE}\\.py${WORDS}$`)), python: a => WORK.python3(a),
+  npm: a => has(a, new RegExp(`^(?:test|run \\w[\\w:.-]*) --${WORDS}$`)),
+  make: a => has(a, /^(?:-j\d* ?)?(?:\w[\w-]*)?$/), cargo: a => has(a, new RegExp(`^(?:build|test|check|clippy|fmt|run)${WORDS}$`)), go: a => has(a, new RegExp(`^(?:build|test|vet|fmt)${WORDS}$`)),
+  gradle: a => has(a, /^(?:-q |--offline )*(?::?\w[\w:]*)(?: :?\w[\w:]*)*$/), './gradlew': a => WORK.gradle(a), mvn: a => has(a, /^(?:-q |-o )*(?:compile|test|package|verify)$/),
+  tsc: a => has(a, /^(?:[\w./=-]+(?: |$))*$/), git: a => has(a, new RegExp(`^(?:stash(?: push)?|commit --amend --no-edit|mv ${INSIDE} ${INSIDE}|cherry-pick [0-9a-f]{7,40})$`)),
+};
+const isCalm = p => { const [w, ...a] = p.trim().split(/\s+/); return FINE.has(w) || Object.hasOwn(ARGS, w) && !a.some(x => /^[*?[]/.test(x)) && ARGS[w](a.join(' ')); };
+const isWork = p => { const [w, ...a] = p.trim().split(/\s+/), rest = a.join(' '); return Object.hasOwn(WORK, w) && !OUTWARD.test(rest) && !/(?:^|\s)--?(?:eval|e|p|print|r|require|import|c|C|prefix|config)(?:[=\s]|$)/.test(rest) && WORK[w](rest); };
+const calm = c => made(c, isCalm), work = c => !WIN && made(c, p => isCalm(p) || isWork(p));
+/** Reads the command as the shell does, and asks about each part of it. */
+function made(c, fine) {
   c = c.trim(); if (!c || c.length > 600 || /#[^]*[\r\n]|[\r\n][^]*#/.test(c) || hidden(c)) return false;
-  if (WIN) return /^(?:Get-(?!Credential|Clipboard|Content|History)[\w-]+|Test-Path|Start-Process(?= [\w.]+$))(?: [-\w.,*\\:'" ]*)?(?:\| *(?:Select|Sort|Format|Measure)-[\w-]+(?: [-\w.,*'" ]*)?)*$/i.test(c);
+  if (WIN) return fine === isCalm && /^(?:Get-(?!Credential|Clipboard|Content|History)[\w-]+|Test-Path|Start-Process(?= [\w.]+$))(?: [-\w.,*\\:'" ]*)?(?:\| *(?:Select|Sort|Format|Measure)-[\w-]+(?: [-\w.,*'" ]*)?)*$/i.test(c);
   let s = unquote(c); if (s === null || hidden(s) || GLOBBED.test(s)) return false;
-  s = s.replace(/\s*(?:2>&1|[12]?>\s*\/dev\/null)(?![^\s;|&])/g, '').replace(/\$(?:HOME|USER)\b/g, 'H'); if (/[`$<>(){}\\'"\r\n]/.test(s)) return false; // $PWD without quotes can hold spaces, and so options
+  s = s.replace(/\s*(?:2>&1|[12]?>\s*\/dev\/null)(?![^\s;|&])/g, '').replace(/\$(?:HOME|USER)\b/g, 'H').replace(/(^|\s)\\[()](?=\s|$)/g, '$1_'); if (/[`$<>(){}\\'"\r\n]/.test(s)) return false; // $PWD without quotes can hold spaces, and so options
   // For ARGS no word may start with a pattern: a file can be named -delete.
-  return s.split(/&&|\|\||[;|]/).every(p => { const [w, ...a] = p.trim().split(/\s+/); return !p.includes('&') && (FINE.has(w) || Object.hasOwn(ARGS, w) && !a.some(x => /^[*?[]/.test(x)) && ARGS[w](a.join(' '))); });
+  return s.split(/&&|\|\||[;|]/).every(p => !p.includes('&') && fine(p));
 }
 const reads = c => !WIN && READS.test(c.trim()) && calm(c), warning = c => HARSH.filter(h => h[0].test(c)).map(h => h[1]).join(' ');
 function run(command, { folder, signal, ms = 120000 } = {}) {
@@ -94,4 +108,4 @@ function run(command, { folder, signal, ms = 120000 } = {}) {
     p.on('error', e => { clearTimeout(t); done({ code: -1, text: 'It could not start: ' + e.message }); }); p.on('close', end);
   }));
 }
-module.exports = { calm, run, reads, warning };
+module.exports = { calm, work, run, reads, warning };

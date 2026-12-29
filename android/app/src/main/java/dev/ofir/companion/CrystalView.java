@@ -121,6 +121,7 @@ final class CrystalView extends FrameLayout implements TextureView.SurfaceTextur
 
     private void failed(final Renderer r, final String why) { post(new Runnable() { public void run() { if (renderer == r && fallback == null) broken(why); } }); }
 
+    private static final float[] TALKS = {0.35f, 0, 1, 0};
     private final class Renderer extends Thread {
         final SurfaceTexture surface;
         volatile int w, h;
@@ -201,6 +202,7 @@ final class CrystalView extends FrameLayout implements TextureView.SurfaceTextur
                     uSamples = GLES30.glGetUniformLocation(p, "uSamples");
 
             float[] mix = new float[4];
+            long talked = System.nanoTime() - 10000000000L;
             float t = 0, spin = 0.4f, speed = Figure.spinSpeed(Figure.IDLE), loud = 0, glow = 0;
             int samples = 4, frames = 0;
             boolean failing = false;
@@ -214,7 +216,9 @@ final class CrystalView extends FrameLayout implements TextureView.SurfaceTextur
                 int s = state;
                 t = (t + dt) % 7200;
                 float ease = Math.min(1, dt * 5);
-                for (int i = 0; i < 4; i++) mix[i] += ((s == i + 1 ? 1 : 0) - mix[i]) * ease;
+                if (voice > 0.05f) talked = now;
+                boolean talks = s == Figure.LISTENING && now - talked < 450000000L; // in a live conversation it listens and speaks at once
+                for (int i = 0; i < 4; i++) mix[i] += ((talks ? TALKS[i] : s == i + 1 ? 1 : 0) - mix[i]) * ease;
                 speed += (Figure.spinSpeed(s) - speed) * Math.min(1, dt * 3);
                 spin = (spin + speed * dt) % 6.2831853f;
                 loud += (level - loud) * Math.min(1, dt * 14);

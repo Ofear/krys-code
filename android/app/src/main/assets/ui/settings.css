@@ -96,3 +96,8 @@ input[type=number]{width:160px}
 .ver .num{font-size:52px;line-height:1;font-weight:600;letter-spacing:-.02em;margin:10px 0 12px}.ver p[role=status]{color:var(--frost);font-size:17px}.ver .btns{margin:16px 0}
 .load{height:8px;border-radius:4px;background:var(--lift);overflow:hidden;margin:14px 0}.load i{display:block;height:100%;background:var(--ice)}
 .news{padding:14px 0;border-top:1px solid var(--line)}.news h3{font-size:17px;font-weight:600;margin:0}.news small{color:var(--fog);font-size:14px}.news ul{margin:8px 0 0;padding-left:20px}.news li{margin:4px 0;text-wrap:pretty}
+
+/* long words, links and paths break instead of running out of the screen */
+main,#setup,nav,dialog,#toast{overflow-wrap:anywhere}main p,main small,.row>div{hyphens:auto;min-width:0}.row b,.row small,summary,h2,h3{unicode-bidi:plaintext;overflow-wrap:anywhere}.btn{max-width:100%;white-space:normal}
+.day{margin:26px 0 4px}.talk{padding:14px 0 4px;border-top:1px solid var(--line)}.talk>small{color:var(--fog);font-size:14px;display:block;margin-bottom:4px}.talk>b{font-weight:600;display:block;user-select:text;-webkit-user-select:text;white-space:pre-wrap;unicode-bidi:plaintext}.talk .btns{margin:2px 0 8px}.talk .btn{min-height:40px;padding:8px 14px;font-size:14.5px}
+.item .row b,.item .row small,.long{user-select:text;-webkit-user-select:text}

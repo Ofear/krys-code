@@ -2,13 +2,19 @@
 const $ = id => document.getElementById(id);
 const fit = () => host.send('height', $('m').offsetHeight + 12);
 new ResizeObserver(fit).observe($('m'));
-let bottom = true;
+let bottom = true, ticked = 0, note = 0;
+/** A short word below the answer, for a few seconds. */
+function said(t) { clearTimeout(note); $('next').hidden = false; $('next').textContent = t; fit(); note = setTimeout(() => { note = 0; $('next').hidden = true; fit(); }, 5000); }
 $('text').addEventListener('scroll', () => { const t = $('text'); bottom = t.scrollTop + t.clientHeight > t.scrollHeight - 30; });
 host.on((n, o) => {
   if (n === 'hidden') { $('in').hidden = true; $('in').value = ''; return; }
   if (n === 'files') { list(o); return; }
   if (n === 'muted') { muted(o); return; }
+  if (n === 'copied') { $('copy').classList.add('ok'); clearTimeout(ticked); ticked = setTimeout(() => $('copy').classList.remove('ok'), 1500); return; }
+  if (n === 'said') { said(o); return; }
   if (n !== 'show') return;
+  if (!note) { $('next').hidden = !o.next; $('next').textContent = o.next ? 'Still working. What you write now goes next in the queue. Click the crystal to stop.' : ''; }
+  $('copy').hidden = !o.text || o.asking || o.typing;
   $('watch').hidden = !o.watch; $('watch').textContent = o.watch ? 'Watch it on ' + o.watch : ''; $('watched').hidden = !o.watched; $('watched').textContent = o.watched ? 'Being watched from your ' + o.watched : '';
   proof = o.proof || ''; $('proof').hidden = !proof;
   $('text').textContent = o.text; $('text').hidden = !o.text;
@@ -23,7 +29,7 @@ host.on((n, o) => {
 });
 $('in').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); host.send('ask', $('in').value); } });
 addEventListener('keydown', e => { if (e.key === 'Escape') host.send('stop'); });
-for (const [id, n, ...a] of [['yes', 'answer', true], ['no', 'answer', false], ['always', 'answer', 'always'], ['who', 'switchProvider'], ['watch', 'watch'], ['talk', 'tap'], ['mute', 'mute'], ['type', 'type'], ['attach', 'attach'], ['new', 'newChat'], ['close', 'stop']]) $(id).onclick = () => host.send(n, ...a);
+for (const [id, n, ...a] of [['yes', 'answer', true], ['no', 'answer', false], ['always', 'answer', 'always'], ['who', 'switchProvider'], ['watch', 'watch'], ['talk', 'tap'], ['mute', 'mute'], ['copy', 'copyAnswer'], ['type', 'type'], ['attach', 'attach'], ['new', 'newChat'], ['close', 'stop']]) $(id).onclick = () => host.send(n, ...a);
 
 function muted(on) { $('mute').title = $('mute').ariaLabel = on ? 'Unmute' : 'Mute'; $('mute').classList.toggle('on', on); }
 

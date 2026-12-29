@@ -24,6 +24,12 @@ class History {
   get size() { return Object.values(this.months).reduce((n, b) => n + Object.keys(b).length, 0); }
   doc(m) { return Object.values(this.months[m] || {}).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1)); }
 
+  /** One page for the user to read, newest first. before: only older than this. device: only from there. query: only what matches. */
+  page({ query = '', before = Infinity, device = '', max = 30 } = {}) {
+    const all = (String(query).trim() ? this.search([query], { max: 400 }) : this.all()).filter(x => x.t < before && (!device || x.d === device)).sort((a, b) => b.t - a.t), devices = [...new Set(this.all().map(x => x.d))].filter(Boolean).sort();
+    return { list: all.slice(0, max), more: all.length > max, devices, total: this.size };
+  }
+
   /** Best matches for any of the queries (BM25), newest first among equals. */
   search(queries, { after = 0, before = Infinity, max = 6 } = {}) {
     const docs = this.all().filter(x => x.t >= after && x.t < before).map(x => ({ x, w: words(x.q + ' ' + x.q + ' ' + x.a) })), avg = docs.reduce((n, d) => n + d.w.length, 0) / (docs.length || 1) || 1, df = {};

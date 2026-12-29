@@ -147,7 +147,7 @@ float ringLine(float d, float w) { return smoothstep(w + uPixel * 1.5, w, abs(d)
 void main() {
     float bob = sin(uTime * 1.1) * 0.022;
     vec2 p = vPos - vec2(0, bob);
-    float energy = clamp(0.20 + 0.07 * sin(uTime * 1.3) + uState.x * (0.12 + 0.65 * uLevel) + uState.y * (0.32 + 0.16 * sin(uTime * 4.2))
+    float energy = clamp(0.20 + 0.07 * sin(uTime * 1.3) + uState.x * (0.24 + 0.65 * uLevel) + uState.y * (0.32 + 0.16 * sin(uTime * 4.2))
             + uState.z * (0.18 + 0.72 * uVoice), 0.0, 1.2);
     float tx = 0.17 + 0.05 * sin(uTime * 0.53), tz = 0.05 * sin(uTime * 0.41);
     float cy = cos(uSpin), sy = sin(uSpin), cx = cos(tx), sx = sin(tx), cz = cos(tz), sz = sin(tz);
@@ -172,12 +172,16 @@ void main() {
     aura = mix(aura, vec3(1.0, 0.42, 0.15), uState.w);
     vec3 air = aura * exp(-r * r * 9.0) * (0.24 + energy * 0.75);
 
-    // listening: a thin ring that moves with the voice
-    float a = atan(p.y, p.x);
-    float wave = (sin(a * 9.0 + uTime * 5.0) * 0.5 + sin(a * 14.0 - uTime * 7.0) * 0.3 + sin(a * 5.0 + uTime * 3.0) * 0.4) * uLevel * 0.045;
-    vec3 holo = mix(vec3(0.40, 0.95, 1.0), vec3(0.75, 0.62, 1.0), 0.5 + 0.5 * sin(a + uTime * 0.8));
-    air += holo * uState.x * (ringLine(R - 0.86 - wave, 0.004) * 0.95
-            + 0.45 * ringLine(R - 0.925, 0.0015) * step(0.35, fract(a * 9.549 + uTime * 0.4)));
+    // listening: a bright ring that breathes in silence and moves with the voice, and light drawn inwards, so it can't be mistaken for rest
+    float a = atan(p.y, p.x), breath = 0.72 + 0.28 * sin(uTime * 2.6);
+    float wave = (sin(a * 9.0 + uTime * 5.0) * 0.5 + sin(a * 14.0 - uTime * 7.0) * 0.3 + sin(a * 5.0 + uTime * 3.0) * 0.4) * uLevel * 0.06;
+    vec3 holo = mix(vec3(0.25, 1.0, 0.70), vec3(0.40, 0.92, 1.0), 0.5 + 0.5 * sin(a + uTime * 0.8));
+    float off = abs(R - 0.78 - wave);
+    air += holo * uState.x * (ringLine(off, 0.013) * 1.5 + 0.55 * exp(-off * 11.0) * breath);
+    for (int i = 0; i < 2; i++) {
+        float go = fract(uTime * 0.55 + float(i) * 0.5), in_ = (R - 1.0 + go * 0.52) * 20.0;
+        air += holo * uState.x * exp(-in_ * in_) * sin(go * 3.14159) * (0.30 + 0.9 * uLevel);
+    }
 
     // thinking: two comets on tilted orbits, passing behind and in front
     for (int i = 0; i < 2; i++) {

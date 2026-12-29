@@ -1,6 +1,8 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
 const { Mind, SHARED } = require('./mind'), { Sync } = require('./sync'), { History } = require('./history');
+/** A name of its own for every file put aside: two within the same millisecond must not overwrite each other. */
+let asides = 0; const aside = p => `${p}.aside-${Date.now()}-${process.pid}-${++asides}`;
 /** The PC's copy of the mind: kept encrypted on disk, synced in the background when connected. */
 class Brain {
   constructor({ file, store, device, base, onChange = () => {} }) {
@@ -8,7 +10,7 @@ class Brain {
     this.mind = new Mind(); this.locked = 0; this.reopened = [];
     // A keychain that isn't open yet, for example right after signing in to the computer, must never cost the user their memory. What can't be read is put aside untouched, and joined in at the first start that can read it.
     const dir = path.dirname(file), base_ = path.basename(file); let all = []; try { all = fs.readdirSync(dir).filter(f => f === base_ || f.startsWith(base_ + '.aside-')); } catch { /* first run */ }
-    for (const f of all) { const p = path.join(dir, f); try { this.mind.merge(this.read(p)); if (f !== base_) this.reopened.push(p); } catch { this.locked++; if (f === base_) try { fs.renameSync(p, `${p}.aside-${Date.now()}`); } catch { this.frozen = true; } } }
+    for (const f of all) { const p = path.join(dir, f); try { this.mind.merge(this.read(p)); if (f !== base_) this.reopened.push(p); } catch { this.locked++; if (f === base_) try { fs.renameSync(p, aside(p)); } catch { this.frozen = true; } } }
     if (this.reopened.length) { this.save(); for (const p of this.reopened) fs.rmSync(p, { force: true }); }
     // this device's own settings count only where nothing newer is known
     for (const k of SHARED) if (this.mind.get(k) === undefined && store.d[k] !== undefined) this.mind.set(k, this.out(k), 1);
@@ -19,7 +21,7 @@ class Brain {
     this.dir = this.file + '-history'; this.old = new History(); this.seen = {};
     const back = []; let files = []; try { files = fs.readdirSync(this.dir); } catch { /* first run */ }
     for (const f of files) { const p = path.join(this.dir, f), aside = f.includes('.aside-');
-      try { const j = this.read(p); if (f === 'state') { this.seen = j.seen; this.pendingDirty = j.dirty; } else if (!f.startsWith('state')) this.old.add(j); if (aside) back.push(p); } catch { this.locked++; if (!aside) try { fs.renameSync(p, `${p}.aside-${Date.now()}`); } catch { /* stays */ } } }
+      try { const j = this.read(p); if (f === 'state') { this.seen = j.seen; this.pendingDirty = j.dirty; } else if (!f.startsWith('state')) this.old.add(j); if (aside) back.push(p); } catch { this.locked++; if (!aside) try { fs.renameSync(p, aside(p)); } catch { /* stays */ } } }
     const again = back.length > 0; this.old.dirty = new Set(again ? Object.keys(this.old.months) : this.pendingDirty || []); this.unsaved = new Set(); this.gather(); if (again) { this.saveHistory(true); for (const p of back) fs.rmSync(p, { force: true }); }
   }
   /** Everything in the shared conversation belongs to the history too, whichever device it came from. */
@@ -29,7 +31,10 @@ class Brain {
     try { fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 }); for (const m of all ? Object.keys(this.old.months) : this.unsaved) put(m, this.old.doc(m)); put('state', { seen: this.seen, dirty: [...this.old.dirty] }); this.unsaved.clear(); } catch { /* without a keychain it lives in memory only */ }
   }
   /** Keeps an exchange. */
-  said(q, a) { this.mind.heardName(q); const t = this.mind.add(q, a, this.device); this.old.add([t]); this.unsaved.add(new Date(t.t).toISOString().slice(0, 7)); this.saveHistory(); this.changed(); }
+  said(q, a, did) { this.mind.heardName(q); this.keepOld(this.mind.add(q, a, this.device, { did })); }
+  /** A request that never got its answer: kept for the user to find, but not part of the conversation. how: failed or stopped. */
+  unanswered(q, how, did = []) { this.keepOld({ id: require('node:crypto').randomBytes(6).toString('hex'), t: Date.now(), d: this.device, q: String(q).slice(0, 4000), a: '', s: how, ...(did.length ? { did: did.slice(0, 20) } : {}) }); }
+  keepOld(t) { this.old.add([t]); this.unsaved.add(new Date(t.t).toISOString().slice(0, 7)); this.saveHistory(); this.changed(); }
   wipeHistory() { this.mind.set('wiped', this.mind.now()); this.mind.newChat(); this.gather(); this.saveHistory(true); this.changed(); }
 
   out(k) { const v = this.store.get(k); return k === 'voice' && v === 'system' ? 'own' : v; }

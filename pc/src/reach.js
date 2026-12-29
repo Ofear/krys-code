@@ -41,12 +41,12 @@ class Reach {
       const say = s => { state.status = String(s).slice(0, 300); dirty = true; };
       const ask = (text, always) => new Promise(ok => { const k = String(++n); state.ask = { n: k, text: String(text).slice(0, 1200), always: always || '' }; dirty = true; waiting.set(k, v => { delete state.ask; dirty = true; ok(v); }); stop.signal.addEventListener('abort', () => ok(false), { once: true }); });
       let r; try { r = await this.work({ q: String(j.q).slice(0, 4000), said: String(j.said || '').slice(0, 2000), from: String(j.name || 'another device').slice(0, 40), say, ask, signal: stop.signal }); } catch (e) { r = { failed: e.message }; }
-      over = true; await p; state = { v: 1, id: j.id, state: r.failed ? 'failed' : 'done', text: String(r.failed || r.text || '').slice(0, 12000), ...(r.pic && !r.failed ? { pic: r.pic } : {}), ...(film ? { film } : {}) }; await this.at.write(mine, this.put(state)).catch(() => {});
+      over = true; await p; state = { v: 1, id: j.id, state: r.failed ? 'failed' : 'done', text: String(r.failed || r.text || '').slice(0, 12000), ...(r.pic && !r.failed ? { pic: r.pic } : {}), ...(r.did?.length ? { did: r.did.slice(0, 20) } : {}), ...(film ? { film } : {}) }; await this.at.write(mine, this.put(state)).catch(() => {});
     } catch { over = true; } finally { this.busy = false; if (watch) this.watched(''); if (film) setTimeout(() => this.del(film), 30000).unref?.(); setTimeout(() => mine && this.del(mine), 90000).unref?.(); }
   }
 
   /** The asking side. host: { status, confirm(text, always), viewable({ start(onFrame), stop() } or null) }. onFrame gets { jpeg, n }, then null when it is over. Resolves to what to tell the AI. */
-  async send(name, q, said, { status, confirm, signal, viewable = () => {} }) {
+  async send(name, q, said, { status, confirm, signal, viewable = () => {}, did = () => {} }) {
     if (!this.at) return "NOT done: this device isn't linked to others. The user can link them in the settings, under Your devices.";
     await this.look().catch(() => {}); const d = this.devices.find(d => d.name === name); if (!d) return `NOT done: ${name} isn't there. On that device, under Your devices, "Let my other devices use this one" must be on.`;
     const id = randomBytes(9).toString('hex'), a = { v: 1, id, to: d.id, from: this.me.id, name: this.me.name, t: Date.now(), q, said, answers: {} }; let fa, fb, heard = Date.now(), asked = '', last = '', film = '', on = null, offered = false, over = false, chain = Promise.resolve(); const save = () => (chain = chain.catch(() => {}).then(async () => { for (let i = 0; ; i++) try { return await this.at.write(fa, this.put(a)); } catch (e) { if (i > 2 || e.status === 404) throw e; await sleep(this.beat); } }));
@@ -60,6 +60,7 @@ class Reach {
         let b; try { fb ||= (await this.at.files(`${DO}${id}-b`))[0]?.id; if (fb) b = await this.take(fb); } catch (e) { if (e.status === 404) return `NOT done: ${name} stopped answering.`; continue; }
         if (!b) { if (Date.now() - heard > this.wait) return `NOT done: ${name} didn't answer. It may be off, asleep or offline.`; continue; }
         if (b.film) film = String(b.film); if (b.view && !offered && b.state === 'working') { offered = true; viewable(eye); }
+        if (Array.isArray(b.did)) did(b.did.slice(0, 20).map(x => String(x).slice(0, 200)));
         if (b.state === 'done') return typeof b.pic === 'string' && b.pic.length < 4e6 ? { text: `On ${name}: ${b.text}`, pic: b.pic } : `On ${name}: ${b.text}`; if (b.state === 'failed') return `NOT done. ${name} says: ${b.text}`;
         if (b.ask && b.ask.n !== asked) { asked = b.ask.n; const v = await confirm(`On your ${name}: ${b.ask.text}`, b.ask.always); a.answers[asked] = v; await save(); }
         else if (b.status && b.status !== last) status(`${name}: ${last = b.status}`);

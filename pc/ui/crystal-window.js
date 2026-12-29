@@ -107,7 +107,7 @@ function resetVoice(o) {
   }
   const me = out = { ctx, bus, at: 0, started: false, odd: null, queue: [], data: new Float32Array(512) };
   const tick = () => { if (out !== me) return; meter.getFloatTimeDomainData(me.data); const r = Math.sqrt(me.data.reduce((s, v) => s + v * v, 0) / 512);
-    if (me.started && ctx.currentTime < me.at + .1) crystal.voice = Math.min(1, r * 5.5); requestAnimationFrame(tick); };
+    if (me.started) crystal.voice = ctx.currentTime < me.at + .1 ? Math.min(1, r * 5.5) : 0; requestAnimationFrame(tick); };
   tick();
 }
 function pcm(d) {
@@ -137,4 +137,4 @@ async function speak({ text, lang, gender }) {
   u.onend = u.onerror = () => g === gen && host.send('spoken');
   speechSynthesis.speak(u);
 }
-host.on((n, ...a) => ({ state: s => crystal.set(s), listen, 'listen-finish': finishMic, 'listen-cancel': stopMic, 'mic-open': micOpen, 'mic-close': stopMic, 'pcm-trim': trim, 'voice-reset': resetVoice, 'voice-stop': stopVoice, pcm, mark, speak })[n]?.(...a));
+host.on((n, ...a) => ({ unread: k => { document.getElementById('dot').hidden = !k; }, state: s => crystal.set(s), listen, 'listen-finish': finishMic, 'listen-cancel': stopMic, 'mic-open': micOpen, 'mic-close': stopMic, 'pcm-trim': trim, 'voice-reset': resetVoice, 'voice-stop': stopVoice, pcm, mark, speak })[n]?.(...a));

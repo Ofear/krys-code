@@ -2,8 +2,8 @@
 const test = require('node:test'), A = require('node:assert/strict'), http = require('node:http'), fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const permit = require('../src/permit'), cli = require('../src/cli'), media = require('../src/media'), { yesNo } = require('../src/live'), { Tools } = require('../src/tools'), win = process.platform === 'win32';
 test("the user's own words hand it over; questions and refusals don't", () => {
-  for (const t of ["It's OK, just do it", 'just do it', "don't ask me again", 'you can do it by yourself, do it yourself', "yes, it's ok", 'I trust you', 'Do everything on your own', 'work on your own from now on', "That's fine, go", 'Fix it without asking', 'you have my permission', 'זה בסדר, תעשה לבד', 'אל תשאל אותי', 'אני מאשר']) A.ok(permit.grant(t), t);
-  for (const t of ['Is it ok?', "It's not ok", 'is this fine', "I don't approve", 'What is on my calendar', 'Ask Dana if it is raining', "don't ask Dana about it", 'Write that the food was fine', 'לא בסדר', 'Are you ok to do it?', 'I never allowed that']) A.ok(!permit.grant(t), t);
+  for (const t of ["It's OK, just do it", 'just do it', "don't ask me again", 'you can do it by yourself, do it yourself', "yes, it's ok", 'I trust you', 'Do everything on your own', 'work on your own from now on', "That's fine, go", 'Fix it without asking', 'you have my permission', 'זה בסדר, תעשה לבד', 'תעבוד מעכשיו בעצמך', 'תעבוד בעצמך', 'אל תשאל אותי', 'אני מאשר']) A.ok(permit.grant(t), t);
+  for (const t of ['Is it ok?', "It's not ok", 'is this fine', "I don't approve", 'What is on my calendar', 'Ask Dana if it is raining', "don't ask Dana about it", 'Write that the food was fine', 'לא בסדר', 'אל תעבוד מעכשיו בעצמך', 'תעבוד מעכשיו בעצמך?', 'האם תעבוד מעכשיו בעצמך', 'Are you ok to do it?', 'I never allowed that']) A.ok(!permit.grant(t), t);
   for (const [t, v] of [["it's ok", true], ['OK', true], ['זה בסדר', true], ['no', false], ['open firefox instead', null]]) A.equal(yesNo(t), v, t);
 });
 test('everyday commands run; anything that could harm, send or hide does not', { skip: win }, () => {

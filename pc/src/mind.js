@@ -21,7 +21,8 @@ class Mind {
   /** Always later than anything known, so a device with a slow clock still gets its say. */
   now() { return Math.max(Date.now(), this.d.cleared + 1, ...this.d.turns.map(t => t.t + 1)); }
 
-  add(q, a, device) { const t = { id: id() + id(), t: this.now(), d: device, q: cut(q, 4000), a: cut(a, 4000) }; this.d.turns.push(t); this.tidy(); return t; }
+  /** more: what was done for it (did), or how it ended when there was no answer (s). */
+  add(q, a, device, more = {}) { const t = { id: id() + id(), t: this.now(), d: device, q: cut(q, 4000), a: cut(a, 4000), ...(more.did?.length ? { did: more.did.slice(0, 20).map(x => cut(x, 200)) } : {}) }; this.d.turns.push(t); this.tidy(); return t; }
   newChat() { this.d.cleared = this.now(); this.tidy(); }
   messages() { return this.d.turns.slice(-SEND).flatMap(t => [{ role: 'user', content: t.q }, { role: 'assistant', content: t.a }]); }
 
