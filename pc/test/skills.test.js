@@ -1,0 +1,88 @@
+const test = require('node:test'), A = require('node:assert/strict');
+const skills = require('../src/skills'), { Mind } = require('../src/mind'), { Tools } = require('../src/tools'), { Improver } = require('../src/improve'), { Broker } = require('../src/broker');
+
+const STEPS = '1. Open the bank page\n2. Read the balance\n3. Say it in one sentence';
+const skill = (o = {}) => ({ name: 'Bank balance', when: 'When the user asks how much money they have', steps: STEPS, ...o });
+/** A place to run skills in, with a user who answers yes or no. */
+function setup({ yes = true, script } = {}) {
+  const mind = new Mind(), asked = [], used = [];
+  const ctx = { mind, me: { id: 'pc1', name: 'PC' }, confirm: async q => { asked.push(q); return yes; }, script, tool: async (n, a) => { used.push([n, a]); return `did ${n}`; } };
+  return { mind, asked, used, ctx, run: (name, a) => skills.run(name, a, ctx) };
+}
+
+test('a skill is kept only after the user has seen all of it and said yes', async () => {
+  const no = setup({ yes: false }); A.equal(await no.run('write_skill', skill({ script: 'return input.length;' })), 'The user said no.'); A.equal(no.mind.items('skill').length, 0);
+  A.ok(no.asked[0].includes(STEPS), 'the steps are shown'); A.ok(no.asked[0].includes('return input.length;'), 'the script is shown'); A.match(no.asked[0], /Bank balance/);
+  const s = setup(); A.match(await s.run('write_skill', skill()), /Kept as a skill/); const [x] = s.mind.items('skill'); A.equal(x.name, 'Bank balance'); A.equal(x.by, 'krys'); A.equal(x.dev, 'pc1');
+  A.match(skills.prompt(s.mind), /Bank balance: When the user asks/); A.ok(!skills.prompt(s.mind).includes(STEPS), 'the steps are fetched when needed, not sent every time');
+});
+
+test('using a skill gives its steps, by its name or a part of it', async () => {
+  const s = setup(); await s.run('write_skill', skill());
+  A.ok((await s.run('use_skill', { name: 'bank balance' })).includes(STEPS)); A.ok((await s.run('use_skill', { name: 'balance' })).includes(STEPS));
+  A.match(await s.run('use_skill', { name: 'taxes' }), /no skill by that name\. Skills: Bank balance/);
+});
+
+test('writing a skill again under its name changes it, and what it was is kept', async () => {
+  const s = setup(); await s.run('write_skill', skill()); const id = s.mind.items('skill')[0].id;
+  A.match(await s.run('write_skill', skill()), /already kept/); A.equal(s.asked.length, 1, 'no question for no change');
+  A.match(await s.run('write_skill', skill({ name: 'BANK BALANCE', steps: '1. Ask the bank app\n2. Say the number' })), /up to date/); A.match(s.asked[1], /^Change my skill/);
+  A.equal(s.mind.items('skill').length, 1); A.match(s.mind.item(id).steps, /bank app/); A.equal(s.mind.item(id).was, STEPS);
+});
+
+test('what the user could not read in one look is not kept', async () => {
+  const s = setup(); A.match(await s.run('write_skill', skill({ steps: 'x'.repeat(skills.STEPS + 1) })), /too long/); A.match(await s.run('write_skill', skill({ script: 'x'.repeat(skills.SCRIPT + 1) })), /too long/);
+  A.match(await s.run('write_skill', skill({ steps: 'short' })), /Give a name/); A.match(await s.run('write_skill', skill({ name: ' ' })), /Give a name/); A.equal(s.asked.length, 0);
+  for (let n = 0; n < skills.MOST; n++) await s.run('write_skill', skill({ name: 'Skill ' + n })); A.match(await s.run('write_skill', skill({ name: 'One more' })), /40 skills already/);
+});
+
+test('a script gets what it was handed, and reaches other tools only through the one door', async () => {
+  const ran = [], s = setup({ script: async (code, input, call) => { ran.push([code, input]); return `${await call('copy_text', { text: input })} / ${await call('click', { x: 1, y: 1 })} / ${await call('write_skill', skill())}`; } });
+  await s.run('write_skill', skill({ script: 'return input;' })); const out = await s.run('use_skill', { name: 'Bank balance', input: 'hello' });
+  A.deepEqual(ran, [['return input;', 'hello']]); A.match(out, /did copy_text \/ A script can't use click\. \/ A script can't use write_skill\./); A.deepEqual(s.used, [['copy_text', { text: 'hello' }]]); A.ok(out.includes(STEPS), 'the steps come with the result');
+});
+
+test('a script that asks for too much, or breaks, says so and leaves the steps to follow', async () => {
+  let s = setup({ script: async (c, i, call) => { let last; for (let n = 0; n < 32; n++) last = await call('recall', {}); return last; } }); await s.run('write_skill', skill({ script: 'x' }));
+  A.match(await s.run('use_skill', { name: 'Bank balance' }), /30 tools in one run/); A.equal(s.used.length, 30);
+  s = setup({ script: async () => { throw new Error('x is not defined'); } }); await s.run('write_skill', skill({ script: 'x' })); const out = await s.run('use_skill', { name: 'Bank balance' }); A.match(out, /^It FAILED: the script of “Bank balance” stopped: x is not defined/); A.ok(out.includes(STEPS));
+  s = setup(); await s.run('write_skill', skill({ script: 'return 1;' })); A.match(await s.run('use_skill', { name: 'Bank balance' }), /scripts can't run here/);
+});
+
+test('a skill made on one device is on the other after they meet, and forgetting it travels too', async () => {
+  const pc = setup(), phone = new Mind(); await pc.run('write_skill', skill({ script: 'return 2;' })); phone.merge(JSON.parse(JSON.stringify(pc.mind.d)));
+  A.equal(phone.items('skill')[0].script, 'return 2;'); A.match(await skills.run('use_skill', { name: 'bank' }, { mind: phone }), /Open the bank page/);
+  phone.drop(phone.items('skill')[0].id); pc.mind.merge(JSON.parse(JSON.stringify(phone.d))); A.equal(pc.mind.items('skill').length, 0);
+});
+
+/** The real tools, with a user who says yes. */
+function tools(o = {}) {
+  const mind = new Mind(), asked = [], copied = [], saved = [];
+  const host = { status() {}, confirm: async q => { asked.push(q); return o.yes !== false; }, copy: async t => copied.push(t), remember: () => 'ok', recall: () => [], forget: () => 'ok', timer() {}, hide() {}, ...o.host };
+  const t = new Tools({ dive: o.dive || null, actions: true, host, question: 'learn this', words: 'learn this', permits: null, self: { mind, me: { id: 'pc1', name: 'PC' }, changed: () => saved.push(1) }, broker: o.broker, ...o.over });
+  return { t, mind, asked, copied, saved };
+}
+
+test('through the real tools: written with a yes, saved, and its script uses a tool by the same rules', async () => {
+  const s = tools({ host: { script: async (code, input, call) => call('copy_text', { text: input.toUpperCase() }) } });
+  A.ok(s.t.specs.some(x => x.name === 'write_skill') && s.t.specs.some(x => x.name === 'use_skill'));
+  A.match((await s.t.run('write_skill', skill({ script: 'return krys.tool("copy_text", { text: input.toUpperCase() });' }))).text, /Kept as a skill/); A.equal(s.saved.length, 1, 'the mind is saved and sent to the other devices'); A.equal(s.asked.length, 1);
+  A.match((await s.t.run('use_skill', { name: 'bank balance', input: 'abc' })).text, /Copied\./); A.deepEqual(s.copied, ['ABC']);
+  const none = tools({ yes: false }); A.match((await none.t.run('write_skill', skill())).text, /said no/); A.equal(none.saved.length, 0); A.equal(none.mind.items('skill').length, 0);
+});
+
+test('other agents and the night work get no skill tools', () => {
+  A.ok(!new Tools({ host: {}, actions: true }).specs.some(x => skills.NAMES.has(x.name)), 'without a mind there is nothing to keep them in');
+  A.ok(!new Tools({ host: {}, quiet: true, self: { mind: new Mind(), me: {} } }).specs.some(x => skills.NAMES.has(x.name)), 'nobody is there to say yes at night');
+});
+
+test('the record knows both: using a skill is a look, writing one changes what Krys keeps', () => {
+  const { describe } = require('../src/broker'); A.equal(describe('use_skill', {}).kind, 'look'); A.equal(describe('write_skill', {}).kind, 'memory'); void Broker;
+});
+
+test('at night it can propose a skill, and the user\'s yes makes it one', async () => {
+  const mind = new Mind(), asked = [], answers = [{ ideas: [{ kind: 'skill', title: 'Weekly numbers', problem: 'It works the weekly numbers out again each time', change: '1. Open the sheet 2. Add the last column 3. Say the sum', slips: [] }] }, {}, { keep: true, sure: 80, weak: 'The sheet may move' }];
+  const im = new Improver({ mind: () => mind, alike: () => false, changed() {}, ready: () => true, nightHour: () => 3, away: () => true, now: () => new Date(2027, 0, 5, 3, 30).getTime(), skills: () => '- click', tell() {}, quiet: async q => { asked.push(q); return JSON.stringify(answers.shift() || {}); } });
+  im.slip('asked again', 'The user had to ask for the weekly numbers again'); await im.tick(); const [i] = mind.items('idea'); A.equal(i.kind, 'skill'); A.match(asked[0], /"skill" is a job that comes back/); A.match(im.card(i), /keep this as a skill of mine/);
+  A.equal(mind.items('skill').length, 0, 'not before the yes'); A.match(im.answer(i.id, true), /Kept as a skill/); const [x] = mind.items('skill'); A.equal(x.name, 'Weekly numbers'); A.match(x.steps, /Add the last column/); A.equal(mind.item(i.id).state, 'made'); A.ok(!im.prompt().includes('Add the last column'), 'a skill is not a standing instruction');
+});

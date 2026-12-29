@@ -1,5 +1,5 @@
 {
-  "about": "One list of safety cases. The computer (pc/test/safety.test.js) and the phone (android/test/SelfTest.java) must both give these answers.",
+  "about": "One list of safety cases. The computer (pc/test/safety.test.js test/skills.test.js) and the phone (android/test/SelfTest.java) must both give these answers.",
   "grant": [
     ["just do it", true],
     ["yes, it's ok, do it", true],
