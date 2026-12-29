@@ -6,12 +6,15 @@ const META = { [P + 'protocolVersion']: NOW, [P + 'clientInfo']: INFO, [P + 'cli
 const modern = e => e && e.code <= -32020 && e.code >= -32099, header = v => { v = String(v); return /^[\x21-\x7e]([\x20-\x7e]*[\x21-\x7e])?$/.test(v) && !/^=\?base64\?.*\?=$/.test(v) ? v : `=?base64?${Buffer.from(v).toString('base64')}?=`; };
 
 /** Programs started from an icon don't get the PATH a terminal has, and npx or uvx would not be found. */
+/** What a started program may know of this one: the system, the desktop session, the language and where the tools live. Never a token or a key that happens to be set. */
+const KEEP = /^(?:PATH|HOME|USER|LOGNAME|SHELL|LANG|LANGUAGE|LC_\w+|TZ|TERM|TMPDIR|TEMP|TMP|DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|XDG_\w+|DBUS_SESSION_BUS_ADDRESS|DESKTOP_SESSION|SSH_AUTH_SOCK|JAVA_HOME|ANDROID_(?:HOME|SDK_ROOT|NDK_HOME)|GOPATH|GOROOT|CARGO_HOME|RUSTUP_HOME|NVM_DIR|NVM_BIN|PYENV_ROOT|VIRTUAL_ENV|CONDA_PREFIX|EDITOR|SystemRoot|SystemDrive|windir|ComSpec|PATHEXT|USERPROFILE|USERNAME|USERDOMAIN|HOMEDRIVE|HOMEPATH|APPDATA|LOCALAPPDATA|ProgramData|ProgramFiles(?:\(x86\))?|ProgramW6432|CommonProgramFiles(?:\(x86\))?|CommonProgramW6432|PROCESSOR_\w+|NUMBER_OF_PROCESSORS|OS|PSModulePath|PUBLIC|ALLUSERSPROFILE)$/i;
+const cleanEnv = (from = process.env) => Object.fromEntries(Object.entries(from).filter(([k]) => KEEP.test(k)));
 let userPath; const fullPath = () => userPath ||= WIN ? Promise.resolve(process.env.PATH) : new Promise(r => execFile(process.env.SHELL || '/bin/bash', ['-lic', 'printf "\\001%s\\001" "$PATH"'], { timeout: 5000 }, (e, o) => r(String(o || '').match(/\x01(.*)\x01/s)?.[1] || process.env.PATH)));
 
 class Stdio {
   constructor(c) { this.c = c; this.n = 0; this.wait = new Map(); this.err = ''; }
   async open() {
-    const env = { ...process.env, PATH: await fullPath(), ...this.c.env }; delete env.ELECTRON_RUN_AS_NODE;
+    const env = { ...cleanEnv(), PATH: await fullPath(), ...this.c.env }; // a connected tool gets what its own settings name, nothing else of ours
     const args = (this.c.args || []).map(String), bat = WIN && !/\.exe$/i.test(this.c.command);
     const p = this.p = bat ? spawn('cmd.exe', ['/d', '/s', '/c', '"' + [this.c.command, ...args].map(a => `"${a.replace(/"/g, '""')}"`).join(' ') + '"'], { env, windowsVerbatimArguments: true, windowsHide: true, cwd: this.c.cwd || os.homedir() })
       : spawn(this.c.command, args, { env, windowsHide: true, cwd: this.c.cwd || os.homedir(), detached: !WIN });
@@ -106,4 +109,4 @@ function parseConfig(text) {
   for (const [n, c] of Object.entries(j)) { if (!c || (typeof c.command !== 'string' && typeof c.url !== 'string')) throw new Error(`"${n}" needs a command or a url.`); out[n.slice(0, 30)] = c.url ? { url: c.url, headers: c.headers } : { command: c.command, args: c.args, env: c.env, cwd: c.cwd }; }
   if (!Object.keys(out).length) throw new Error('There is no server in that.'); return out;
 }
-module.exports = { Mcp, parseConfig, fullPath, NOW };
+module.exports = { Mcp, parseConfig, fullPath, cleanEnv, NOW };

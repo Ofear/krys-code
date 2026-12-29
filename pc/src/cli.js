@@ -1,6 +1,6 @@
 'use strict';
 /** Any command the user agrees to. The exact text is always shown first, unless it plainly only reads. */
-const { spawn } = require('node:child_process'), os = require('node:os'), fs = require('node:fs'), path = require('node:path'), { fullPath } = require('./mcp'); const WIN = process.platform === 'win32';
+const { spawn } = require('node:child_process'), os = require('node:os'), fs = require('node:fs'), path = require('node:path'), { fullPath, cleanEnv } = require('./mcp'); const WIN = process.platform === 'win32';
 const READS = /^(?:ls|pwd|whoami|uname|df|du|free|uptime|which|ps|hostname|id|lsblk|nproc|git (?:status|log|diff --stat))(?: [\w./~=:@%+,-]+)*$/, PRIVATE = /\.(?:ssh|gnupg|aws|kube|netrc|env)|secret|token|credential|passw|--output|--ext-diff/i;
 const HARSH = [[/\brm\s+(-\w*\s+)*-?\w*[rf]|\b(mkfs|dd|shred|wipefs)\b|Remove-Item|\bdel\b|\brmdir\b|git\s+(clean|reset\s+--hard|push\s+.*-f)/i, 'This can delete things for good.'], [/\b(sudo|pkexec|doas|runas)\b/i, 'This runs as administrator.'], [/(curl|wget|iwr|Invoke-WebRequest).*\|\s*(ba|z)?(sh|iex)|\biex\b/i, 'This runs a program straight from the internet.'], [/\b(curl|wget|scp|rsync|ssh|nc)\b/i, 'This can send data out.']];
 /** Commands Krys may run by itself when it works on its own: looking around, opening and arranging things, and everyday project work. A list of what is fine, because a list of what isn't always has holes.
@@ -111,7 +111,7 @@ function made(c, fine) {
 const reads = c => !WIN && READS.test(c.trim()) && calm(c), warning = c => HARSH.filter(h => h[0].test(c)).map(h => h[1]).join(' ');
 function run(command, { folder, signal, ms = 120000 } = {}) {
   return fullPath().then(PATH => new Promise(done => {
-    const env = { ...process.env, PATH, PAGER: 'cat', GIT_PAGER: 'cat', GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1' }; delete env.ELECTRON_RUN_AS_NODE;
+    const env = { ...cleanEnv(), PATH, PAGER: 'cat', GIT_PAGER: 'cat', GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1' };
     const o = { cwd: folder ? folder.replace(/^~(?=$|[\\/])/, os.homedir()) : os.homedir(), env, windowsHide: true, detached: !WIN, stdio: ['ignore', 'pipe', 'pipe'] };
     const p = WIN ? spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], o) : spawn('/bin/bash', ['-c', command], o);
     let out = '', cut = 0, why = ''; const add = d => { out += d; if (out.length > 60000) { cut += out.length - 40000; out = out.slice(-40000); } }; p.stdout.on('data', add); p.stderr.on('data', add);
@@ -120,4 +120,4 @@ function run(command, { folder, signal, ms = 120000 } = {}) {
     p.on('error', e => { clearTimeout(t); done({ code: -1, text: 'It could not start: ' + e.message }); }); p.on('close', end);
   }));
 }
-module.exports = { calm, programs, work, within, weighty, project, run, reads, warning };
+module.exports = { calm, programs, work, within, weighty, project, run, reads, warning, cleanEnv };
