@@ -77,3 +77,58 @@ These can be built on the phone:
 6. A browser of its own (row 26) — the biggest one
 
 These do not fit a phone: commands, sandbox, git point (rows 3, 14, 24, 25, 37).
+
+## Your questions (2026-12-29)
+
+### Why is there no sandbox on Windows?
+
+- Linux has a small ready tool for it (bubblewrap). Mac has one too (sandbox-exec). Windows has none.
+- On Windows it needs a small helper program in native code (it makes a "restricted" process that cannot read your private folders).
+- **It can be built.** I did not build it yet. I can only test it on the GitHub Windows machine, not here.
+
+### Why is there no own browser on Android?
+
+- **No technical reason. I did not build it yet.**
+- A hidden web view inside the Krys app can do it. It has no logins of your Chrome, because apps do not share them.
+
+### Throw-away VMs: what are they, and why not?
+
+- **What:** a small second computer inside your computer. Krys could run unknown programs there. Afterwards it is deleted.
+- **Why not:** it needs big extra tools (several GB), different ones on Windows, Mac and Linux, and it cannot run on a phone.
+- The sandbox does the smaller version of the same job. The plan itself puts VMs last.
+
+### "Getting better": is it tested?
+
+- **In tests: yes.** 5 unit tests, the real PC app test, and 3 phone checks pass. They use a stand-in AI.
+- **In real life: not checked by me.** I did not watch a real night of study with your real AI and your real mistakes.
+- You are right about one thing: **it built nothing new by itself.** It cannot. See the next answer.
+
+### How does the self-improvement work?
+
+1. **It notes mistakes.** A tool fails, you say "no, wrong", or you must ask the same thing twice.
+2. **At night it studies them.** Only on a computer, when you are away, at the hour set under "Getting better".
+3. **It makes at most two ideas.** It looks up how others solve the problem. Then it argues against its own idea. An idea under 60% sure is dropped.
+4. **In the morning it asks you.** You say yes or no.
+5. **Two kinds of ideas:**
+   - **A way of working:** an instruction to itself. After your yes it follows it from that moment.
+   - **A new ability that needs code:** Krys cannot write its own code. It only writes a finished request for "whoever builds Krys". That is me, or you.
+6. **Two weeks later** it checks if the same mistake came back.
+
+Limits today:
+- Ideas about permissions, passwords and safety are never offered.
+- The phone only notes mistakes. The study step runs on a computer.
+
+### How does it keep improvements after an update?
+
+- The ways of working are **data**, not app code. They live in Krys' "mind" (an encrypted file).
+- An update replaces only the app. The mind stays.
+
+### How do the other devices get them?
+
+- The mind syncs through your Google Drive link ("Your devices").
+- A way you accept on one device works on all linked devices.
+- A device that is not linked does not get it.
+
+### "It needs to work on its own, even without Claude"
+
+Today this is true only for ways of working. A new ability still needs someone who writes code.
