@@ -94,6 +94,7 @@ class Tools {
     if (name === 'copy_text') { const v = await this.host.clipboard?.().catch?.(() => null); return typeof v === 'string' ? { way: 'clipboard', value: v } : null; }
     if (mind && (name === 'remember' || name === 'forget')) { const was = mind.memories().map(m => ({ ...m })); return () => ({ way: 'memory', value: was.filter(o => { const n = mind.memories().find(m => m.id === o.id); return !n || n.x !== o.x; }).map(o => ({ id: o.id, x: o.x, w: o.w })).concat(mind.memories().filter(m => !was.some(o => o.id === m.id)).map(m => ({ id: m.id, x: '' }))) }); }
     if (mind && (WRITES.has(name) || name === 'teach_me')) { const was = JSON.parse(JSON.stringify(mind.items())); return () => ({ way: 'life', value: was.filter(o => JSON.stringify(mind.item(o.id)) !== JSON.stringify(o)).concat(mind.items().filter(x => !was.some(o => o.id === x.id)).map(x => ({ id: x.id, none: 1 }))) }); }
+    if (name === 'run_command' && !cli.reads(String(a.command || ''))) { const f = cli.project(cli.within(String(a.command || ''), a.folder).folder); if (!f || (this.pointed ||= new Set()).has(f)) return null; this.pointed.add(f); const p = await require('./box').point(f); return p && { way: 'project', value: p }; }
     if (name === 'always_allow') { const was = this.permits?.list().map(p => p.key) || []; return () => ({ way: 'permit', value: this.permits.list().map(p => p.key).filter(k => !was.includes(k)) }); }
     return null;
   }
@@ -116,7 +117,7 @@ class Tools {
     if (calm && this.own) { this.host.leaned?.(); this.how = 'On its own'; return true; }
     if (scope?.again && this.ask !== 'every' && [...this.given].some(k => permit.covers(k, scope.key))) { this.how = 'You said yes'; return true; }
     if (scope && this.permits?.ok(scope, this.words)) { this.host.status(`Going ahead: you always allow ${scope.label}.`); this.how = 'You always allow this'; return true; }
-    const judge = scope && scope.kind !== 'run' && this.permits && this.host.judge, g = judge ? judge.start(scope, show) : null, v = await this.host.confirm(show, this.permits && scope ? scope.label : '', core); if (v) { this.how = 'You said yes'; if (scope?.again && this.ask !== 'every') this.given.add(scope.key); }
+    const judge = scope && scope.kind !== 'run' && this.permits && this.host.judge, g = judge ? judge.start(scope, show) : null, v = await this.host.confirm(show, this.permits && scope ? scope.label : '', core); if (v) { this.fresh = true; this.how = 'You said yes'; if (scope?.again && this.ask !== 'every') this.given.add(scope.key); }
     if (judge) judge.end(scope, show, v, g).then(o => { if (o) this.offer = { scope, text: o }; }, () => {}); if (v === 'always' && scope && this.permits) this.permits.add(scope);
     return !!v;
   }
@@ -242,8 +243,10 @@ class Tools {
   async command(a) {
     const c = String(a.command || '').trim(); if (!c) return 'There was no command.'; if (c.length > 1500) return 'That is too long for the user to check. Put it in smaller steps.';
     if (cli.own(c, this.home) || a.folder && cli.own(String(a.folder) + '/', this.home)) return "NOT run: that is Krys' own settings. Only the user changes them, in the settings window.";
+    this.fresh = false;
     if (this.commands !== 'read' || !cli.reads(c)) { const w = cli.warning(c), scope = w ? null : permit.command(c, a.folder), core = `Run this${a.folder ? ` in ${a.folder}` : ''}?\n${c}`; if (!await this.may(`${core}\n${w ? w + ' ' : ''}(${String(a.why || 'no reason given').slice(0, 140)})${scope?.again && this.ask !== 'every' ? `\nA yes covers ${scope.label}, until this request is done.` : ''}`, scope, cli.calm(c), core)) return "The user said no. Don't try another way round."; }
-    this.host.status(`Running ${c.split(/\s/)[0].slice(0, 40)}…`); const r = await cli.run(c, { folder: a.folder, signal: this.signal }); this.signal?.throwIfAborted(); this.sawScreen = true; return r.text;
+    this.host.status(`Running ${c.split(/\s/)[0].slice(0, 40)}…`); const { c: inner, folder: where } = cli.within(c, a.folder), project = cli.project(where), box_ = this.broker?.strict() && !this.fresh ? { kind: cli.work(inner) && project ? 'work' : 'look', project, own: this.home } : null;
+    const r = await cli.run(c, { folder: a.folder, signal: this.signal, box: box_ }); if (box_ && !r.held) this.broker.noted('sandbox', 'not there on this computer'); this.signal?.throwIfAborted(); this.sawScreen = true; return r.text;
   }
   async agent(a) {
     const g = this.agents.find(x => x.name === a.agent), m = String(a.message || '').trim(); if (!g || !m) return 'Say which agent, and what to ask.';

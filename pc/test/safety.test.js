@@ -75,3 +75,25 @@ test('the broker knows every built-in tool of the computer and of the phone by n
   for (const m of act.matchAll(/case "([a-z_]+)"|name\.equals\("([a-z_]+)"\)/g)) names.add(m[1] || m[2]);
   assert.ok(names.size > 50, 'found the tools: ' + names.size); assert.deepStrictEqual([...names].filter(n => !Object.hasOwn(KIND, n)), []);
 });
+
+test('a command Krys runs by itself is held by the system: private folders are not there, and a project’s program writes only in its project', { skip: !require('../src/box').way() && 'this computer has nothing to hold a command with' }, async () => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), home = os.homedir(), project = fs.mkdtempSync(path.join(home, '.krys-box-')), own = fs.mkdtempSync(path.join(home, '.krys-own-')), out = path.join(home, '.krys-box-out-' + process.pid); fs.writeFileSync(path.join(own, 'settings.json'), '{"mark":1}');
+  try {
+    let r = await cli.run(`cat "${own}/settings.json"; ls -A "${own}" | wc -l; echo made > "${project}/by-look.txt"; echo done`, { box: { kind: 'look', own } });
+    assert.ok(r.held); assert.doesNotMatch(r.text, /mark/, 'a private folder is not there'); assert.ok(fs.existsSync(path.join(project, 'by-look.txt')), 'everyday commands still reach the user’s folders');
+    r = await cli.run(`echo in > in.txt && echo wrote-inside; (echo out > "${out}") 2>/dev/null && echo wrote-outside; cat "${own}/settings.json"; echo t > /tmp/krys-box-t && echo tmp-ok`, { folder: project, box: { kind: 'work', project, own } });
+    assert.ok(r.held); assert.match(r.text, /wrote-inside/); assert.match(r.text, /tmp-ok/); assert.doesNotMatch(r.text, /wrote-outside|mark/); assert.ok(!fs.existsSync(out), 'nothing was written outside the project');
+    r = await cli.run(`cat "${own}/settings.json"`, {}); assert.ok(!r.held); assert.match(r.text, /mark/, 'a command the user allowed runs as it always did');
+    assert.ok(require('../src/box').PRIVATE.includes('.ssh'), 'the keys are among the private folders');
+  } finally { for (const d of [project, own]) fs.rmSync(d, { recursive: true, force: true }); fs.rmSync(out, { force: true }); }
+});
+test('before work in a project there is a point to come back to, and going back keeps what is new', async () => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { execFileSync } = require('node:child_process'), box = require('../src/box'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'krys-point-')), git = (...a) => execFileSync('git', a, { cwd: d, stdio: 'pipe' }).toString().trim();
+  try {
+    git('init', '-q'); git('config', 'user.email', 'test@example.com'); git('config', 'user.name', 'Test'); fs.writeFileSync(path.join(d, 'a.txt'), 'one\n'); git('add', '.'); git('commit', '-qm', 'first'); fs.writeFileSync(path.join(d, 'a.txt'), 'two, not yet committed\n');
+    const p = await box.point(d); assert.ok(p && /^[0-9a-f]{40}$/.test(p.at)); assert.strictEqual(fs.readFileSync(path.join(d, 'a.txt'), 'utf8'), 'two, not yet committed\n', 'taking the point moves nothing'); assert.match(git('for-each-ref', 'refs/krys'), /refs\/krys\/\d+/);
+    fs.writeFileSync(path.join(d, 'a.txt'), 'broken by a run\n'); fs.writeFileSync(path.join(d, 'new.txt'), 'made by the run\n');
+    assert.match(await box.back(p), /as they were before/); assert.strictEqual(fs.readFileSync(path.join(d, 'a.txt'), 'utf8'), 'two, not yet committed\n'); assert.ok(fs.existsSync(path.join(d, 'new.txt')));
+    assert.strictEqual(await box.point(os.tmpdir()), null, 'a folder git does not keep has no point'); assert.match(await box.back({ top: d, at: 'x' }), /can't be found/);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});

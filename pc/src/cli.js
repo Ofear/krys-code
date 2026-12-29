@@ -114,14 +114,16 @@ function own(c, dir = '') {
   return names.some(n => { for (let at = n.length > 3 ? s.indexOf(n) : -1; at >= 0; at = s.indexOf(n, at + 1)) if (!/[\w-]/.test(s[at + n.length] || '')) return true; return false; }) || /(?:\.config|Application Support|AppData\/Roaming|APPDATA%?|XDG_CONFIG_HOME)\/(?:Krys|Companion)(?![\w.-])/i.test(s);
 }
 const reads = c => !WIN && READS.test(c.trim()) && calm(c), warning = c => HARSH.filter(h => h[0].test(c)).map(h => h[1]).join(' ');
-function run(command, { folder, signal, ms = 120000 } = {}) {
+/** box: { kind, project, own } for a command Krys runs by itself; without it the command runs as the user would run it. */
+function run(command, { folder, signal, ms = 120000, box = null } = {}) {
   return fullPath().then(PATH => new Promise(done => {
     const env = { ...cleanEnv(), PATH, PAGER: 'cat', GIT_PAGER: 'cat', GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1' };
     const o = { cwd: folder ? folder.replace(/^~(?=$|[\\/])/, os.homedir()) : os.homedir(), env, windowsHide: true, detached: !WIN, stdio: ['ignore', 'pipe', 'pipe'] };
-    const p = WIN ? spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], o) : spawn('/bin/bash', ['-c', command], o);
+    const held = box && !WIN ? require('./box').wrap(command, { ...box, cwd: o.cwd }) : null;
+    const p = WIN ? spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], o) : held ? spawn(held.file, held.args, o) : spawn('/bin/bash', ['-c', command], o);
     let out = '', cut = 0, why = ''; const add = d => { out += d; if (out.length > 60000) { cut += out.length - 40000; out = out.slice(-40000); } }; p.stdout.on('data', add); p.stderr.on('data', add);
     const kill = w => { why = w; try { WIN ? spawn('taskkill', ['/pid', p.pid, '/t', '/f'], { windowsHide: true }) : process.kill(-p.pid, 'SIGKILL'); } catch { /* gone */ } }, t = setTimeout(() => kill(`Stopped after ${ms / 1000} seconds.`), ms), ab = () => kill('The user stopped it.'); signal?.addEventListener('abort', ab, { once: true });
-    const end = code => { clearTimeout(t); signal?.removeEventListener('abort', ab); out = out.trim(); const long = out.length > 12000; done({ code, text: `${why || (code === 0 ? 'It finished with exit code 0.' : `It FAILED with exit code ${code}.`)} ${out ? `Output${long || cut ? ' (the end of it)' : ''}:\n${out.slice(-12000)}` : 'It printed nothing.'}` }); };
+    const end = code => { clearTimeout(t); signal?.removeEventListener('abort', ab); out = out.trim(); const long = out.length > 12000; done({ code, held: !!held, text: `${why || (code === 0 ? 'It finished with exit code 0.' : `It FAILED with exit code ${code}.`)} ${out ? `Output${long || cut ? ' (the end of it)' : ''}:\n${out.slice(-12000)}` : 'It printed nothing.'}` }); };
     p.on('error', e => { clearTimeout(t); done({ code: -1, text: 'It could not start: ' + e.message }); }); p.on('close', end);
   }));
 }
