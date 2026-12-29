@@ -73,6 +73,10 @@ public final class Permits {
     }
     public synchronized void add(Scope s) { JSONArray l = list(); if (s == null || at(l, s.key) >= 0) return; try { l.put(new JSONObject().put("key", s.key).put("label", s.label).put("t", System.currentTimeMillis()).put("n", 0)); } catch (JSONException e) { return; } store.set(l.toString()); }
     public synchronized void drop(String key) { JSONArray l = list(), o = new JSONArray(); for (int i = 0; i < l.length(); i++) if (!l.optJSONObject(i).optString("key").equals(key)) o.put(l.optJSONObject(i)); store.set(o.toString()); }
+    /** How much the user wants to be asked: own (only what matters), risky (every risky step), task (once per request) or every (before every step). The same four as on the computer. */
+    static String asks(boolean own, String chosen) { return own ? "own" : "task".equals(chosen) || "every".equals(chosen) ? chosen : "risky"; }
+    /** Before a tap, a press or typing: "" to go on, "once" to ask once for this request, "step" to ask about this very step. allowed: the user already said yes in this request. */
+    static String before(String asks, boolean allowed) { return "every".equals(asks) ? "step" : "task".equals(asks) && !allowed ? "once" : ""; }
     /** The list of what the newer rules would have changed, with one more line: the last 200, as JSON. */
     static String noted(String list, String rule, String what, long now) {
         try {

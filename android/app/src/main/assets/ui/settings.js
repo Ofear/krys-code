@@ -103,8 +103,10 @@ const rules = () => [lab('Newer safety rules'), picks([['watch', 'Only note'], [
 function reach() {
   if (S.platform === 'android') return group(null, 'It looks at the screen only when a request needs it, never fills in passwords, and asks before sending, paying or deleting.',
     toggle('actions', 'Use the phone', 'Media, volume, apps, timers and more'),
-    S.actions && toggle('own', 'Work on its own', 'Asks only before paying, deleting, installing, and messages you did not ask for'),
-    ...(S.actions && !S.own ? rules() : []),
+    S.actions && lab('Ask me first'),
+    S.actions && picks([['own', 'Only what matters'], ['risky', 'Every risky step'], ['task', 'Once per request'], ['every', 'Before every step']], S.ask, v => set('ask', v)),
+    S.actions && el('p', { style: 'color:var(--fog);margin-bottom:12px' }, S.ask === 'own' ? 'It works on its own. It still asks before paying, deleting, installing and passwords, and before sending something you did not ask for. You can also just say “it’s OK, do it” when it asks.' : S.ask === 'task' ? 'It asks once in each request before it uses the screen. Steps that look like sending, paying or deleting still ask.' : S.ask === 'every' ? 'It asks before every tap, press and typing.' : 'Steps that look like sending, paying or deleting ask. Saying “just do it” lets it carry on by itself for a while.'),
+    ...(S.actions && S.ask !== 'own' ? rules() : []),
     S.actions && perm(S.perms.screen, 'See and use the screen', S.perms.screen ? null : 'In the list that opens, look for Krys under Installed apps or Downloaded apps', 'Allow', 'screen'),
     S.actions && !S.perms.screen && row('Greyed out in that list?', 'On its app page, tap the three dots and choose Allow restricted settings', button('App page', () => call('permission', 'app'))),
     S.actions && S.perms.screen && S.pictures && checked(),

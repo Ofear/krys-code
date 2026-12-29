@@ -49,6 +49,9 @@ final class PhoneTools implements ChatClient.Tools {
         void locked();
     }
     boolean own; // the user has handed over the everyday decisions
+    /** How much to ask before using the screen: own, risky, task or every. */
+    String asks = "risky";
+    private boolean allowed, cleared;
     boolean quiet; // background work: looking only, and nobody to ask
 
     private final Context c;
@@ -549,6 +552,11 @@ final class PhoneTools implements ChatClient.Tools {
         ScreenService s = ScreenService.live;
         if (s == null) return say("Screen access is off. Tell the user to turn it on from the Krys app.");
         if (((KeyguardManager) c.getSystemService(Context.KEYGUARD_SERVICE)).isKeyguardLocked()) return say("The phone is locked.");
+        if (name.matches("tap|tap_at|type_text|press")) {
+            String need = Permits.before(asks, allowed), step = name.equals("type_text") ? "Type \"" + first(a.optString("text"), 160) + "\"?" : name.equals("press") ? "Press " + a.optString("button").replace('_', ' ') + "?" : "Tap " + (a.optString("what").isEmpty() ? "there" : "\"" + first(a.optString("what"), 80) + "\"") + "?";
+            if (need.equals("once") && !yes("Can I use your phone's screen for this? Tap the crystal at any time to stop me.") || need.equals("step") && !yes(step)) return say("The user said no. Don't try another way round.");
+            allowed = true; cleared = need.equals("step"); // that very step was just allowed, so it is not asked about twice
+        }
         switch (name) {
             case "read_screen": host.status("Reading the screen…"); sawScreen = true; return say(seen = s.describe());
             case "see_screen": {
@@ -630,6 +638,7 @@ final class PhoneTools implements ChatClient.Tools {
     private String check(AccessibilityNodeInfo n, String label, String question, boolean always) {
         String app = n == null || n.getPackageName() == null ? ScreenService.live.app() : n.getPackageName().toString();
         if (app.equals(c.getPackageName())) return "The Krys app's own settings are for the user to change.";
+        if (cleared && !always && !Guard.guarded(app)) { cleared = false; return null; }
         if ((always || Guard.risky(label) || n != null && Guard.risky(ScreenService.label(n)) || Guard.guarded(app)) && !may(question + " (" + title(app) + ")", always ? null : Permits.step(label, title(app), app, false), !always && asked(Permits.step(label, title(app), app, false)))) return "The user said no. Don't try another way round.";
         return null;
     }

@@ -1428,6 +1428,7 @@ public final class CompanionService extends Service implements RecognitionListen
         final PhoneTools tools = new PhoneTools(this, prefs.actions(), host(mine, far, q, job, alone));
         tools_ = tools;
         tools.standing = far == null; // a device's request can neither use nor change a standing permission here
+        tools.asks = Permits.asks(prefs.on("own", true), far != null ? "risky" : prefs.sp.getString("ask", "risky")); // a request from another device is asked about step by step, as on the computer
         tools.own = far == null && !(alone && strict()) ? onOwn() : prefs.on("own", true); // a device's forwarded words must not grant autonomy; only this phone's own setting does
         tools.words = far == null ? q : far.said(); // never the task itself: the other device's AI wrote it
         if (far != null) tools.fromAfar();
