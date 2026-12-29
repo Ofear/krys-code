@@ -226,12 +226,15 @@ final class PhoneTools implements ChatClient.Tools {
 
     public ChatClient.Result run(String name, JSONObject a) {
         try {
-            if (quiet) { boolean known = name.matches("recall|search_screen_memory|my_usage"); for (Links.Tool t : links().tools()) if (t.name.equals(name) && t.reads) known = true; if (!known) return say("Only looking is possible now."); return act(name, a); }
             how = "";
             boolean reads = false; for (Links.Tool t : links().tools()) if (t.name.equals(name) || name.equals("use_tool") && t.name.equals(a.optString("name"))) reads = t.reads;
-            JSONObject action = Broker.describe(name, origin, sawScreen, task, reads, false); String round = broker(c).over(action, a);
+            JSONObject action = Broker.describe(name, quiet ? "self" : origin, sawScreen, task, reads, false); String round = broker(c).over(action, a);
             if (round != null) { broker(c).see(action, round, ""); return say(round); }
             String kept = broker(c).leaves(action, a); if (kept != null) { broker(c).see(action, kept, ""); return say(kept); }
+            if (quiet) {
+                boolean known = name.matches("recall|search_screen_memory|my_usage"); for (Links.Tool t : links().tools()) if (t.name.equals(name) && t.reads) known = true;
+                ChatClient.Result q = known ? act(name, a) : say("Only looking is possible now."); broker(c).see(action, q.text, ""); String covered = broker(c).shown(action, q.text); return covered.equals(q.text) ? q : new ChatClient.Result(covered, q.jpeg);
+            }
             Object was = before(name);
             ChatClient.Result r = act(name, a);
             broker(c).see(action, r.text, how);

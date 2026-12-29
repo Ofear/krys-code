@@ -1362,7 +1362,7 @@ public final class CompanionService extends Service implements RecognitionListen
                 catch (Exception e) { return null; }
             }
             public String pins() { return p.sp.getString("pins", "{}"); }
-            public void pins(String json) { p.sp.edit().putString("pins", json).apply(); }
+            public void pins(String json) { p.sp.edit().putString("pins", json).commit(); }
             public boolean strict() { return CompanionService.this.strict(); }
             public void noted(String rule, String what) { CompanionService.this.noted(rule, what); }
             public boolean canShow() { return Build.VERSION.SDK_INT >= 30 && ScreenService.live != null; }

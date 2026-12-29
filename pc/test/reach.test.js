@@ -69,13 +69,13 @@ test('each device has a key of its own: a request says which device it really ca
   // an old version, which signs nothing
   const old = mk('p1', 'phone', null, box()); notes.length = 0; assert.equal(await go(old), 'On Linux PC: Did it'); assert.match(notes.join(), /not signed/);
   // once the rules count: the known phone goes on, the others are told why not
-  strict = true; did.length = 0; assert.equal(await go(), 'On Linux PC: Did it'); assert.match(await go(fake), /NOT done.*does not take requests from your phone yet, because its key is not the one known here/); assert.match(await go(old), /because it is not signed/); assert.equal(did.length, 1);
+  strict = true; did.length = 0; assert.equal(await go(), 'On Linux PC: Did it'); assert.match(await go(fake), /NOT done.*does not take requests from your phone yet, because its key is not the one known here/); assert.match(await go(old), /because it is not signed\. Krys there needs its newest version/); assert.equal(did.length, 1);
   // a device never seen before waits for the user's yes on the working side
   const tablet = mk('t1', 'tablet', ident.make(), box()); assert.match(await go(tablet), /because it is new here/); assert.equal(pcPins.get().t1.ok, false); pcPins.set({ ...pcPins.get(), t1: { ...pcPins.get().t1, ok: true } }); assert.equal(await go(tablet), 'On Linux PC: Did it');
   // and taking a device away again
   const { p1, ...rest } = pcPins.get(); void p1; pcPins.set(rest); assert.match(await go(), /because it is new here/);
   // an answer that is not from the device that was asked
   strict = false; const lone = mk('p2', 'laptop', ident.make(), box()); lone.pins.set({ c1: { pub: ident.make().pub, name: 'Linux PC', ok: true } }); notes.length = 0; assert.equal(await go(lone), 'On Linux PC: Did it'); assert.match(notes.join(), /its answer is not signed with the key known here/);
-  strict = true; pcPins.set({ ...pcPins.get(), p2: { ...pcPins.get().p2, ok: true } }); assert.match(await go(lone), /the answer did not come from the Linux PC known here/);
+  strict = true; pcPins.set({ ...pcPins.get(), p2: { ...pcPins.get().p2, ok: true } }); assert.match(await go(lone), /^UNSURE: an answer came, but it is not signed by the Linux PC known here.*Do not ask for it again/);
   run = false; await loop;
 });

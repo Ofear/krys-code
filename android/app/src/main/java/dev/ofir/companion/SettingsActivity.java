@@ -180,9 +180,11 @@ public final class SettingsActivity extends Activity {
                 prefs.setSecret("links", l.json());
             } }); return;
             case "allowDevice": case "forgetDevice": {
-                JSONObject pins = new JSONObject(prefs.sp.getString("pins", "{}")), pin = pins.optJSONObject(a.getString(0));
-                if (pin != null && name.equals("allowDevice")) pin.put("ok", true); if (name.equals("forgetDevice")) pins.remove(a.getString(0));
-                prefs.sp.edit().putString("pins", pins.toString()).apply();
+                synchronized (Reach.class) {
+                    JSONObject pins = new JSONObject(prefs.sp.getString("pins", "{}")), pin = pins.optJSONObject(a.getString(0));
+                    if (pin != null && name.equals("allowDevice")) pin.put("ok", true); if (name.equals("forgetDevice")) pins.remove(a.getString(0));
+                    prefs.sp.edit().putString("pins", pins.toString()).commit();
+                }
                 reply(id, state(), null);
                 return;
             }

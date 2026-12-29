@@ -57,3 +57,13 @@ test('shared safety cases: a request signed on the phone is checked the same way
   const ident = require('../src/ident'); for (const c of cases.signed) assert.strictEqual(ident.verify(c.pub, ident.asked(c.request), c.sig), c.ok, c.by);
   const k = ident.make(), text = ident.answered('abc', 'done', 'Did it'); assert.ok(ident.verify(k.pub, text, ident.sign(k.key, text))); assert.ok(!ident.verify(k.pub, text + '.', ident.sign(k.key, text))); assert.ok(!ident.verify('x', text, 'y'));
 });
+
+test('the broker: a tool named like something every object has is still a connected tool, and looking again is not running in circles', () => {
+  for (const n of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) { const a = describe(n, {}); assert.deepStrictEqual([a.kind, a.level, a.out], ['service', 3, true], n); }
+  const b = new Broker({ strict: () => true, same: 3 }); for (let i = 0; i < 9; i++) assert.strictEqual(b.over(describe('see_screen', { task: 't' }), {}), null);
+});
+test('what the AI reads: all of a private key, a password and a card number are covered once the newer rules count', () => {
+  const { cover } = require('../src/broker'), got = cover('a -----BEGIN RSA PRIVATE KEY-----\nMIIabc\ndef\n-----END RSA PRIVATE KEY----- b; pay 12 4111 1111 1111 1111 now; token: abcdef123; at 1798545600000');
+  assert.strictEqual(got, 'a [a key, kept from you] b; pay 12 [a card number, kept from you] now; token: [kept from you]; at 1798545600000');
+  const b = new Broker({ strict: () => true }); assert.match(b.leaves(describe('ask_agent', {}), { message: 'log in with password="hunter22x"' }), /password/);
+});

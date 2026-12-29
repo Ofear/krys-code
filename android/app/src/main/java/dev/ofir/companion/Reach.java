@@ -70,7 +70,7 @@ public final class Reach {
             if (!j.optString("to").equals(me.id()) || Math.abs(age) > FRESH || !n.equals(DO + j.optString("id") + "-a.json") || !me.firstTime(j.optString("id"))) continue;
             String why = knows(j), who = cut(j.optString("name", "device"), 40); if (!why.isEmpty()) me.noted("device", who + ": " + why);
             if (!why.isEmpty() && me.strict()) {
-                String text = "this " + me.name() + " does not take requests from your " + who + " yet, because " + why + ". Allow it there, in the settings under Your devices.";
+                String text = "this " + me.name() + " does not take requests from your " + who + " yet, because " + why + ". " + (why.equals("it is not signed") ? "Krys there needs its newest version" : "Allow it there, in the settings under Your devices") + ".";
                 final String gone = s.drive().create(put(s, signed(new JSONObject().put("v", 1).put("id", j.optString("id")).put("state", "failed").put("text", text))), DO + j.optString("id") + "-b.json");
                 Thread t = new Thread(new Runnable() { public void run() { try { Thread.sleep(90000); } catch (InterruptedException e) { /* now */ } del(s, gone); } }); t.setDaemon(true); t.start();
                 continue;
@@ -80,7 +80,7 @@ public final class Reach {
         }
     }
     /** Is this request really from a device the user knows here? "" when it is, otherwise why not. A device seen for the first time is remembered; it counts at once only while the newer rules just note. */
-    String knows(JSONObject j) throws JSONException { JSONObject pins = new JSONObject(me.pins()); String before = pins.toString(), why = knows(j, pins, me.strict(), System.currentTimeMillis()); if (!pins.toString().equals(before)) me.pins(pins.toString()); return why; }
+    String knows(JSONObject j) throws JSONException { synchronized (Reach.class) { JSONObject pins = new JSONObject(me.pins()); String before = pins.toString(), why = knows(j, pins, me.strict(), System.currentTimeMillis()); if (!pins.toString().equals(before)) me.pins(pins.toString()); return why; } }
     /** pins: the devices known here; a new one is added to it. */
     static String knows(JSONObject j, JSONObject pins, boolean strict, long now) throws JSONException {
         JSONObject pin = pins.optJSONObject(j.optString("from")); String pub = j.optString("pub"), sig = j.optString("sig");
@@ -93,8 +93,8 @@ public final class Reach {
     private JSONObject signed(JSONObject state) throws Exception { String[] k = me.keys(); return k == null ? state : state.put("sig", Ident.sign(k[1], Ident.answered(state.optString("id"), state.optString("state"), state.optString("text")))); }
     /** Did the answer come from the device that was asked? Its key is the one it showed when it was first seen here. */
     private boolean theirs(Device d, String name, String id, JSONObject b) throws JSONException {
-        JSONObject pins = new JSONObject(me.pins()), pin = pins.optJSONObject(d.id); String pub = pin != null ? pin.optString("pub") : d.pub;
-        if (!pub.isEmpty() && pin == null) me.pins(pins.put(d.id, new JSONObject().put("pub", pub).put("name", name).put("ok", !me.strict()).put("t", System.currentTimeMillis())).toString());
+        String pub; synchronized (Reach.class) { JSONObject pins = new JSONObject(me.pins()), pin = pins.optJSONObject(d.id); pub = pin != null ? pin.optString("pub") : d.pub;
+        if (!pub.isEmpty() && pin == null) me.pins(pins.put(d.id, new JSONObject().put("pub", pub).put("name", name).put("ok", !me.strict()).put("t", System.currentTimeMillis())).toString()); }
         boolean ok = !pub.isEmpty() && !b.optString("sig").isEmpty() && Ident.verify(pub, Ident.answered(id, b.optString("state"), b.optString("text")), b.optString("sig"));
         if (!ok) me.noted("device", name + ": its answer is not signed with the key known here"); return ok || !me.strict();
     }
@@ -206,7 +206,7 @@ public final class Reach {
                 } catch (Sync.Failure e) { if (e.status == 404) return "NOT done: " + name + " stopped answering."; continue; } catch (IOException e) { continue; }
                 if (b == null) { if (System.currentTimeMillis() - began > wait) return "NOT done: " + name + " didn't answer. It may be off, asleep or offline."; continue; }
                 String st = b.optString("state");
-                if ((st.equals("done") || st.equals("failed")) && !theirs(d, name, id.toString(), b)) return "NOT done: the answer did not come from the " + name + " known here. Look under Your devices in the settings.";
+                if ((st.equals("done") || st.equals("failed")) && !theirs(d, name, id.toString(), b)) return "UNSURE: an answer came, but it is not signed by the " + name + " known here, so it may or may not have been done. Do not ask for it again. Tell the user, and that the devices are under Your devices in the settings.";
                 if (!b.optString("film").isEmpty()) eye.film = b.optString("film");
                 if (st.equals("working") && b.optInt("view") != 0 && !offered) { offered = true; host.viewable(eye); }
                 if (st.equals("done") && b.optString("pic").length() > 0 && b.optString("pic").length() < 4000000) host.pic(b.optString("pic"));

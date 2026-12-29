@@ -34,7 +34,7 @@ class Reach {
         if (Date.now() - j.t > FRESH * 6) { await this.del(f.id); continue; }
         if (j.to !== this.me.id || Math.abs(Date.now() - j.t) > FRESH || this.seen.get().includes(j.id) || f.name !== `${DO}${j.id}-a.json`) continue;
         this.seen.set([...this.seen.get(), j.id].slice(-200)); const why = this.knows(j); if (why) this.noted('device', `${String(j.name || 'A device').slice(0, 40)}: ${why}`);
-        if (why && this.strict()) { const text = `this ${this.me.name} does not take requests from your ${String(j.name || 'device').slice(0, 40)} yet, because ${why}. Allow it there, in the settings under Your devices.`; this.at.create(this.put(this.signed({ v: 1, id: j.id, state: 'failed', text })), `${DO}${j.id}-b.json`).then(id => setTimeout(() => this.del(id), 90000).unref?.(), () => {}); continue; }
+        if (why && this.strict()) { const text = `this ${this.me.name} does not take requests from your ${String(j.name || 'device').slice(0, 40)} yet, because ${why}. ${why === 'it is not signed' ? 'Krys there needs its newest version' : 'Allow it there, in the settings under Your devices'}.`; this.at.create(this.put(this.signed({ v: 1, id: j.id, state: 'failed', text })), `${DO}${j.id}-b.json`).then(id => setTimeout(() => this.del(id), 90000).unref?.(), () => {}); continue; }
         this.serve(f.id, j); break; }
     } finally { this.looking = false; }
   }
@@ -74,8 +74,8 @@ class Reach {
         let b; try { fb ||= (await this.at.files(`${DO}${id}-b`))[0]?.id; if (fb) b = await this.take(fb); } catch (e) { if (e.status === 404) return `NOT done: ${name} stopped answering.`; continue; }
         if (!b) { if (Date.now() - heard > this.wait) return `NOT done: ${name} didn't answer. It may be off, asleep or offline.`; continue; }
         if (b.film) film = String(b.film); if (b.view && !offered && b.state === 'working') { offered = true; viewable(eye); }
+        if ((b.state === 'done' || b.state === 'failed') && !theirs(b)) return `UNSURE: an answer came, but it is not signed by the ${name} known here, so it may or may not have been done. Do not ask for it again. Tell the user, and that the devices are under Your devices in the settings.`;
         if (Array.isArray(b.did)) did(b.did.slice(0, 20).map(x => String(x).slice(0, 200)));
-        if ((b.state === 'done' || b.state === 'failed') && !theirs(b)) return `NOT done: the answer did not come from the ${name} known here. Look under Your devices in the settings.`;
         if (b.state === 'done') return typeof b.pic === 'string' && b.pic.length < 4e6 ? { text: `On ${name}: ${b.text}`, pic: b.pic } : `On ${name}: ${b.text}`; if (b.state === 'failed') return `NOT done. ${name} says: ${b.text}`;
         if (b.ask && b.ask.n !== asked) { asked = b.ask.n; const v = await confirm(`On your ${name}: ${b.ask.text}`, b.ask.always); a.answers[asked] = v; await save(); }
         else if (b.status && b.status !== last) status(`${name}: ${last = b.status}`);
