@@ -47,7 +47,7 @@ public final class CompanionService extends Service implements RecognitionListen
     private long hiddenUntil;
     private int videoTicks;
     private Brain brain;
-    private final Runnable hideCard = new Runnable() { public void run() { hideCard(); } };
+    private final Runnable hideCard = new Runnable() { public void run() { if (!writing()) hideCard(); } };
 
     static final String BOOT = "BOOT", MIC = "MIC", HALT = "HALT", NEXT = "NEXT";
     /** Started by the phone and not by a person: no microphone yet. */
@@ -124,7 +124,9 @@ public final class CompanionService extends Service implements RecognitionListen
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, notification(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); else startForeground(1, notification());
     }
 
+    private volatile boolean gone;
     @Override public void onDestroy() {
+        gone = true;
         Notices.ear = null;
         ScreenService.lesson = null;
         hands.shutdownNow();
@@ -458,7 +460,7 @@ public final class CompanionService extends Service implements RecognitionListen
     private void show(final String said, final boolean typing) {
         final String text = Lang.in(said, tongue());
         newest = text;
-        if (!typing && working != null && !asking && writing()) return; // the user is writing the next request while this one goes on
+        if (!typing && !asking && writing()) { caption.setText(text); scroll.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE); if (working == null) next.setVisibility(View.GONE); return; } // what the user is writing stays, whatever happens meanwhile
         if (!typing && !needCard && !pictured && !asking && !prefs.captions()) { hideCard(); return; }
         main.removeCallbacks(hideCard);
         Provider p = prefs.provider();
@@ -599,7 +601,7 @@ public final class CompanionService extends Service implements RecognitionListen
     private PhoneTools.Host host(final int mine, final Reach.Task far, final String asked, final Tasks.Job job, final boolean alone) {
         return new PhoneTools.Host() {
             public void stepped(String tool, String what) { if (job != null) job.step(tool, what); }
-            public String queue(String task, String device) { return CompanionService.this.queue(task, device); }
+            public String queue(String task, String device, String words) { return CompanionService.this.queue(task, device, words); }
             public String tasks(String action, String id) { return taskTool(action, id); }
             public void locked() { if (mine == turn) lockedOut = true; }
             public int confirm(final String q, final String standing) {
@@ -744,6 +746,7 @@ public final class CompanionService extends Service implements RecognitionListen
                 if (prefs.on("seen", false) && ScreenService.live == null) { if (++blind == 2) news("Screen memory has stopped", "Android turned off my screen access, so I\u2019m not saving anything. Turn it on again in Krys, under Screen memory.", "", false); } else blind = 0;
                 meetings();
                 try { brain.pull().get(20, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception e) { /* offline; what is here counts */ }
+                if (gone) return;
                 deliver();
                 keeper.tick(); goals.tick(strong()); money(); newVersion();
                 main.post(() -> nextTask());
@@ -803,6 +806,8 @@ public final class CompanionService extends Service implements RecognitionListen
     private boolean told(String id) { String was = prefs.sp.getString("toldNotes", ""); if (was.contains(id)) return false; prefs.sp.edit().putString("toldNotes", cut(id + " " + was, 700)).apply(); return true; }
     /** What another device had to say while the user was not there to see it. */
     private void deliver() {
+        NotificationManager m = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        for (android.service.notification.StatusBarNotification s : m.getActiveNotifications()) { org.json.JSONObject n = s.getTag() == null || s.getId() != 7 ? null : brain.mind.item(s.getTag()); if (n != null && n.optLong("seen") > 0) m.cancel(s.getTag(), 7); } // read on another device
         for (final org.json.JSONObject n : brain.mind.items("note")) {
             if (n.optString("dev").equals(prefs.sp.getString("me", "")) || n.optLong("seen") > 0 || now() - n.optLong("at") > 86400000L || !told(n.optString("id"))) continue;
             main.post(() -> bringUp(n));
@@ -811,6 +816,7 @@ public final class CompanionService extends Service implements RecognitionListen
     private void seen(org.json.JSONObject n) { brain.mind.change(n.optString("id"), "seen", System.currentTimeMillis()); brain.changed(); }
     /** Shows, says or leaves it, as the user chose and as the phone allows: Do not disturb, silent mode, a call and a locked screen all keep Krys quiet. */
     private void bringUp(org.json.JSONObject n) {
+        if (gone) return;
         String title = n.optString("title"), text = n.optString("text"), how = prefs.sp.getString("tellMe", "speak"); boolean calm = n.optInt("calm") != 0;
         if (talk != null && !calm) { talk.line.tell("commentary", "Bring this up when there is a pause: " + cut(title + ". " + text, 1500), null); seen(n); return; }
         if (how.equals("quiet")) { message(n, true); return; }
@@ -823,6 +829,7 @@ public final class CompanionService extends Service implements RecognitionListen
         show(title + "\n" + text, false);
         needCard = false;
         main.postDelayed(hideCard, 120000);
+        answeredAt = android.os.SystemClock.elapsedRealtime(); // the next one waits its turn
         seen(n);
         boolean aloud = how.equals("speak") && !calm && prefs.on("speak", true) && audio.getRingerMode() == AudioManager.RINGER_MODE_NORMAL && audio.getMode() == AudioManager.MODE_NORMAL;
         if (aloud) { voice.prepare(""); answerDone = false; voice.say(title); voice.end(); }
@@ -857,7 +864,7 @@ public final class CompanionService extends Service implements RecognitionListen
     }
     /** One task at a time, only when nothing else is going on. */
     private void nextTask() {
-        if (figure == null || working != null || state != Figure.IDLE && state != Figure.ERROR || asking || talk != null || reading || writing() || voice.busy() || ScreenService.lesson != null) return;
+        if (gone || figure == null || working != null || state != Figure.IDLE && state != Figure.ERROR || asking || talk != null || reading || writing() || voice.busy() || ScreenService.lesson != null) return;
         final org.json.JSONObject x = brain.tasks().next(((KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isKeyguardLocked());
         if (x == null || prefs.missing(prefs.provider()) != null) return;
         final boolean other = !x.optString("by").equals(prefs.sp.getString("me", "")) || !x.optString("from").isEmpty();
@@ -867,15 +874,16 @@ public final class CompanionService extends Service implements RecognitionListen
         } : null, null, x);
     }
     /** Puts a request in the queue, here or for another of the user's devices. */
-    private String queue(String q, String device) {
+    private String queue(String q, String device, String words) {
         if (q.isEmpty()) return "Say what to do.";
         Reach.Device d = null; List<String> names = new ArrayList<>(); if (reach != null) for (Reach.Device k : reach.devices) { names.add(k.name); if (k.name.equals(device)) d = k; }
         if (!device.isEmpty() && d == null && !device.equals(myName())) return "There is no device called " + device + ". Devices: " + (names.isEmpty() ? "none" : String.join(", ", names)) + ".";
-        org.json.JSONObject x = brain.tasks().add(q, d == null ? "" : d.id, d == null ? "" : d.name, q, ""); int n = brain.tasks().before(x);
+        org.json.JSONObject x = brain.tasks().add(q, d == null ? "" : d.id, d == null ? "" : d.name, words, "", true); int n = brain.tasks().before(x);
         return "In the queue [" + x.optString("id") + "]" + (d != null ? " of " + d.name + ". It starts once Krys is on there and free" : n > 0 ? ", after " + n + (n == 1 ? " other" : " others") : ", and it comes next") + ". The user is told how it went.";
     }
     private String taskTool(String action, String id) {
         if (action.equals("list") || id.isEmpty()) return brain.tasks().words();
+        if (action.equals("again") && !brain.tasks().own(brain.mind.item(id))) return "Only the user can start that one again, with the button on the Tasks page. Tell them so.";
         return !brain.tasks().act(id, action.equals("remove") ? "drop" : "again") ? "There is no such task, or it is being done right now." : action.equals("remove") ? "Taken off the list." : "It is in the queue again.";
     }
 
@@ -966,7 +974,7 @@ public final class CompanionService extends Service implements RecognitionListen
         prefs.sp.edit().putLong("trusted", System.currentTimeMillis() + HANDED).apply();
         if (!Permits.lasting(words) || prefs.on("own", true)) return;
         prefs.sp.edit().putBoolean("own", true).apply();
-        PhoneTools.receipts(this).add("You let me work on my own from now on", null, null, "You said so");
+        PhoneTools.receipts(this).add("You let me work on my own from now on", "own", true, "You said so");
         Toast.makeText(this, Lang.in("From now on I work on my own.", Lang.of(words)), Toast.LENGTH_LONG).show();
     }
     private boolean trusted() { return System.currentTimeMillis() < prefs.sp.getLong("trusted", 0); }
@@ -1107,7 +1115,7 @@ public final class CompanionService extends Service implements RecognitionListen
         t.words.setLength(0);
         if (v == null) return;
         if (asking) reply.offer(v);
-        else if (v == 0 && t.task != null) { turn++; stopTask(); t.task = null; set(Figure.LISTENING); t.line.tell("thinking", "The user stopped the running task. Nothing more will happen.", null); show("Stopped.", false); }
+        else if (v == 0 && t.task != null) { if (working != null) working.halted = true; turn++; stopTask(); t.task = null; set(Figure.LISTENING); t.line.tell("thinking", "The user stopped the running task. Nothing more will happen.", null); show("Stopped.", false); }
     }
     private void liveTask(final Talk t, final String id, final String before, final int tries) {
         if (talk != t || !id.equals(t.task)) return;
@@ -1148,6 +1156,7 @@ public final class CompanionService extends Service implements RecognitionListen
 
     private void stopWork() { ScreenService.lesson = null; endTalk(); stopTask(); }
     private void stopTask() {
+        working = null;
         if (recorder != null) { recorder.cancel(); recorder = null; }
         if (recognizer != null) { recognizer.destroy(); recognizer = null; }
         ChatClient running = active[0];
@@ -1375,9 +1384,9 @@ public final class CompanionService extends Service implements RecognitionListen
         if (key == null && far != null) { done.offer(new String[]{null, "it can't read its saved key."}); return; }
         if (key == null && live != null) { liveResult(live, "I can't read the saved API key.", false); return; }
         if (key == null) { fail("I can't read the saved API key. Add it again in the Krys app."); return; }
-        final Tasks.Job job = brain.tasks().begin(q, item);
+        final Tasks.Job job = far == null ? brain.tasks().begin(q, item) : brain.tasks().begin(q, item, far.said(), far.from());
         working = job; unanswered = ""; lockedOut = false; okay = alone ? item.optString("okay") : "";
-        if (trusted()) prefs.sp.edit().putLong("trusted", System.currentTimeMillis() + HANDED).apply(); // it lasts as long as the work does
+        if (far == null && trusted()) prefs.sp.edit().putLong("trusted", System.currentTimeMillis() + HANDED).apply(); // it lasts as long as the work does
         input.setVisibility(View.GONE);
         set(Figure.THINKING);
         if (far == null && !alone) { brain.mind.heardName(q); if (prefs.on("improve", true)) Slips.heard(brain.mind, q); }
@@ -1391,6 +1400,7 @@ public final class CompanionService extends Service implements RecognitionListen
         tools.own = far == null ? onOwn() : prefs.on("own", true); // a device's forwarded words must not grant autonomy; only this phone's own setting does
         tools.words = far == null ? q : far.said(); // never the task itself: the other device's AI wrote it
         if (far != null) tools.fromAfar();
+        if (alone) { if (far == null) tools.words = item.optString("said"); if (item.optInt("ai") != 0) tools.fromAfar(); } // what the AI wrote is not the user speaking
         if (far == null && reach != null && prefs.actions()) { List<String> n = new ArrayList<>(); for (Reach.Device d : reach.devices) n.add(d.name); tools.devices = n.toArray(new String[0]); }
         final boolean search = provider.search && prefs.on("search", true);
         final ChatClient c = new ChatClient(provider, base);
@@ -1408,7 +1418,7 @@ public final class CompanionService extends Service implements RecognitionListen
                 try { brain.pull().get(2500, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (java.util.concurrent.TimeoutException e) { /* go on with what is known */ }
                 c.seed(brain.mind.messages());
                 c.extra = Files.told(given, c.images); c.what = far == null ? "ask" : "far"; c.known = knownSize();
-                final String full = c.ask(key, model, system() + (far == null ? "" : " This request comes from the user, who is at their " + far.from() + " and can't see this screen. Do it here on this phone, then report the outcome in a sentence or two. Don't ask them to look.") + (alone ? " This is a request from the queue. The user is not watching, so do it from start to end, and then report the outcome in a sentence or two." : "") + Lang.answerIn(far == null || far.said().isEmpty() ? q : far.said()), search, q, tools, new ChatClient.Listener() {
+                final String full = c.ask(key, model, system() + (far == null ? "" : " This request comes from the user, who is at their " + far.from() + " and can't see this screen. Do it here on this phone, then report the outcome in a sentence or two. Don't ask them to look.") + (alone ? " This is a request from the queue. The user is not watching, so do it from start to end, and then report the outcome in a sentence or two." + (item.optJSONArray("did") == null || item.optJSONArray("did").length() == 0 ? "" : " You began it before and already did this, so check it before you repeat a step: " + item.optJSONArray("did").toString().replaceAll("[\\[\\]\"]", "") + ".") : "") + Lang.answerIn(far == null || far.said().isEmpty() ? q : far.said()), search, q, tools, new ChatClient.Listener() {
                     public void onText(final String d) { post(mine, new Runnable() { public void run() {
                         shown.append(d);
                         show(Speech.clean(shown.toString()), false);
@@ -1418,15 +1428,16 @@ public final class CompanionService extends Service implements RecognitionListen
                         if (shown.length() == 0) show("Looking that up…", false);
                     } }); }
                 });
-                final String needs = unanswered, ended = mine != turn ? live != null && talk != null ? "joined" : "stopped" : alone && lockedOut ? "queued" : needs.isEmpty() ? "done" : "waiting";
-                over(job, ended, Speech.clean(full), "", needs, far == null && live == null, q, tools.did);
+                final boolean shut = alone && lockedOut; // it needs the screen, and the phone is locked: from the start when nothing was done yet, otherwise the user decides
+                final String needs = unanswered, ended = mine != turn ? live != null && talk != null && !job.halted ? "joined" : "stopped" : shut ? tools.did.isEmpty() ? "queued" : "stopped" : needs.isEmpty() ? "done" : "waiting";
+                over(job, ended, Speech.clean(full), shut && ended.equals("stopped") ? "The phone was locked before it was finished." : "", needs, far == null, q, tools.did);
                 if (ended.equals("queued")) brain.mind.change(job.id(), "screen", 1);
                 post(mine, new Runnable() { public void run() {
                     active[0] = null;
                     if (alone) {
-                        readNext = false; teachNext = ""; set(Figure.IDLE); hideCard(); if (ended.equals("queued")) return;
+                        readNext = false; teachNext = ""; set(Figure.IDLE); hideCard.run(); if (ended.equals("queued")) return;
                         brain.said(far == null ? q : "(asked on your " + far.from() + ") " + q, full, tools.did);
-                        news((needs.isEmpty() ? "Done: " : "Needs your OK: ") + cut(q, 90), (needs.isEmpty() ? "" : needs + "\n\n") + Speech.clean(full), "", false, true); return;
+                        news((shut ? "Did not work: " : needs.isEmpty() ? "Done: " : "Needs your OK: ") + cut(q, 90), (needs.isEmpty() ? "" : needs + "\n\n") + Speech.clean(full), "", false, true); return;
                     }
                     if (far != null) { readNext = false; far.did(tools.did); done.offer(new String[]{Speech.clean(full)}); set(Figure.IDLE); show(Speech.clean(full), false); main.postDelayed(hideCard, 12000); return; }
                     if (!teachNext.isEmpty()) { String n = teachNext; teachNext = ""; if (live == null) brain.said(q, full, tools.did); teach(n); return; }
@@ -1445,10 +1456,10 @@ public final class CompanionService extends Service implements RecognitionListen
                 } });
             } catch (final Exception e) {
                 final String why = e instanceof java.net.UnknownHostException ? "I can't reach the internet right now." : e.getMessage() == null ? "Something went wrong." : e.getMessage();
-                over(job, mine == turn ? "failed" : live != null && talk != null ? "joined" : "stopped", "", mine == turn ? why : "", "", far == null && live == null, q, tools.did);
+                over(job, mine == turn ? "failed" : live != null && talk != null && !job.halted ? "joined" : "stopped", "", mine == turn ? why : "", "", far == null, q, tools.did);
                 post(mine, new Runnable() { public void run() {
                     active[0] = null;
-                    if (alone) { set(Figure.IDLE); hideCard(); news("Did not work: " + cut(q, 90), why, "", false); return; }
+                    if (alone) { set(Figure.IDLE); hideCard.run(); news("Did not work: " + cut(q, 90), why, "", false); return; }
                     if (far != null) { done.offer(new String[]{null, e.getMessage() == null ? "something went wrong" : e.getMessage()}); set(Figure.IDLE); hideCard(); return; }
                     if (live != null) { liveResult(live, e.getMessage() == null ? "something went wrong" : e.getMessage(), false); return; }
                     voice.stop();
@@ -1463,7 +1474,7 @@ public final class CompanionService extends Service implements RecognitionListen
     /** However a request ends, the list of tasks and the history know. */
     private void over(Tasks.Job job, String state, String answer, String why, String needs, boolean own, String q, List<String> did) {
         if (working == job) working = null;
-        job.end(state, answer, why, needs);
+        job.end(state, answer, why, needs, did);
         if (own && (state.equals("failed") || state.equals("stopped"))) brain.unanswered(q, state, new ArrayList<>(did));
     }
 
@@ -1488,6 +1499,7 @@ public final class CompanionService extends Service implements RecognitionListen
             visibility();
             return;
         }
+        if (writing()) return;
         if (prefs.on("follow", false) && prefs.on("speak", true)) listen();
         else main.postDelayed(hideCard, pictured ? 180000 : 20000);
     }

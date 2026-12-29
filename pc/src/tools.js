@@ -110,11 +110,11 @@ class Tools {
   }
 
   /** Asks the user, unless they have said this kind of thing may always be done and it is what they just asked for. */
-  async may(show, scope, calm = false) {
+  async may(show, scope, calm = false, core = show) {
     if (calm && this.own) { this.how = 'On its own'; return true; }
-    if (scope?.again && this.given.has(scope.key)) { this.how = 'You said yes'; return true; }
+    if (scope?.again && this.ask !== 'every' && [...this.given].some(k => permit.covers(k, scope.key))) { this.how = 'You said yes'; return true; }
     if (scope && this.permits?.ok(scope, this.words)) { this.host.status(`Going ahead: you always allow ${scope.label}.`); this.how = 'You always allow this'; return true; }
-    const judge = scope && scope.kind !== 'run' && this.permits && this.host.judge, g = judge ? judge.start(scope, show) : null, v = await this.host.confirm(show, this.permits && scope ? scope.label : ''); if (v) { this.how = 'You said yes'; if (scope?.again) this.given.add(scope.key); }
+    const judge = scope && scope.kind !== 'run' && this.permits && this.host.judge, g = judge ? judge.start(scope, show) : null, v = await this.host.confirm(show, this.permits && scope ? scope.label : '', core); if (v) { this.how = 'You said yes'; if (scope?.again && this.ask !== 'every') this.given.add(scope.key); }
     if (judge) judge.end(scope, show, v, g).then(o => { if (o) this.offer = { scope, text: o }; }, () => {}); if (v === 'always' && scope && this.permits) this.permits.add(scope);
     return !!v;
   }
@@ -125,7 +125,8 @@ class Tools {
     if (this.self) {
       if (name === 'use_idea' && (this.sawScreen || !AGREES.test(this.words)) && !await this.host.confirm(`${a.yes === true ? 'Use' : 'Drop'} this idea for getting better? “${this.self.mind.item(a.id)?.title || a.id}”`)) return 'The user said no.';
       if (WRITES.has(name) && this.sawScreen && !this.own && !await this.host.confirm(`${this.told(name, a) || 'Change your lists'}?`)) return 'The user said no.';
-      if (name === 'queue_task') return this.host.tasks.add(String(a.task || '').trim(), String(a.device || '').trim());
+      if (name === 'queue_task') return this.host.tasks.add(String(a.task || '').trim(), String(a.device || '').trim(), this.words);
+      if (name === 'my_tasks' && /^(?:remove|again)$/.test(a.action) && this.sawScreen && !this.own && !await this.host.confirm(`${a.action === 'again' ? 'Do this task again' : 'Take this task off the list'}? “${(this.self.mind.item(a.id)?.q || a.id || '').slice(0, 200)}”`)) return 'The user said no.';
       if (name === 'my_tasks') return this.host.tasks.act(String(a.action || 'list'), String(a.id || '').trim());
       const done = await life.run(name, a, this.self); if (done !== undefined) { if (WRITES.has(name)) this.self.changed(); return done; }
       if (name === 'what_i_did') { const l = this.receipts.view().slice(0, 25); return l.length ? l.map(x => `[${x.id}] ${life.day(x.t)}: ${x.what}${x.undone ? ' (undone)' : x.can ? ' (can be undone)' : ''}`).join('\n') : 'Nothing yet.'; }
@@ -238,7 +239,7 @@ class Tools {
 
   async command(a) {
     const c = String(a.command || '').trim(); if (!c) return 'There was no command.'; if (c.length > 1500) return 'That is too long for the user to check. Put it in smaller steps.';
-    if (this.commands !== 'read' || !cli.reads(c)) { const w = cli.warning(c), scope = w ? null : permit.command(c); if (!await this.may(`Run this${a.folder ? ` in ${a.folder}` : ''}?\n${c}\n${w ? w + ' ' : ''}(${String(a.why || 'no reason given').slice(0, 140)})${scope?.key === 'run:work' ? '\nA yes covers this project’s own programs, builds and tests until this request is done.' : ''}`, scope, cli.calm(c))) return "The user said no. Don't try another way round."; }
+    if (this.commands !== 'read' || !cli.reads(c)) { const w = cli.warning(c), scope = w ? null : permit.command(c, a.folder), core = `Run this${a.folder ? ` in ${a.folder}` : ''}?\n${c}`; if (!await this.may(`${core}\n${w ? w + ' ' : ''}(${String(a.why || 'no reason given').slice(0, 140)})${scope?.again && this.ask !== 'every' ? `\nA yes covers ${scope.label}, until this request is done.` : ''}`, scope, cli.calm(c), core)) return "The user said no. Don't try another way round."; }
     this.host.status(`Running ${c.split(/\s/)[0].slice(0, 40)}…`); const r = await cli.run(c, { folder: a.folder, signal: this.signal }); this.signal?.throwIfAborted(); this.sawScreen = true; return r.text;
   }
   async agent(a) {

@@ -1,6 +1,6 @@
 'use strict';
 /** Any command the user agrees to. The exact text is always shown first, unless it plainly only reads. */
-const { spawn } = require('node:child_process'), os = require('node:os'), { fullPath } = require('./mcp'); const WIN = process.platform === 'win32';
+const { spawn } = require('node:child_process'), os = require('node:os'), fs = require('node:fs'), path = require('node:path'), { fullPath } = require('./mcp'); const WIN = process.platform === 'win32';
 const READS = /^(?:ls|pwd|whoami|uname|df|du|free|uptime|which|ps|hostname|id|lsblk|nproc|git (?:status|log|diff --stat))(?: [\w./~=:@%+,-]+)*$/, PRIVATE = /\.(?:ssh|gnupg|aws|kube|netrc|env)|secret|token|credential|passw|--output|--ext-diff/i;
 const HARSH = [[/\brm\s+(-\w*\s+)*-?\w*[rf]|\b(mkfs|dd|shred|wipefs)\b|Remove-Item|\bdel\b|\brmdir\b|git\s+(clean|reset\s+--hard|push\s+.*-f)/i, 'This can delete things for good.'], [/\b(sudo|pkexec|doas|runas)\b/i, 'This runs as administrator.'], [/(curl|wget|iwr|Invoke-WebRequest).*\|\s*(ba|z)?(sh|iex)|\biex\b/i, 'This runs a program straight from the internet.'], [/\b(curl|wget|scp|rsync|ssh|nc)\b/i, 'This can send data out.']];
 /** Commands Krys may run by itself when it works on its own: looking around, opening and arranging things, and everyday project work. A list of what is fine, because a list of what isn't always has holes.
@@ -50,9 +50,9 @@ const ARGS = {
   xrandr: a => has(a, /^(?:-q|--query|--current|--listmonitors)?$/),
   pactl: a => has(a, /^(?:list|info|get-|set-sink-volume|set-sink-mute)/) && !has(a, /(?:^|\s)-(?:\w*s|-s)/),
   // everyday project work
-  npm: a => has(a, /^(?:test|run \w[\w:.-]*|ls(?: (?:-g|--depth=\d+|\w[\w/.-]*))*|outdated|-v|--version)$/),
-  pnpm: a => has(a, /^(?:test|run \w[\w:.-]*|-v|--version)$/),
-  yarn: a => has(a, /^(?:test|run \w[\w:.-]*|-v|--version)$/),
+  npm: a => !OUTWARD.test(a) && has(a, /^(?:test|run \w[\w:.-]*|ls(?: (?:-g|--depth=\d+|\w[\w/.-]*))*|outdated|-v|--version)$/),
+  pnpm: a => !OUTWARD.test(a) && has(a, /^(?:test|run \w[\w:.-]*|-v|--version)$/),
+  yarn: a => !OUTWARD.test(a) && has(a, /^(?:test|run \w[\w:.-]*|-v|--version)$/),
   node: a => has(a, new RegExp(`^(?:-v|--version|--test(?: ${TEST})*)$`, 'i')),
   python3: a => has(a, new RegExp(`^(?:-V|--version|-m (?:unittest|pytest)(?: (?:-[vqx]+|${TEST}))*)$`, 'i')),
   git: a => GIT.some(re => re.test(a)) && !has(a, /(?:^|\s)--(?:exec|up|ou|ext|config)/),
@@ -75,7 +75,15 @@ function unquote(c) {
   return ok ? s : null;
 }
 /** A file or a folder of the project the command runs in, never somewhere else. */
-const INSIDE = '(?!\\S*\\.\\.)[\\w][\\w./@-]*', WORDS = '(?: [\\w./:@%+,=-]+)*', OUTWARD = /install|deploy|publish|release|upload|push|login|logout|destroy|prune|clean|remove|delete|drop|reset|wipe|erase|purge|migrat|send/i;
+const INSIDE = '(?!\\S*\\.\\.)[\\w][\\w./@-]*', WORDS = '(?: [\\w./:@%+,=-]+)*', OUTWARD = /install|deploy|publish|release|upload|push|login|logout|destroy|prune|clean|remove|delete|drop|reset|wipe|erase|purge|flush|migrat|send|pay|purchas|\bbuy|order|transfer|donat|charge|refund/i;
+/** Never covered by any earlier yes: what deletes, installs, publishes, sends or changes things beyond the project. */
+const weighty = c => OUTWARD.test(c) || /\s-D\b|--delete|-exec|--force|(?:^|[\s;|&(])(?:merge|mail|sendmail|mutt|crontab|p?kill\w*|chmod|chown|chattr|u?mount|systemctl|service|docker|podman|kubectl|helm|terraform|aws|gcloud|az|gh|glab|psql|mysql|sqlite3|mongo\w*|redis-cli|sudo|su|eval|exec|source|xargs|tee|mv|dd|ln|rm|npx|pip3?|apt\w*|dnf|snap|brew)(?:\s|$)|\bmerge\b|>/.test(c);
+/** The folder project work may happen in, or '' for places that hold everything. */
+function project(folder) {
+  if (!folder) return ''; let f = path.resolve(os.homedir(), folder.replace(/^~(?=$|[\\/])/, os.homedir())); try { f = fs.realpathSync(f); } catch { return ''; }
+  const home = fs.realpathSync(os.homedir()), all = [home, os.tmpdir(), '/tmp', '/var/tmp', '/dev/shm', ...['Downloads', 'Desktop', 'Documents', 'Public'].map(n => path.join(home, n))]; return all.includes(f) || home.startsWith(f) || f === path.parse(f).root ? '' : f;
+}
+const STAYS = new RegExp(`^\\s*cd (?!H(?:/|\\s*$))${INSIDE}\\s*$`);
 /** Running what belongs to a project: its programs, builds and checks. One yes covers these, because they are what working on a project is; they still never start without one. */
 const WORK = {
   node: a => has(a, new RegExp(`^${INSIDE}\\.[cm]?js${WORDS}$`)), python3: a => has(a, new RegExp(`^${INSIDE}\\.py${WORDS}$`)), python: a => WORK.python3(a),
@@ -85,8 +93,10 @@ const WORK = {
   tsc: a => has(a, /^(?:[\w./=-]+(?: |$))*$/), git: a => has(a, new RegExp(`^(?:stash(?: push)?|commit --amend --no-edit|mv ${INSIDE} ${INSIDE}|cherry-pick [0-9a-f]{7,40})$`)),
 };
 const isCalm = p => { const [w, ...a] = p.trim().split(/\s+/); return FINE.has(w) || Object.hasOwn(ARGS, w) && !a.some(x => /^[*?[]/.test(x)) && ARGS[w](a.join(' ')); };
-const isWork = p => { const [w, ...a] = p.trim().split(/\s+/), rest = a.join(' '); return Object.hasOwn(WORK, w) && !OUTWARD.test(rest) && !/(?:^|\s)--?(?:eval|e|p|print|r|require|import|c|C|prefix|config)(?:[=\s]|$)/.test(rest) && WORK[w](rest); };
-const calm = c => made(c, isCalm), work = c => !WIN && made(c, p => isCalm(p) || isWork(p));
+const isWork = p => { const [w, ...a] = p.trim().split(/\s+/), rest = a.join(' '); return Object.hasOwn(WORK, w) && !OUTWARD.test(rest) && !a.some(x => /^(?:\/|~|H(?:\/|$))|[=:](?:\/|~|H\/)|\.\./.test(x)) && !/(?:^|\s)--?(?:eval|e|p|print|r|require|import|c|C|prefix|config)(?:[=\s]|$)/.test(rest) && WORK[w](rest); };
+const calm = c => made(c, isCalm), work = c => !WIN && made(c, p => /^\s*cd(?:\s|$)/.test(p) ? STAYS.test(p) : isCalm(p) || isWork(p));
+/** "cd ~/project && npm run build" is the second part, done in that folder. */
+function within(c, folder) { const m = /^\s*cd\s+(?:"([^"$`\\]+)"|'([^'$]+)'|((?:~|\$HOME)?[\w./@+-]*))\s*&&\s*([^]+)$/.exec(c), to = m && (m[1] || m[2] || m[3]).replace(/^\$HOME(?=\/|$)/, '~'); return !to ? { c, folder } : { c: m[4], folder: /^(?:~|\/)/.test(to) ? to : path.join((folder || '~').replace(/^~(?=$|[\\/])/, os.homedir()), to) }; }
 /** Reads the command as the shell does, and asks about each part of it. */
 function made(c, fine) {
   c = c.trim(); if (!c || c.length > 600 || /#[^]*[\r\n]|[\r\n][^]*#/.test(c) || hidden(c)) return false;
@@ -108,4 +118,4 @@ function run(command, { folder, signal, ms = 120000 } = {}) {
     p.on('error', e => { clearTimeout(t); done({ code: -1, text: 'It could not start: ' + e.message }); }); p.on('close', end);
   }));
 }
-module.exports = { calm, work, run, reads, warning };
+module.exports = { calm, work, within, weighty, project, run, reads, warning };

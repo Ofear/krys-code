@@ -19,7 +19,7 @@ public final class Lang {
     /** What to tell the voice of a live conversation when the user changes language. */
     static String switchTo(String l) { return l.equals("he") ? "The user is speaking Hebrew now. Speak Hebrew until they change." : "The user is not speaking Hebrew now. Speak the language they are speaking, which is English unless it clearly is another one, until they change."; }
 
-    /** Pattern, Hebrew, and the Hebrew without the name when none was given. */
+    /** What it says in English, the Hebrew for it, and the Hebrew for when the last part in brackets is missing. */
     private static final String[][] FIXED = {
             {"^Listening…$", "אני בהקשבה…"},
             {"^One moment…$", "רגע אחד…"},
@@ -50,11 +50,11 @@ public final class Lang {
             {"^This is getting close: ", "זה מתקרב: "},
             {"^I found a way to get better$", "מצאתי דרך להשתפר"},
             {"^While it was quiet$", "בזמן השקט"},
-            {"^Run this(?: in ([^\\n]+))?\\?", "להריץ את זה בתיקייה $1?", "להריץ את זה?"},
-            {"^Click (\"[^\\n]*\") ?(\\(in [^\\n]*\\))?\\?$", "ללחוץ על $1 $2?"},
-            {"^Type (\"[^\\n]*\") ?(\\(in [^\\n]*\\))?\\?$", "להקליד $1 $2?"},
-            {"^Press ([^\\n:]+): ([^\\n]*)\\?$", "ללחוץ על $1: $2?"},
-            {"^Drag: ([^\\n]*)\\?$", "לגרור: $1?"},
+            {"^Run this(?: in ([^\\n]+))?\\?(?=\\n|$)", "להריץ את זה בתיקייה $1?", "להריץ את זה?"},
+            {"^Click (\"[^\\n]*\")(?: \\(in ([^\\n]*)\\))?\\?$", "ללחוץ על $1 ב־$2?", "ללחוץ על $1?"},
+            {"^Type (\"[^\\n]*\")(?: \\(in ([^\\n]*)\\))?\\?$", "להקליד $1 ב־$2?", "להקליד $1?"},
+            {"^Press ([^\\n:]+): ([^\\n]*?)(?: \\(in ([^\\n]*)\\))?\\?$", "ללחוץ על $1 ב־$3: $2?", "ללחוץ על $1: $2?"},
+            {"^Drag: ([^\\n]*?)(?: \\(in ([^\\n]*)\\))?\\?$", "לגרור ב־$2: $1?", "לגרור: $1?"},
             {"^Can I use your mouse and keyboard for this\\? Move the mouse at any time to stop me\\.$", "אפשר להשתמש בעכבר ובמקלדת בשביל זה? הזזת העכבר עוצרת אותי."},
             {"^Remember this\\?", "לזכור את זה?"},
             {"^Open ([^\\n]+)\\?$", "לפתוח את $1?"},
@@ -80,9 +80,9 @@ public final class Lang {
     private static String one(String text) {
         for (String[] f : FIXED) {
             Matcher m = Pattern.compile(f[0]).matcher(text); if (!m.find()) continue;
-            String to = f.length > 2 && m.group(1) == null ? f[2] : f[1]; StringBuilder b = new StringBuilder(text.substring(0, m.start()));
+            String to = f.length > 2 && m.group(m.groupCount()) == null ? f[2] : f[1]; StringBuilder b = new StringBuilder(text.substring(0, m.start()));
             for (int i = 0; i < to.length(); i++) { char c = to.charAt(i); if (c == '$' && i + 1 < to.length() && Character.isDigit(to.charAt(i + 1))) { String g = m.group(to.charAt(++i) - '0'); b.append(g == null ? "" : g); } else b.append(c); }
-            return b.append(text.substring(m.end())).toString().replaceFirst(" +\\?", "?").replaceFirst("\\(in ([^\\n]*)\\)", "(ב־$1)");
+            return b.append(text.substring(m.end())).toString();
         }
         return text;
     }

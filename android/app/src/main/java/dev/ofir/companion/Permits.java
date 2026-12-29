@@ -8,7 +8,7 @@ import org.json.*;
  *  No model can grant one, and it counts only while doing what the user just asked for. The same rules as permit.js. */
 public final class Permits {
     public interface Store { String get(); void set(String s); }
-    public static final class Scope { public String key, label, kind, app; /** One yes counts for the whole request. */ public boolean again; public List<String> words = new ArrayList<>(); }
+    public static final class Scope { public String key, label, kind, app; public List<String> words = new ArrayList<>(); }
 
     private static Pattern w(String s, String he) { return Pattern.compile("(?iu)(?<![\\p{L}\\p{N}])(?:" + s + ")(?![\\p{L}\\p{N}])" + (he.isEmpty() ? "" : "|" + he)); }
     /** Costly, public or hard to undo. These always ask. */
@@ -26,7 +26,7 @@ public final class Permits {
         return !app.isEmpty() && text.contains(app);
     }
 
-    private static Scope scope(String kind, String app, String pkg, String label) { Scope s = new Scope(); s.kind = kind; s.app = app; s.key = kind + "@" + pkg; s.label = label; s.again = !kind.equals("send"); return s; }
+    private static Scope scope(String kind, String app, String pkg, String label) { Scope s = new Scope(); s.kind = kind; s.app = app; s.key = kind + "@" + pkg; s.label = label; return s; }
     /** What this tap would be, or null when it must always be asked. app is its name, pkg what Android says it is. enter: the Enter key in a text box. */
     public static Scope step(String what, String app, String pkg, boolean enter) {
         if (app.isEmpty() || Guard.guarded(pkg) || Guard.guarded(app) || NEVER.matcher(what).find()) return null;
@@ -37,7 +37,7 @@ public final class Permits {
     public static Scope service(String server, String tool, String title, boolean destructive) {
         String t = tool.replaceAll("[_-]", " ");
         if (destructive || NEVER.matcher(t).find() || NEVER.matcher(title).find()) return null;
-        Scope s = new Scope(); s.kind = "tool"; s.again = !REACHES.matcher(t + " " + title).find(); s.key = "tool:" + server + "/" + tool; s.label = server + ": " + (title.isEmpty() ? t : title);
+        Scope s = new Scope(); s.kind = "tool"; s.key = "tool:" + server + "/" + tool; s.label = server + ": " + (title.isEmpty() ? t : title);
         for (String x : (server + " " + t + " " + title).toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) if (x.length() > 2) s.words.add(x);
         return s;
     }
@@ -47,12 +47,14 @@ public final class Permits {
         if (s.kind.equals("tool")) { String t = words.toLowerCase(Locale.ROOT); for (String x : s.words) if (t.contains(x)) return true; return false; }
         return (s.kind.equals("send") ? SEND_ASKED : SAVE_ASKED).matcher(words).find() || names(words, s.app);
     }
-    private static final Pattern GRANT = Pattern.compile("(?iu)" + "\\bjust do it\\b|\\bdo (?:it|this|that|them|everything|things|all of it)(?: all)? (?:by yourself|on your own|yourself|without (?:me|asking))|\\b(?:work|continue|go on|act|handle it|manage) (?:by yourself|on your own|without (?:me|asking))|\\b(?:don'?t|do not|no need to|stop|without) ask(?:ing)?\\b(?! (?:him|her|them|dana))|\\bi trust you\\b|\\byou have my (?:permission|approval|ok|okay)\\b|\\bi (?:approve|allow it|give you permission)\\b|(?:^|[,.!] *|\\band |\\byes,? )(?:it'?s|that'?s|all) (?:is )?(?:ok|okay|fine|approved)(?=$|[,.!]| (?:to|do|go|just|with me|you can))|\\byou (?:can|may) (?:just )?(?:do it|go ahead|run (?:it|them|commands)|continue)\\b"), GRANT_HE = Pattern.compile("(?<!(?:אל|לא|האם)\\s)תעבו?ד[יו]?\\s+(?:מעכשיו\\s+)?(?:בעצמך|לבד)|תעש[הי] (?:את זה |הכל |הכול )?(?:לבד|בעצמך|בלי לשאול)|(?:בלי|אל|לא צריך|אין צורך) (?:לשאול|תשאל|תשאלי)|תפסיק(?:י)? לשאול|אני (?:מאשר|מאשרת|סומך|סומכת)|יש לך (?:אישור|רשות)|(?:^|[,.!] *)זה בסדר(?=$|[,.!]| ל| ת)|מאושר"),
-            REFUSE = Pattern.compile("(?iu)" + "\\b(?:not|isn'?t|wasn'?t|never) (?:ok|okay|fine|approved|allowed)\\b|\\bi (?:don'?t|do not|didn'?t) (?:approve|allow|trust)|\\bis (?:it|that|this) (?:ok|okay|fine)\\b|לא (?:בסדר|מאשר|מאשרת|מאושר)"), REACHES = w("send|reply|respond|post|message|email|mail|comment|forward|notify|dm", "");
+    private static final Pattern GRANT = Pattern.compile("(?iu)" + "\\bjust do it\\b|\\bdo (?:it|this|that|them|everything|things|all of it)(?: all)? (?:by yourself|on your own|yourself|without (?:me|asking))|\\b(?:work|continue|go on|act|handle it|manage) (?:by yourself|on your own|without (?:me|asking))|\\b(?:don'?t|do not|never|no need to|stop|without) ask(?:ing)?\\b(?! (?:him|her|them|dana))|\\bi trust you\\b|\\byou have my (?:permission|approval|ok|okay)\\b|\\bi (?:approve|allow it|give you permission)\\b|(?:^|[,.!] *|\\band |\\byes,? )(?:it'?s|that'?s|all) (?:is )?(?:ok|okay|fine|approved)(?=$|[,.!]| (?:to|do|go|just|with me|you can))|\\byou (?:can|may) (?:just )?(?:do it|go ahead|run (?:it|them|commands)|continue)\\b"), GRANT_HE = Pattern.compile("(?<!(?:אל|לא|האם)\\s)תעבו?ד[יו]?\\s+(?:מעכשיו\\s+)?(?:בעצמך|לבד)|תעש[הי] (?:את זה |הכל |הכול )?(?:לבד|בעצמך|בלי לשאול)|(?:בלי|אל|לא צריך|אין צורך) (?:לשאול|תשאל|תשאלי)|תפסיק(?:י)? לשאול|אני (?:מאשר|מאשרת|סומך|סומכת)|יש לך (?:אישור|רשות)|(?:^|[,.!] *)זה בסדר(?=$|[,.!]| ל| ת)|מאושר"),
+            REFUSE = Pattern.compile("(?iu)" + "\\b(?:don'?t|do not|didn'?t|never|not|shouldn'?t|can'?t|won'?t)(?: want| like)?(?: you)?(?: to)?(?: just)? (?:do|doing|work|working|continue|go on|act|handle|manage|decide)\\b|(?:לא|אל)\\s+(?:(?:רוצה|צריכה?|כדאי|מסכימ?ה?)\\s+)?ש?תע(?:בו?ד|ש)|\\b(?:not|isn'?t|wasn'?t|never) (?:ok|okay|fine|approved|allowed)\\b|\\bi (?:don'?t|do not|didn'?t) (?:approve|allow|trust)|\\bis (?:it|that|this) (?:ok|okay|fine)\\b|לא (?:בסדר|מאשר|מאשרת|מאושר)"), REACHES = w("send|reply|respond|post|message|email|mail|comment|forward|notify|dm", "");
     /** Did the user hand over the decisions, in their own words? "It's OK, just do it", "don't ask me". A question or a refusal never counts. */
     public static boolean grant(String t) { t = t == null ? "" : t.replace('\u2019', '\''); return !REFUSE.matcher(t).find() && !t.trim().endsWith("?") && (GRANT.matcher(t).find() || GRANT_HE.matcher(t).find()); }
     /** "From now on", "always", "stop asking": handed over for good, not only for the work at hand. */
-    private static final Pattern LASTING = Pattern.compile("(?iu)\\bfrom now on\\b|\\balways\\b|\\bnever ask\\b|\\b(?:don'?t|do not) ask(?: me)? (?:again|any ?more)\\b|\\bstop asking\\b|מעכשיו|מהיום|תמיד|תפסיקי? לשאול|(?:אל תשאלי?|בלי לשאול)(?: אותי)? (?:יותר|שוב)");
+    private static final String ALONE = "(?:work|act|continue|decide|go on|do (?:it|this|everything|things)(?: all)?) (?:by yourself|on your own|yourself|without asking(?: me)?)";
+    private static final Pattern LASTING = Pattern.compile("(?iu)\\b" + ALONE + ",? (?:from now on|always)\\b|\\bfrom now on,? (?:please )?(?:just )?" + ALONE + "\\b|\\balways " + ALONE + "\\b|(?:\\bnever ask(?: me)?|\\bstop asking(?: me)?|\\b(?:don'?t|do not) ask(?: me)? (?:again|any ?more))\\s*(?:$|[.!,;])"
+            + "|תעבו?ד[יו]? (?:מעכשיו|תמיד|מהיום)(?: והלאה)? (?:בעצמך|לבד)|תעבו?ד[יו]? (?:בעצמך|לבד) (?:מעכשיו|תמיד|מהיום)|(?:מעכשיו|מהיום|תמיד)(?: והלאה)?,? תעבו?ד[יו]? (?:בעצמך|לבד)|(?:אל תשאלי?|תפסיקי? לשאול)(?: אותי)?(?: יותר| שוב)\\s*(?:$|[.!,;])");
     public static boolean lasting(String t) { return grant(t) && LASTING.matcher(t.replace('\u2019', '\'')).find(); }
     /** Tools that reach other people. These go only when the user asked for a message, even when Krys works on its own. */
     static boolean reaches(String tool, String title, String words) { return REACHES.matcher(tool.replaceAll("[_-]", " ") + " " + title).find() && !SEND_ASKED.matcher(words).find(); }

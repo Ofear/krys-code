@@ -40,7 +40,7 @@ final class PhoneTools implements ChatClient.Tools {
         /** Something was done: for the list of tasks. */
         void stepped(String tool, String what);
         /** The queue. Returns what to say about it, or null where there is none. */
-        String queue(String task, String device); String tasks(String action, String id);
+        String queue(String task, String device, String words); String tasks(String action, String id);
         /** It needs the screen, and the phone is locked. */
         void locked();
     }
@@ -79,6 +79,7 @@ final class PhoneTools implements ChatClient.Tools {
         return receipts = new Receipts(new Permits.Store() { public String get() { return p.secret("receipts"); } public void set(String v) { try { p.setSecret("receipts", v); } catch (Exception e) { /* stays in memory */ } } }, new Receipts.Way() { public void back(String way, Object v) throws Exception {
             if (way.equals("volume")) ((AudioManager) c.getSystemService(Context.AUDIO_SERVICE)).setStreamVolume(AudioManager.STREAM_MUSIC, ((Number) v).intValue(), AudioManager.FLAG_SHOW_UI);
             else if (way.equals("brightness")) Settings.System.putInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, ((Number) v).intValue());
+            else if (way.equals("own")) p.sp.edit().putBoolean("own", false).remove("trusted").apply();
             else if (way.equals("permit")) permits(c).drop(String.valueOf(v));
             else { JSONArray l = (JSONArray) v; for (int i = 0; i < l.length(); i++) Brain.get(c).mind.restore(l.getJSONObject(i), way.equals("memory")); Brain.get(c).changed(); }
         } });
@@ -89,19 +90,16 @@ final class PhoneTools implements ChatClient.Tools {
     /** Asks, unless the user has said this kind of thing may always be done and it is what they just asked for. */
     private String how = "";
     final List<String> did = new ArrayList<>();
-    private final Set<String> given = new HashSet<>(); // what one yes covers until this request is done
     private boolean may(String q, Permits.Scope s) { return may(q, s, false); }
     private boolean may(final String q, Permits.Scope s, boolean calm) {
         if (calm && own) { how = "On its own"; return true; }
-        if (s != null && s.again && given.contains(s.key)) { how = "You said yes"; return true; }
-        final Permits.Scope covers = s;
         if (!standing) s = null;
         if (s != null && permits.ok(s, words)) { host.status("Going ahead: you always allow " + s.label + "."); how = "You always allow this"; return true; }
         final Permits.Scope sc = s;
         final java.util.concurrent.FutureTask<Boolean> g = new java.util.concurrent.FutureTask<>(new java.util.concurrent.Callable<Boolean>() { public Boolean call() { return host.guess(q, judge(c).past(sc.key)); } });
         if (s != null && new Prefs(c).on("guess", true)) new Thread(g).start();
         final int v = host.confirm(q, s == null ? "" : s.label);
-        if (v > 0) { how = "You said yes"; if (covers != null && covers.again) given.add(covers.key); }
+        if (v > 0) how = "You said yes";
         if (s != null && new Prefs(c).on("guess", true)) new Thread(new Runnable() { public void run() {
             Boolean said = null;
             try { said = g.get(30, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception e) { /* no guess */ }
@@ -303,8 +301,8 @@ final class PhoneTools implements ChatClient.Tools {
             return say(done);
         }
         switch (name) {
-            case "queue_task": if (sawScreen && !own && !yes(told(name, a) + "?")) return say("The user said no."); return say(host.queue(a.optString("task").trim(), a.optString("device").trim()));
-            case "my_tasks": return say(host.tasks(a.optString("action", "list"), a.optString("id").trim()));
+            case "queue_task": if (sawScreen && !own && !yes(told(name, a) + "?")) return say("The user said no."); return say(host.queue(a.optString("task").trim(), a.optString("device").trim(), words));
+            case "my_tasks": if (a.optString("action").matches("remove|again") && sawScreen && !own && !yes((a.optString("action").equals("again") ? "Do this task again" : "Take this task off the list") + "? \u201c" + first(b.mind.item(a.optString("id")) == null ? a.optString("id") : b.mind.item(a.optString("id")).optString("q"), 200) + "\u201d")) return say("The user said no."); return say(host.tasks(a.optString("action", "list"), a.optString("id").trim()));
             case "what_i_did": {
                 JSONArray l = receipts(c).view(25); StringBuilder o = new StringBuilder();
                 for (int i = 0; i < l.length(); i++) { JSONObject x = l.getJSONObject(i); o.append(i > 0 ? "\n[" : "[").append(x.optString("id")).append("] ").append(Life.day(x.optLong("t"))).append(": ").append(x.optString("what")).append(x.has("undone") ? " (undone)" : x.optBoolean("can") ? " (can be undone)" : ""); }

@@ -27,10 +27,11 @@ public final class Tasks {
         Collections.sort(l, (a, b) -> { int x = ORDER.indexOf(a.optString("state")), y = ORDER.indexOf(b.optString("state")); return x != y ? x - y : a.optString("state").equals("queued") ? Long.compare(a.optLong("at"), b.optLong("at")) : Long.compare(ended(b), ended(a)); });
         return l;
     }
-    /** @param dev where it is to be done; "" for here */
-    public JSONObject add(String q, String dev, String name, String said, String from) {
+    public JSONObject add(String q, String dev, String name, String said, String from) { return add(q, dev, name, said, from, false); }
+    /** @param dev where it is to be done; "" for here. said: what the user really said. from: the device that asked, or "". ai: the AI put it here, so its text is not the user's */
+    public JSONObject add(String q, String dev, String name, String said, String from, boolean ai) {
         JSONObject x = o("q", cut(q, 4000), "said", cut(said, 2000), "state", "queued", "dev", dev.isEmpty() ? h.me() : dev, "name", dev.isEmpty() ? h.name() : name, "by", h.me());
-        if (!from.isEmpty()) try { x.put("from", from); } catch (JSONException e) { throw new IllegalStateException(e); }
+        try { if (!from.isEmpty()) x.put("from", from); if (ai) x.put("ai", 1); } catch (JSONException e) { throw new IllegalStateException(e); }
         x = h.mind().keep("task", x); tidy(); h.changed(); return x;
     }
     /** How many come before this one on the same device. */
@@ -39,23 +40,26 @@ public final class Tasks {
     public JSONObject next(boolean locked) {
         for (JSONObject t : list()) {
             if (!t.optString("state").equals("queued") || !t.optString("dev").equals(h.me()) || locked && t.optInt("screen") != 0) continue;
-            boolean own = t.optString("by").equals(h.me()) && t.optString("okBy").isEmpty() || t.optString("okBy").equals(h.me());
-            if (own || h.trusts()) return t;
+            if (own(t) || t.optString("okBy").equals(h.me()) || h.trusts()) return t;
         }
         return null;
     }
+    /** Asked for on this device, and not touched from another one. */
+    public boolean own(JSONObject t) { return t != null && t.optString("by").equals(h.me()) && t.optString("from").isEmpty() && t.optString("okBy").isEmpty(); }
 
     /** One request, from its start to its end. */
     public final class Job {
-        private final String q, key = Long.toHexString(new java.security.SecureRandom().nextLong());
+        /** The user said no in the middle of a live conversation, so nothing carries it on. */
+        volatile boolean halted;
+        private final String q, said, from, key = Long.toHexString(new java.security.SecureRandom().nextLong());
         private final long t = h.now();
         private String id; private long told; private boolean over;
-        private Job(String q, JSONObject item) {
-            this.q = cut(q, 4000); id = item == null ? "" : item.optString("id"); note(false);
+        private Job(String q, JSONObject item, String said, String from) {
+            this.q = cut(q, 4000); this.said = cut(said, 2000); this.from = from; id = item == null ? "" : item.optString("id"); note(false);
             if (!id.isEmpty()) { h.mind().change(id, "state", "working", "started", t, "step", ""); h.changed(); }
         }
-        private void note(boolean gone) { synchronized (Tasks.this) { try { JSONObject d = doing(); if (gone) d.remove(key); else d.put(key, o("q", q, "t", t, "id", id)); h.doing().set(d.toString()); } catch (JSONException e) { throw new IllegalStateException(e); } } }
-        private void make() { if (!id.isEmpty()) return; id = h.mind().keep("task", o("q", q, "said", cut(q, 2000), "state", "working", "started", t, "dev", h.me(), "name", h.name(), "by", h.me())).optString("id"); note(false); tidy(); }
+        private void note(boolean gone) { synchronized (Tasks.this) { try { JSONObject d = doing(); if (gone) d.remove(key); else d.put(key, o("q", q, "t", t, "id", id, "said", said, "from", from)); h.doing().set(d.toString()); } catch (JSONException e) { throw new IllegalStateException(e); } } }
+        private void make() { if (!id.isEmpty()) return; id = h.mind().keep("task", o("q", q, "said", said, "from", from, "state", "working", "started", t, "dev", h.me(), "name", h.name(), "by", h.me())).optString("id"); note(false); tidy(); }
         public synchronized String id() { return id; }
         public synchronized void step(String tool, String what) {
             if (over || LOOKS.contains(tool)) return;
@@ -63,16 +67,19 @@ public final class Tasks {
             if (fresh || h.now() - told > STEP) { told = h.now(); h.mind().change(id, "step", cut(what, 160)); h.changed(); }
         }
         /** state: done, failed, stopped, waiting, queued when it has to wait for the screen, or joined when a later request took it over. */
-        public synchronized void end(String state, String a, String why, String ask) {
+        public void end(String state, String a, String why, String ask) { end(state, a, why, ask, new ArrayList<>()); }
+        /** did: what was already done, so that a second start doesn't repeat it */
+        public synchronized void end(String state, String a, String why, String ask, List<String> did) {
             if (over) return;
             over = true; if (state.equals("failed") || state.equals("waiting")) make();
             note(true);
             if (state.equals("joined")) { if (!id.isEmpty()) { h.mind().drop(id); h.changed(); } return; }
             if (id.isEmpty()) return;
-            h.mind().change(id, "state", state, "ended", h.now(), "step", "", "a", cut(a, 3000), "why", cut(why, 300), "ask", cut(ask, 1200), "okay", "", "okBy", ""); tidy(); h.changed();
+            h.mind().change(id, "state", state, "ended", h.now(), "step", "", "a", cut(a, 3000), "why", cut(why, 300), "ask", cut(ask, 1200), "core", cut(ask, 4000), "did", state.equals("done") ? new JSONArray() : Mind.did(did.subList(Math.max(0, did.size() - 12), did.size())), "okay", "", "okBy", ""); tidy(); h.changed();
         }
     }
-    public Job begin(String q, JSONObject item) { return new Job(q, item); }
+    public Job begin(String q, JSONObject item) { return new Job(q, item, q, ""); }
+    public Job begin(String q, JSONObject item, String said, String from) { return new Job(q, item, said, from); }
     private JSONObject doing() { try { String s = h.doing().get(); return s == null || s.isEmpty() ? new JSONObject() : new JSONObject(s); } catch (JSONException e) { return new JSONObject(); } }
 
     /** After a start: what was cut off by the last end of the app. */
@@ -81,7 +88,7 @@ public final class Tasks {
         for (Iterator<String> i = d.keys(); i.hasNext(); ) {
             JSONObject x = d.optJSONObject(i.next()); if (x == null) continue; String id = x.optString("id"), q = x.optString("q");
             if (!id.isEmpty()) { if (h.mind().item(id) == null) continue; h.mind().change(id, "state", "stopped", "ended", h.now(), "step", "", "why", why); }
-            else if (!q.isEmpty()) h.mind().keep("task", o("q", q, "said", q, "state", "stopped", "started", x.optLong("t"), "ended", h.now(), "why", why, "dev", h.me(), "name", h.name(), "by", h.me()));
+            else if (!q.isEmpty()) h.mind().keep("task", o("q", q, "said", x.optString("said", q), "from", x.optString("from"), "state", "stopped", "started", x.optLong("t"), "ended", h.now(), "why", why, "dev", h.me(), "name", h.name(), "by", h.me()));
             out.add(q);
         }
         for (JSONObject x : h.mind().items("task")) if (x.optString("state").equals("working") && x.optString("dev").equals(h.me())) { h.mind().change(x.optString("id"), "state", "stopped", "ended", h.now(), "step", "", "why", why); out.add(x.optString("q")); }
@@ -94,7 +101,7 @@ public final class Tasks {
         String s = x.optString("state");
         if (what.equals("drop")) h.mind().drop(id);
         else if (what.equals("again") && !s.equals("working")) h.mind().change(id, "state", "queued", "why", "", "ask", "", "okay", "", "okBy", h.me());
-        else if (what.equals("yes") && s.equals("waiting")) h.mind().change(id, "state", "queued", "okay", x.optString("ask"), "ask", "", "okBy", h.me());
+        else if (what.equals("yes") && s.equals("waiting")) h.mind().change(id, "state", "queued", "okay", x.optString("core").isEmpty() ? x.optString("ask") : x.optString("core"), "ask", "", "okBy", h.me());
         else return false;
         h.changed(); return true;
     }

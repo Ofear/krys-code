@@ -12,6 +12,7 @@ host.on((n, o) => {
   if (n === 'muted') { muted(o); return; }
   if (n === 'copied') { $('copy').classList.add('ok'); clearTimeout(ticked); ticked = setTimeout(() => $('copy').classList.remove('ok'), 1500); return; }
   if (n === 'said') { said(o); return; }
+  if (n === 'answer') { $('text').textContent = o.text; $('text').hidden = !o.text; if (!o.next && !note) $('next').hidden = true; fit(); return; }
   if (n !== 'show') return;
   if (!note) { $('next').hidden = !o.next; $('next').textContent = o.next ? 'Still working. What you write now goes next in the queue. Click the crystal to stop.' : ''; }
   $('copy').hidden = !o.text || o.asking || o.typing || o.plain;

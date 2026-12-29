@@ -101,7 +101,7 @@ function set(s) { state = s; emit(crystal, 'state', s); menu(); }
 function captionsOn() { return store.get('captions') || !store.get('speak'); }
 function show(text, o = {}) {
   clearTimeout(hideTimer);
-  if (typing && o.typing === undefined && running && !asking) { level.shown = text; return; } // the user is writing the next request while this one goes on
+  if (typing && o.typing === undefined && !asking) { level.shown = text = inLang(text, tongue()); emit(caption, 'answer', { text, next: !!running }); return; } // what the user is writing stays, whatever happens meanwhile
   typing = !!o.typing; level.shown = text = inLang(text, tongue());
   if (!typing && !asking && !o.force && !eye_ && !captionsOn()) return hideCaption();
   const p = store.provider(), more = store.next(p) !== p;
@@ -135,7 +135,7 @@ function proof_(id) { const p = proofs?.get(id); if (p) viewer({ kind: 'proof', 
 function letGo() { if (linux && caption.isVisible() && caption.isFocused()) { caption.hide(); caption.showInactive(); } }
 function hideCaption(ms) {
   clearTimeout(hideTimer);
-  if (ms) { hideTimer = setTimeout(hideCaption, ms); return; }
+  if (ms) { hideTimer = setTimeout(() => { if (!typing) hideCaption(); }, ms); return; }
   typing = false; emit(caption, 'hidden');
   if (caption.isVisible()) caption.hide();
 }
@@ -193,7 +193,7 @@ const tongue = () => brain?.mind.d.turns.length || spokeIn ? spokeIn || langOf(b
 let spokeIn = '';
 function stopWork() {
   if (watching) watching.stop = true;
-  turn++; abort?.abort(); abort = null; answerDone = false; hideAfter = null; speaking = null;
+  turn++; abort?.abort(); abort = null; running = null; answerDone = false; hideAfter = null; speaking = null;
   if (asking) { const a = asking; asking = null; a(false); }
   emit(crystal, 'listen-cancel'); endTalk(); stopVoice();
 }
@@ -245,7 +245,7 @@ function spokenWords(t) {
   if (asking && permit.grant(t.words)) { trust(t.words); t.words = ''; asking(true); return; }
   const v = yesNo(t.words); t.words = '';
   if (v === null) return;
-  if (asking) asking(v); else if (!v && t.task) { turn++; abort?.abort(); abort = null; t.task = null; set('listening'); t.line.tell('thinking', 'The user stopped the running task. Nothing more will happen.'); show('Stopped.'); }
+  if (asking) asking(v); else if (!v && t.task) { if (running) running.halted = true; turn++; abort?.abort(); abort = null; t.task = null; set('listening'); t.line.tell('thinking', 'The user stopped the running task. Nothing more will happen.'); show('Stopped.'); }
 }
 async function liveTask(t, id) {
   const before = t.task; t.task = { id, q: '' };
@@ -297,21 +297,22 @@ async function take(list) {
   if (!talk && !typing) type(wrong.join(' ')); else if (wrong.length) show(wrong.join(' '), { typing, force: true });
   emit(caption, 'files', files.map(f => f.name));
 }
-function newChat() { store.d.trusted = 0; spokeIn = ''; files = []; emit(caption, 'files', []); stopAll(); brain.mind.newChat(); brain.changed(); hideCaption(); }
+function newChat() { store.d.trusted = 0; store.save(); spokeIn = ''; files = []; emit(caption, 'files', []); stopAll(); brain.mind.newChat(); brain.changed(); hideCaption(); }
 let answeredAt = 0; // a message must not cover an answer the user is still reading
 function finished() {
   set('idle'); answeredAt = Date.now();
   if (hideAfter) { const h = hideAfter; hideAfter = null; setHidden(true, h.minutes); return; }
+  if (typing) return;
   if (store.get('follow') && store.get('speak') && store.hasKey('openai')) listen(); else hideCaption(20000);
 }
 /** Krys has been guessing the user's answers and getting them right. It may offer to stop asking; only a yes changes anything. */
 async function independence({ scope, text }) { for (let i = 0; i < 40 && (state !== 'idle' || asking); i++) await sleep(1000); if (state !== 'idle' || asking || permits.list().some(p => p.key === scope.key)) return; const mine = turn; if (await confirm(text + '\nYou can take it back under Abilities.', mine)) { permits.add(scope); show('Okay. I will only do it when you ask for it.'); } else { judge.refused(scope.key); hideCaption(); return; } hideCaption(6000); }
-let offer = '', okay = '', unanswered = '';
-function confirm(question, mine, always = '') {
+let offer = '', okay = '', unanswered = '', unansweredCore = '';
+function confirm(question, mine, always = '', core = question) {
   if (mine !== turn) return Promise.resolve(false);
   return new Promise(done => {
-    if (okay && okay === question) { okay = ''; return done(true); } // allowed from the list of tasks, exactly this and once
-    const t = setTimeout(() => { unanswered = question; answer(false); }, test && +process.env.COMPANION_TEST_WAIT || 90000);
+    if (okay && okay === core) { okay = ''; return done(true); } // allowed from the list of tasks, exactly this and once
+    const t = setTimeout(() => { unanswered = question; unansweredCore = core; answer(false); }, test && +process.env.COMPANION_TEST_WAIT || 90000);
     const answer = v => { clearTimeout(t); asking = null; offer = ''; if (mine === turn) show('…'); done(mine === turn && (v === 'always' && !always ? true : v)); };
     asking = answer; offer = always;
     show(question); if (talk) { talk.words = ''; talk.line.tell('commentary', 'Permission needed. Ask the user exactly this, in the language they are speaking, then wait for a yes or no' + (always ? `. They may also say "always allow", which covers ${always}` : '') + ': ' + question, talk.task?.id || null); } else say(inLang(question, tongue()));
@@ -482,10 +483,10 @@ async function ask(q, from, via, far, item) {
   const base = test && process.env.COMPANION_TEST_API || (p.custom ? checkBase(store.base(p)) : p.base), key = store.key(p.id);
   if (!key && !p.custom && far) return { failed: "it can't read its saved key." };
   if (!key && !p.custom) return fail("I can't read the saved key. Add it again in the settings.");
-  const chat = new Chat(p, base), signal = (abort = new AbortController()).signal, job = from ? null : tasks.begin(via ? via.t.task?.q || q : q, item), alone = !!item, silent = far || alone; let ended = 'stopped', result = {}; const at = running = job || {}; unanswered = ''; okay = item?.okay || '';
+  const chat = new Chat(p, base), signal = (abort = new AbortController()).signal, job = from ? null : tasks.begin(via ? via.t.task?.q || q : q, item, far ? { said: far.said || '', from: far.from || 'other device' } : {}), alone = !!item, silent = far || alone; let ended = 'stopped', result = {}; const at = running = job || {}; unanswered = ''; okay = item?.okay || '';
   /** However it ends, the list of tasks and the history know. */
-  const over = (did = []) => { if (running === at) running = null; if (!job) return; if (via && ended === 'stopped' && talk === via.t) ended = 'joined'; job.end(ended, result); if (!far && !via && (ended === 'failed' || ended === 'stopped')) brain.unanswered(q, ended, result.did || did); };
-  if (onOwn() && store.d.trusted > Date.now()) store.d.trusted = Date.now() + HANDED; // it lasts as long as the work does
+  const over = (did = []) => { if (running === at) running = null; if (!job) return; if (via && ended === 'stopped' && talk === via.t && !at.halted) ended = 'joined'; job.end(ended, { did, ...result }); if (!far && (ended === 'failed' || ended === 'stopped')) brain.unanswered(q, ended, result.did || did); };
+  if (!far && !from && store.d.trusted > Date.now()) store.d.trusted = Date.now() + HANDED; // it lasts as long as the work does
   if (far && !alone) far.signal.addEventListener('abort', () => { if (mine === turn) stopAll(); }, { once: true });
   set('thinking'); typing = false; show(far ? `From your ${far.from}: ${q}` : q, far ? { force: true } : {});
   if (!via && !silent) { aloud = mine; if (store.get('speak')) prepareVoice(); }
@@ -497,10 +498,10 @@ async function ask(q, from, via, far, item) {
   const cut = new Sentences(), here = f => (...a) => { if (mine === turn) return f(...a); };
   const status = here(t => { show(t); far?.say?.(t); });
   if (store.get('actions') && store.get('control')) dive = makeHands(status); if (far) farHands = dive;
-  const tools = new Tools({ dive, files: from || far ? [] : [...files], actions: store.get('actions'), signal, question: q, words: item ? item.said || q : q, permits: from ? null : permits, devices: from || far || !store.get('actions') ? [] : reach?.devices.map(d => d.name) || [], self: from ? null : { mind: brain.mind, me: me(), future: futureMe, words, changed: () => { brain.changed(); push(); }, meets: { get: () => store.d.meets || {}, set: v => { store.d.meets = Object.fromEntries(Object.entries(v).filter(([, m]) => Date.now() - m.t < 30 * 864e5)); store.save(); } } }, receipts, own: !from && onOwn(), ask: from ? 'every' : store.get('ask') === 'own' || far && store.get('ask') === 'task' ? 'risky' : store.get('ask'), mcp, commands: store.get('cli'), agents, better: from ? null : better, ...(far ? permit.forwarded(far, store.get('ask')) : {}), host: {
+  const tools = new Tools({ dive, files: from || far ? [] : [...files], actions: store.get('actions'), signal, question: q, words: item ? item.said : q, permits: from ? null : permits, devices: from || far || !store.get('actions') ? [] : reach?.devices.map(d => d.name) || [], self: from ? null : { mind: brain.mind, me: me(), future: futureMe, words, changed: () => { brain.changed(); push(); }, meets: { get: () => store.d.meets || {}, set: v => { store.d.meets = Object.fromEntries(Object.entries(v).filter(([, m]) => Date.now() - m.t < 30 * 864e5)); store.save(); } } }, receipts, own: !from && onOwn(), ask: from ? 'every' : store.get('ask') === 'own' || far && store.get('ask') === 'task' ? 'risky' : store.get('ask'), mcp, commands: store.get('cli'), agents, better: from ? null : better, ...(far ? permit.forwarded(far, store.get('ask')) : {}), host: {
     recall: (queries, o) => brain.old.search(queries, o), jpeg: b => jpeg(nativeImage.createFromBuffer(Buffer.from(b, 'base64')), 1280).jpeg,
     stepped: (n, w) => job?.step(n, w), tasks: from || far ? null : { add: queue, act: taskTool },
-    status, confirm: (t, always) => far && far.ask ? Promise.race([confirm(t, mine, always), far.ask(t, always).then(v => { if (mine === turn && asking) asking(v); return v; })]) : confirm(t, mine, always),
+    status, confirm: (t, always, core) => far && far.ask ? Promise.race([confirm(t, mine, always, core), far.ask(t, always).then(v => { if (mine === turn && asking) asking(v); return v; })]) : confirm(t, mine, always, core),
     screens: !from && seen && (store.get('seen') || seen.names().length) ? { why: seenWhy, search: (q, o) => seen.search(q, o), picture: id => seen.picture(id), forget: forgetSeen } : null,
     usage: usage_, used: (n, bad) => usage?.tool(n, bad), known: known_, teach: far || from ? null : n => { showing = n; }, judge: store.get('guess') && !from ? judge : null,
     reach: (d, t, said) => reach.send(d, t, said, { status, confirm: (x, always) => confirm(x, mine, always), signal, did: l => tools.did.push(...l.map(x => `On ${d}: ${x}`.slice(0, 200))), viewable: eye => { eye_ = eye && { eye, name: d }; if (eye && mine === turn) show(level.shown); } }),
@@ -512,13 +513,13 @@ async function ask(q, from, via, far, item) {
     openLink: u => shell.openExternal(u), clipboard: () => clipboard.readText(), copy: t => clipboard.writeText(t),
   } });
   brain.mind.heardName(far ? '' : q); const with_ = tools.files; for (const f of with_) f.fresh = false; const given = await attached.told(with_); if (mine !== turn) { over(); return; }
-  if (from || far || with_.length) tools.sawScreen = true; // an agent's, a device's, or a file's words count as read, not as the user's own
+  if (from || far || with_.length) tools.sawScreen = true; if (item?.ai) tools.sawScreen = true; // an agent's, a device's, or a file's words count as read, not as the user's own
   try {
-    let full = await chat.ask({ what: far ? 'far' : from ? 'agent' : 'ask', known: memoryPart().length, key, model: store.model(p), system: systemPrompt(!!dive) + (far ? ` This request comes from the user, who is at their ${far.from} and can't see this screen. Do it here on this computer, then report the outcome in a sentence or two. Don't use speech or ask them to look.` : alone ? ' This is a request from the queue. The user is not watching, so do it from start to end, and then report the outcome in a sentence or two.' : '') + answerIn(item?.said || (far ? far.said : '') || q), search: store.get('search'), question: from ? `${from}, another AI agent, asked for this and the user agreed to exactly this: ${q}` : q + given.text, images: given.images, tools, signal,
+    let full = await chat.ask({ what: far ? 'far' : from ? 'agent' : 'ask', known: memoryPart().length, key, model: store.model(p), system: systemPrompt(!!dive) + (far ? ` This request comes from the user, who is at their ${far.from} and can't see this screen. Do it here on this computer, then report the outcome in a sentence or two. Don't use speech or ask them to look.` : alone ? ' This is a request from the queue. The user is not watching, so do it from start to end, and then report the outcome in a sentence or two.' + (item.did?.length ? ` You began it before and already did this, so check it before you repeat a step: ${item.did.join('; ')}.` : '') : '') + answerIn(item?.said || (far ? far.said : '') || q), search: store.get('search'), question: from ? `${from}, another AI agent, asked for this and the user agreed to exactly this: ${q}` : q + given.text, images: given.images, tools, signal,
       onText: here(d => { shown += d; show(clean(shown)); say(cut.push(d)); }), onSearch: here(() => { if (!shown) show('Looking that up…'); }) });
     if (tools.shots?.before && tools.shots.after && store.get('proof') && proofs?.save(tools.id, { q, before: small(tools.shots.before), after: small(tools.shots.after) }) && !far) lastProof = tools.id;
     if (mine !== turn) return far && !alone ? { failed: 'it was stopped there.' } : undefined;
-    ended = unanswered ? 'waiting' : 'done'; result = { a: clean(full), ask: unanswered, did: tools.did };
+    ended = unanswered ? 'waiting' : 'done'; result = { a: clean(full), ask: unanswered, core: unansweredCore, did: tools.did };
     const offer_ = tools.offer; if (offer_ && !silent) setTimeout(() => independence(offer_), test ? 300 : 4000); if (showing && !silent) { const n = showing; showing = ''; if (!via) brain.said(q, full, tools.did); show(clean(full)); setTimeout(() => teach(n), test ? 200 : 1800); return full; } showing = '';
     if (alone) { set('idle'); brain.said(far ? `(asked on your ${far.from}) ${q}` : q, full, tools.did); hideCaption(1); tell({ title: `${unanswered ? 'Needs your OK' : 'Done'}: ${q.slice(0, 90)}`, text: unanswered ? `${unanswered}\n\n${clean(full)}` : clean(full), kept: true }); return full; }
     if (far) { set('idle'); show(clean(full)); hideCaption(12000); return { text: clean(full), did: tools.did, ...(pic ? { pic } : {}) }; }
@@ -541,14 +542,14 @@ async function ask(q, from, via, far, item) {
 /** Kept on disk, so a timer outlives a restart. */
 function startTimer(x, fresh) {
   if (fresh) { store.d.timers = [...(store.d.timers || []), x]; store.save(); }
-  timers.push(setTimeout(() => { store.d.timers = (store.d.timers || []).filter(t => t.at !== x.at || t.label !== x.label); store.save(); timerDone(x.label); }, Math.max(0, x.at - Date.now())));
+  timers.push(setTimeout(() => { store.d.timers = (store.d.timers || []).filter(t => t.at !== x.at || t.label !== x.label); store.save(); timerDone(x.label); }, Math.max(fresh ? 0 : test ? 2500 : 6000, x.at - Date.now()))); // after a start the windows need a moment before one that is over can be shown
 }
 function timerDone(label) {
   let t = label ? `Time's up: ${label}.` : "Time's up.";
   if (hidden) setHidden(false); t = inLang(t, tongue());
   if (talk) talk.line.tell('commentary', t);
   else if (store.get('speak') && (state === 'idle' || state === 'error')) { prepareVoice(); speaking = 'timer'; say(t); endVoice(); }
-  show(t, { force: true }); if (store.get('speak')) hideCaption(30000); // when muted, only the text tells, so it stays
+  show(t, { force: true }); answeredAt = Date.now(); if (store.get('speak')) hideCaption(30000); // when muted, only the text tells, so it stays
 }
 
 // ---- messages from the windows ----
@@ -648,10 +649,10 @@ function tell({ title, text, id, copy = '', morning, kept }) {
 /** What Krys brings up by itself is a note in the shared mind. Shown here only when the user is here; otherwise it stays unread, and the phone tells them. */
 const untold = [], unread = () => brain.mind.items('note').filter(n => !n.seen);
 function bringUp() {
-  mark(); if (!untold.length || state !== 'idle' && state !== 'error' || asking || typing || talk || running || store.get('tellMe') === 'quiet' || caption.isVisible() && Date.now() - answeredAt < (test ? 1500 : 12000)) return; if (keeper?.away()) return void (untold.length = 0);
+  mark(); if (!untold.length || state !== 'idle' && state !== 'error' || asking || typing || talk || running || store.get('tellMe') === 'quiet' || caption.isVisible() && Date.now() - answeredAt < (test ? 1500 : 12000)) return; if (keeper?.away()) return; // they see it when they are back, unless the phone told them first
   const n = brain.mind.item(untold.shift()); if (!n || n.seen) return bringUp();
   brain.mind.change(n.id, { seen: Date.now() }); brain.changed(); mark();
-  if (hidden) setHidden(false); show(`${n.title}\n${n.text}`, { force: true }); hideCaption(n.calm ? 600000 : 120000);
+  if (hidden) setHidden(false); show(`${n.title}\n${n.text}`, { force: true }); hideCaption(n.calm ? 600000 : 120000); answeredAt = Date.now(); // the next one waits its turn
   if (store.get('speak') && store.get('tellMe') === 'speak' && !n.calm) { prepareVoice(); speaking = 'timer'; say(n.title); endVoice(); }
 }
 const mark = () => emit(crystal, 'unread', unread().length);
@@ -661,7 +662,7 @@ function tidyNotes() { const l = brain.mind.items('note').sort((a, b) => b.at - 
 
 let tasks = null, running = null;
 function openTasks() {
-  tasks = new Tasks({ mind: () => brain.mind, me: () => ({ id: store.d.me, name: brain.device }), doing: { get: () => store.d.doing || {}, set: v => { store.d.doing = v; store.save(); } }, changed: () => { brain.changed(); push(); }, trusts: () => store.get('reach') });
+  tasks = new Tasks({ mind: () => brain.mind, me: () => ({ id: store.d.me, name: brain.device }), doing: { get: () => { if (!store.d.doing) return {}; try { return JSON.parse(store.safe.decryptString(Buffer.from(store.d.doing, 'base64'))); } catch { return null; } }, set: v => { try { store.d.doing = Object.keys(v).length ? store.safe.encryptString(JSON.stringify(v)).toString('base64') : ''; store.save(); } catch { /* no keychain: it is only not found again after a crash */ } } }, changed: () => { brain.changed(); push(); }, trusts: () => store.get('reach') });
   const cut = tasks.recover(); if (cut.length) setTimeout(() => tell({ title: cut.length === 1 ? 'A task was cut off when Krys closed' : `${cut.length} tasks were cut off when Krys closed`, text: cut.map(q => '• ' + q.slice(0, 200)).join('\n') + '\n\nThey are under Tasks. Press Do it again to go on.' }), test ? 200 : 6000);
   setInterval(() => { nextTask(); bringUp(); }, test ? 300 : 5000);
 }
@@ -673,11 +674,11 @@ function nextTask() {
   const other = x.by !== store.d.me ? { from: x.from || x.name || 'other device', said: x.said } : x.from ? { from: x.from, said: x.said } : null; ask(x.q, null, null, other, x).catch(() => {});
 }
 /** Puts a request in the queue, here or for another of the user's devices. Returns what to say about it. */
-function queue(q, device = '') {
+function queue(q, device = '', words = '') {
   if (!q) return 'Say what to do.'; const d = device && device !== reach?.me.name ? reach?.devices.find(d => d.name === device) : null; if (device && !d && device !== reach?.me.name) return `There is no device called ${device}. Devices: ${reach?.devices.map(d => d.name).join(', ') || 'none'}.`;
-  const x = tasks.add(q, { said: q, ...(d ? { dev: d.id, name: d.name } : {}) }), n = tasks.before(x); return `In the queue [${x.id}]${d ? ` of ${d.name}. It starts once Krys is on there and free` : n ? `, after ${n} other${n === 1 ? '' : 's'}` : ', and it comes next'}. The user is told how it went.`;
+  const x = tasks.add(q, { said: words, ai: true, ...(d ? { dev: d.id, name: d.name } : {}) }), n = tasks.before(x); return `In the queue [${x.id}]${d ? ` of ${d.name}. It starts once Krys is on there and free` : n ? `, after ${n} other${n === 1 ? '' : 's'}` : ', and it comes next'}. The user is told how it went.`;
 }
-function taskTool(action, id) { if (action === 'list' || !id) return tasks.words(); return tasks.act(id, action === 'remove' ? 'drop' : 'again') ? (action === 'remove' ? 'Taken off the list.' : 'It is in the queue again.') : 'There is no such task, or it is being done right now.'; }
+function taskTool(action, id) { if (action === 'list' || !id) return tasks.words(); if (action === 'again' && !tasks.own(brain.mind.item(id) || {})) return 'Only the user can start that one again, with the button on the Tasks page. Tell them so.'; return tasks.act(id, action === 'remove' ? 'drop' : 'again') ? (action === 'remove' ? 'Taken off the list.' : 'It is in the queue again.') : 'There is no such task, or it is being done right now.'; }
 function openSelf() {
   receipts = new Receipts({ file: path.join(app.getPath('userData'), 'receipts'), safe: store.safe, ways: {
     ask: async v => { store.set('ask', v); store.d.trusted = 0; push(); return 'I ask you as before.'; }, volume: v => system_.volume({ level: v }), brightness: v => system_.brightness(v), clipboard: async v => { await clipboard.writeText(v); return ''; }, permit: async v => { v.forEach(k => permits.drop(k)); return ''; },
@@ -821,7 +822,7 @@ const calls = {
   dropItem(id) { brain.mind.drop(id); brain.changed(); return view(); },
   history(o) { return brain.old.page({ ...o, max: 30, before: Number(o?.before) || Infinity }); },
   task(id, what) { if (!tasks.act(id, what)) throw new Error('That task is being done right now, or it is gone.'); if (what !== 'drop') setTimeout(nextTask, 50); return view(); },
-  addTask(q, device) { const r = queue(String(q).trim(), String(device || '')); if (!r.startsWith('In the queue')) throw new Error(r); setTimeout(nextTask, 50); return view(); },
+  addTask(q, device) { q = String(q).trim(); const d = device && reach?.devices.find(d => d.name === device); if (!q) throw new Error('Say what to do.'); if (device && !d) throw new Error(`${device} isn’t there right now.`); tasks.add(q, d ? { dev: d.id, name: d.name } : {}); setTimeout(nextTask, 50); return view(); },
   stopTask() { stopAll(); return view(); },
   readNotes() { for (const n of unread()) brain.mind.change(n.id, { seen: Date.now() }); untold.length = 0; brain.changed(); mark(); return view(); },
   dropNote(id) { brain.mind.drop(id); brain.changed(); mark(); return view(); },

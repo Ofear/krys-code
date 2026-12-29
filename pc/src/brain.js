@@ -2,7 +2,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { Mind, SHARED } = require('./mind'), { Sync } = require('./sync'), { History } = require('./history');
 /** A name of its own for every file put aside: two within the same millisecond must not overwrite each other. */
-let asides = 0; const aside = p => `${p}.aside-${Date.now()}-${process.pid}-${++asides}`;
+let asides = 0; const putAside = p => `${p}.aside-${Date.now()}-${process.pid}-${++asides}`;
 /** The PC's copy of the mind: kept encrypted on disk, synced in the background when connected. */
 class Brain {
   constructor({ file, store, device, base, onChange = () => {} }) {
@@ -10,7 +10,7 @@ class Brain {
     this.mind = new Mind(); this.locked = 0; this.reopened = [];
     // A keychain that isn't open yet, for example right after signing in to the computer, must never cost the user their memory. What can't be read is put aside untouched, and joined in at the first start that can read it.
     const dir = path.dirname(file), base_ = path.basename(file); let all = []; try { all = fs.readdirSync(dir).filter(f => f === base_ || f.startsWith(base_ + '.aside-')); } catch { /* first run */ }
-    for (const f of all) { const p = path.join(dir, f); try { this.mind.merge(this.read(p)); if (f !== base_) this.reopened.push(p); } catch { this.locked++; if (f === base_) try { fs.renameSync(p, aside(p)); } catch { this.frozen = true; } } }
+    for (const f of all) { const p = path.join(dir, f); try { this.mind.merge(this.read(p)); if (f !== base_) this.reopened.push(p); } catch { this.locked++; if (f === base_) try { fs.renameSync(p, putAside(p)); } catch { this.frozen = true; } } }
     if (this.reopened.length) { this.save(); for (const p of this.reopened) fs.rmSync(p, { force: true }); }
     // this device's own settings count only where nothing newer is known
     for (const k of SHARED) if (this.mind.get(k) === undefined && store.d[k] !== undefined) this.mind.set(k, this.out(k), 1);
@@ -21,7 +21,7 @@ class Brain {
     this.dir = this.file + '-history'; this.old = new History(); this.seen = {};
     const back = []; let files = []; try { files = fs.readdirSync(this.dir); } catch { /* first run */ }
     for (const f of files) { const p = path.join(this.dir, f), aside = f.includes('.aside-');
-      try { const j = this.read(p); if (f === 'state') { this.seen = j.seen; this.pendingDirty = j.dirty; } else if (!f.startsWith('state')) this.old.add(j); if (aside) back.push(p); } catch { this.locked++; if (!aside) try { fs.renameSync(p, aside(p)); } catch { /* stays */ } } }
+      try { const j = this.read(p); if (f === 'state') { this.seen = j.seen; this.pendingDirty = j.dirty; } else if (!f.startsWith('state')) this.old.add(j); if (aside) back.push(p); } catch { this.locked++; if (!aside) try { fs.renameSync(p, putAside(p)); } catch { /* stays */ } } }
     const again = back.length > 0; this.old.dirty = new Set(again ? Object.keys(this.old.months) : this.pendingDirty || []); this.unsaved = new Set(); this.gather(); if (again) { this.saveHistory(true); for (const p of back) fs.rmSync(p, { force: true }); }
   }
   /** Everything in the shared conversation belongs to the history too, whichever device it came from. */
