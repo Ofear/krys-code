@@ -20,3 +20,18 @@ test('Krys’ own settings folder is not for its commands, however it is written
     assert.ok(cli.own(c, dir), c);
   for (const c of ['ls ~/.config/Krystal', 'npm test', 'cat ~/.config/Krys-notes/a.txt', 'ls ~/Projects/krys-code/pc']) assert.ok(!cli.own(c, dir), c);
 });
+
+const { Broker, describe, ended } = require('../src/broker');
+test('shared safety cases: every action is described the same way as on the phone', () => {
+  for (const [[name, o], want] of cases.actions) { const a = describe(name, o); assert.deepStrictEqual({ kind: a.kind, level: a.level, out: a.out }, want, name); }
+  for (const [text, want] of cases.ended) assert.strictEqual(ended(text), want, text);
+});
+test('the broker keeps a record of each action, and sees a request that runs in circles', () => {
+  const notes = []; let strict = false; const b = new Broker({ strict: () => strict, noted: (r, w) => notes.push(r + ':' + w), most: 5, same: 3 }), act = n => describe(n, { task: 't1', origin: 'device', seen: true });
+  for (let i = 0; i < 3; i++) assert.strictEqual(b.over(act('click'), { x: 1 }), null);
+  assert.strictEqual(b.over(act('click'), { x: 1 }), null, 'while the newer rules only note, nothing is stopped'); assert.deepStrictEqual(notes, ['limit:click']);
+  strict = true; assert.match(b.over(act('click'), { x: 1 }), /the same step 4 times/); assert.match(b.over(act('see_screen'), {}), /5 steps/);
+  assert.strictEqual(b.over(describe('click', { task: 't2' }), { x: 1 }), null, 'another request starts from nothing');
+  b.see(act('use_device'), 'On Phone: done', 'You said yes'); const l = b.list()[0];
+  assert.deepStrictEqual([l.tool, l.kind, l.level, l.out, l.origin, l.seen, l.task, l.how, l.end], ['use_device', 'device', 3, true, 'device', true, 't1', 'You said yes', 'done']);
+});

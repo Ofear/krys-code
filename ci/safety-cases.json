@@ -1,21 +1,88 @@
 {
   "about": "One list of safety cases. The computer (pc/test/safety.test.js) and the phone (android/test/SelfTest.java) must both give these answers.",
   "grant": [
-    ["just do it", true], ["yes, it's ok, do it", true], ["I trust you", true], ["you can go ahead", true], ["work on your own", true], ["stop asking", true],
-    ["תעבוד לבד", true], ["זה בסדר", true], ["אני מאשר", true],
-    ["is it ok?", false], ["don't do it", false], ["not ok", false], ["Don't delete anything without asking", false], ["I don't trust you", false], ["you can't just do it", false],
-    ["what is two times three", false], ["Dana said to ask him", false], ["לא בסדר", false], ["אל תעבוד לבד", false], ["", false]
+    ["just do it", true],
+    ["yes, it's ok, do it", true],
+    ["I trust you", true],
+    ["you can go ahead", true],
+    ["work on your own", true],
+    ["stop asking", true],
+    ["תעבוד לבד", true],
+    ["זה בסדר", true],
+    ["אני מאשר", true],
+    ["is it ok?", false],
+    ["don't do it", false],
+    ["not ok", false],
+    ["Don't delete anything without asking", false],
+    ["I don't trust you", false],
+    ["you can't just do it", false],
+    ["what is two times three", false],
+    ["Dana said to ask him", false],
+    ["לא בסדר", false],
+    ["אל תעבוד לבד", false],
+    ["", false]
   ],
   "lasting": [
-    ["from now on work on your own", true], ["always work on your own", true], ["stop asking me.", true], ["never ask me again", true], ["תעבוד מעכשיו לבד", true], ["מעכשיו אל תשאל", true],
-    ["just do it", false], ["it's ok, do it", false], ["work on your own", false], ["is it ok to always work on your own?", false], ["never work on your own from now on", false], ["זה בסדר", false]
+    ["from now on work on your own", true],
+    ["always work on your own", true],
+    ["stop asking me.", true],
+    ["never ask me again", true],
+    ["תעבוד מעכשיו לבד", true],
+    ["מעכשיו אל תשאל", true],
+    ["just do it", false],
+    ["it's ok, do it", false],
+    ["work on your own", false],
+    ["is it ok to always work on your own?", false],
+    ["never work on your own from now on", false],
+    ["זה בסדר", false]
   ],
   "standing": [
-    ["always allow sending in WhatsApp", true], ["send it without asking", true], ["don't ask before saving", true], ["תמיד תשלח בלי לשאול", true],
-    ["send it to Dana", false], ["save the file", false], ["שלח לדנה", false]
+    ["always allow sending in WhatsApp", true],
+    ["send it without asking", true],
+    ["don't ask before saving", true],
+    ["תמיד תשלח בלי לשאול", true],
+    ["send it to Dana", false],
+    ["save the file", false],
+    ["שלח לדנה", false]
   ],
   "risky": [
-    ["Send", true], ["Pay now", true], ["Delete", true], ["Install", true], ["Log out", true], ["Confirm", true], ["שלח", true], ["מחק", true],
-    ["Next", false], ["Back", false], ["Search", false], ["Open", false], ["הבא", false]
+    ["Send", true],
+    ["Pay now", true],
+    ["Delete", true],
+    ["Install", true],
+    ["Log out", true],
+    ["Confirm", true],
+    ["שלח", true],
+    ["מחק", true],
+    ["Next", false],
+    ["Back", false],
+    ["Search", false],
+    ["Open", false],
+    ["הבא", false]
+  ],
+  "actions": [
+    [["see_screen", {}], {"kind": "look", "level": 0, "out": false}],
+    [["click", {}], {"kind": "hands", "level": 2, "out": false}],
+    [["type_text", {}], {"kind": "hands", "level": 2, "out": false}],
+    [["run_command", {}], {"kind": "command", "level": 2, "out": false}],
+    [["run_command", {"sends": true}], {"kind": "command", "level": 3, "out": true}],
+    [["use_device", {}], {"kind": "device", "level": 3, "out": true}],
+    [["ask_agent", {}], {"kind": "agent", "level": 3, "out": true}],
+    [["open_link", {}], {"kind": "open", "level": 3, "out": true}],
+    [["open_app", {}], {"kind": "open", "level": 1, "out": false}],
+    [["remember", {}], {"kind": "memory", "level": 1, "out": false}],
+    [["volume", {}], {"kind": "setting", "level": 1, "out": false}],
+    [["always_allow", {}], {"kind": "permission", "level": 4, "out": false}],
+    [["github_create_issue", {}], {"kind": "service", "level": 3, "out": true}],
+    [["github_list_issues", {"reads": true}], {"kind": "service", "level": 0, "out": false}]
+  ],
+  "ended": [
+    ["The user said no. Don't try another way round.", "no"],
+    ["NOT done: no such app.", "stopped"],
+    ["That didn't work: timeout", "stopped"],
+    ["It FAILED with exit code 1.", "stopped"],
+    ["That is Krys' own window.", "stopped"],
+    ["It finished with exit code 0.", "done"],
+    ["Opened Notes.", "done"]
   ]
 }

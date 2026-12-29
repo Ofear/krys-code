@@ -75,6 +75,18 @@ final class PhoneTools implements ChatClient.Tools {
         return new Permits(new Permits.Store() { public String get() { return p.sp.getString("permits", ""); } public void set(String v) { p.sp.edit().putString("permits", v).apply(); } });
     }
     static Permits.Store text(final Context c, final String k) { final Prefs p = new Prefs(c); return new Permits.Store() { public String get() { return p.sp.getString(k, ""); } public void set(String v) { p.sp.edit().putString(k, v).apply(); } }; }
+    /** On whose word this request is done, and which request it is: for the record of what was done. */
+    String origin = "user", task = "";
+    private static Broker broker;
+    /** Where every action passes. Its record is kept encrypted, on this phone only. */
+    static synchronized Broker broker(final Context c) {
+        if (broker != null) return broker;
+        final Prefs p = new Prefs(c);
+        return broker = new Broker(new Permits.Store() { public String get() { return p.secret("record"); } public void set(String v) { try { p.setSecret("record", v); } catch (Exception e) { /* stays in memory */ } } }, new Broker.Rules() {
+            public boolean strict() { return "on".equals(p.sp.getString("rules", "watch")); }
+            public void noted(String rule, String what) { p.sp.edit().putString("watched", Permits.noted(p.sp.getString("watched", "[]"), rule, what, System.currentTimeMillis())).apply(); }
+        }, 300, 30);
+    }
     private static Receipts receipts;
     /** What was done on this phone, kept encrypted. */
     static synchronized Receipts receipts(final Context c) {
@@ -216,8 +228,12 @@ final class PhoneTools implements ChatClient.Tools {
         try {
             if (quiet) { boolean known = name.matches("recall|search_screen_memory|my_usage"); for (Links.Tool t : links().tools()) if (t.name.equals(name) && t.reads) known = true; if (!known) return say("Only looking is possible now."); return act(name, a); }
             how = "";
+            boolean reads = false; for (Links.Tool t : links().tools()) if (t.name.equals(name) || name.equals("use_tool") && t.name.equals(a.optString("name"))) reads = t.reads;
+            JSONObject action = Broker.describe(name, origin, sawScreen, task, reads, false); String round = broker(c).over(action, a);
+            if (round != null) { broker(c).see(action, round, ""); return say(round); }
             Object was = before(name);
             ChatClient.Result r = act(name, a);
+            broker(c).see(action, r.text, how);
             Brain.get(c).usage.tool(name, r.text.matches("(?s)(?:NOT done|That didn't work|Android refused|NOT shown|Not found\\.|It FAILED).*"));
             if (new Prefs(c).on("improve", true)) Slips.tool(Brain.get(c).mind, name, r.text, words);
             String did = told(name, a);

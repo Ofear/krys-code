@@ -37,5 +37,8 @@ let bad = 0; const ok = (b, n, x) => { console.log((b ? 'PASS ' : 'FAIL ') + n +
   await start('Press it somewhere else', [call('see_screen', {}), call('click', { x: 4, y: 4, what: 'the corner' }), told(/Screenshot|changed/)]); ok(await until(async () => /Done/.test(await cap()), 20000), `a click anywhere else still goes through, also while the settings are open${focused ? ' and have the keyboard' : ''}`, await cap());
   await start('Type into it', [call('see_screen', {}), call('type_text', { text: 'own', field: 'the box' }), told(focused ? /own window/ : /./)]); ok(await until(async () => /Done/.test(await cap()), 20000), 'typing while its settings have the keyboard is refused', await cap());
   await run(() => global.companion.windows().settings.close()); await sleep(400);
+  // every action passed the broker and left a line in the record
+  const rec = await run(() => global.companion.broker().list(200)), cmd = rec.find(r => r.tool === 'run_command' && r.end === 'done'), no = rec.find(r => r.tool === 'run_command' && r.end === 'stopped'), hands = rec.find(r => r.tool === 'click' && r.end === 'stopped');
+  ok(cmd && cmd.kind === 'command' && cmd.origin === 'user' && /^t\d+$/.test(cmd.task) && no && hands && hands.kind === 'hands' && hands.seen === true && new Set(rec.map(r => r.task)).size > 5, 'each action is in the record: its kind, on whose word, in which request, and how it ended', [rec.length, cmd, hands]);
   console.log(bad ? bad + ' FAILED' : 'ALL PASS'); await app.close(); ai.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('CRASH ' + e.stack.slice(0, 1500)); process.exit(1); });

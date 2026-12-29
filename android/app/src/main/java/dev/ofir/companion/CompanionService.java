@@ -1421,6 +1421,7 @@ public final class CompanionService extends Service implements RecognitionListen
         tools.own = far == null && !(alone && strict()) ? onOwn() : prefs.on("own", true); // a device's forwarded words must not grant autonomy; only this phone's own setting does
         tools.words = far == null ? q : far.said(); // never the task itself: the other device's AI wrote it
         if (far != null) tools.fromAfar();
+        tools.origin = far != null ? "device" : alone && item.optInt("ai") != 0 ? "queue" : alone && item.optString("said").isEmpty() ? "self" : "user"; tools.task = "t" + System.nanoTime();
         if (alone) { if (far == null) tools.words = item.optString("said"); if (item.optInt("ai") != 0) tools.fromAfar(); } // what the AI wrote is not the user speaking
         if (far == null && reach != null && prefs.actions()) { List<String> n = new ArrayList<>(); for (Reach.Device d : reach.devices) n.add(d.name); tools.devices = n.toArray(new String[0]); }
         final boolean search = provider.search && prefs.on("search", true);

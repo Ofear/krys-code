@@ -10,6 +10,19 @@ public class SelfTest { static int bad; static void ok(boolean b, String n) { Sy
     for (String name : new String[] { "grant", "lasting", "standing", "risky" }) { org.json.JSONArray l = cases.getJSONArray(name); StringBuilder off = new StringBuilder();
       for (int i = 0; i < l.length(); i++) { String t = l.getJSONArray(i).getString(0); boolean want = l.getJSONArray(i).getBoolean(1), got = name.equals("grant") ? Permits.grant(t) : name.equals("lasting") ? Permits.lasting(t) : name.equals("standing") ? Permits.standing(t) : Guard.risky(t); if (got != want) off.append(" [").append(t).append("]"); }
       ok(off.length() == 0, "shared safety cases: " + name + ", the same as on the computer" + off); }
+    org.json.JSONArray acts = cases.getJSONArray("actions"); StringBuilder offA = new StringBuilder();
+    for (int i = 0; i < acts.length(); i++) { org.json.JSONArray in = acts.getJSONArray(i).getJSONArray(0); org.json.JSONObject o = in.getJSONObject(1), want = acts.getJSONArray(i).getJSONObject(1), got = Broker.describe(in.getString(0), "user", false, "", o.optBoolean("reads"), o.optBoolean("sends"));
+      if (!got.getString("kind").equals(want.getString("kind")) || got.getInt("level") != want.getInt("level") || got.getBoolean("out") != want.getBoolean("out")) offA.append(" [").append(in.getString(0)).append("]"); }
+    ok(offA.length() == 0, "shared safety cases: every action is described the same way as on the computer" + offA);
+    org.json.JSONArray ends = cases.getJSONArray("ended"); StringBuilder offE = new StringBuilder(); for (int i = 0; i < ends.length(); i++) if (!Broker.ended(ends.getJSONArray(i).getString(0)).equals(ends.getJSONArray(i).getString(1))) offE.append(" [").append(ends.getJSONArray(i).getString(0)).append("]");
+    ok(offE.length() == 0, "shared safety cases: how an action ended" + offE);
+    final List<String> notes = new ArrayList<>(); final boolean[] strict = { false };
+    Broker b = new Broker(null, new Broker.Rules() { public boolean strict() { return strict[0]; } public void noted(String r, String w) { notes.add(r + ":" + w); } }, 5, 3);
+    org.json.JSONObject x1 = new org.json.JSONObject().put("x", 1); String round = null; for (int i = 0; i < 4; i++) round = b.over(Broker.describe("tap", "device", true, "t1", false, false), x1);
+    ok(round == null && notes.toString().equals("[limit:tap]"), "broker: while the newer rules only note, a request in circles is noted and not stopped");
+    strict[0] = true; ok(String.valueOf(b.over(Broker.describe("tap", "device", true, "t1", false, false), x1)).contains("the same step 4 times") && b.over(Broker.describe("tap", "user", false, "t2", false, false), x1) == null, "broker: once they count it is stopped, and another request starts from nothing");
+    b.see(Broker.describe("use_device", "device", true, "t1", false, false), "On PC: done", "You said yes"); org.json.JSONObject rec = b.last();
+    ok(rec.getString("kind").equals("device") && rec.getInt("level") == 3 && rec.getBoolean("out") && rec.getString("origin").equals("device") && rec.getBoolean("seen") && rec.getString("end").equals("done") && rec.getString("how").equals("You said yes"), "broker: each action leaves one line in the record");
     String n = Permits.noted("[]", "trust", "Open the editor", 1000L); n = Permits.noted(n, "lasting", null, 2000L);
     ok(new org.json.JSONArray(n).length() == 2 && Permits.notedLately(n, 3000L) == 2 && Permits.notedLately(n, 3000L + 8 * 86400000L) == 0, "newer rules: what they would have changed is noted, and counted for a week");
   }

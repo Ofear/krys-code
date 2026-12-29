@@ -1,5 +1,5 @@
 'use strict';
-const cli = require('./cli'), guard = require('./guard'), system = require('./system');
+const { describe } = require('./broker'), cli = require('./cli'), guard = require('./guard'), system = require('./system');
 const media = require('./media'), permit = require('./permit'), life = require('./life'), meet = require('./meet'), { sleep } = require('./deskdive');
 const s = d => ({ type: 'string', description: d }), i = d => ({ type: 'integer', description: d }), b = d => ({ type: 'boolean', description: d });
 const T = (name, description, properties = {}, required = []) => ({ name, description, parameters: { type: 'object', properties, required } });
@@ -57,8 +57,8 @@ function specs(hands, actions = true) {
 const AGREES = /\b(?:yes|yeah|yep|ok(?:ay)?|sure|use it|do it|go ahead|drop it|no|agreed)\b|כן|בסדר|אוקיי|תשתמש|לך על זה|מאשר|לא|תוותר/i;
 /** Runs the model's requests for one question. host: { confirm, status, hideForLook, letThrough, hide, timer, openLink, clipboard, copy } */
 class Tools {
-  constructor({ dive, host, home = '', ask = 'task', signal, question = '', actions = true, mcp = null, commands = 'off', agents = [], permits = null, words = question, devices = [], self = null, receipts = null, quiet = false, own = false, files = [], better = null }) {
-    Object.assign(this, { dive, host, home, ask, signal, question, commands, agents, permits, words, devices, self, receipts, quiet, own, files, better }); if (self && better) self.better = better;
+  constructor({ dive, host, home = '', broker = null, origin = 'user', task = '', ask = 'task', signal, question = '', actions = true, mcp = null, commands = 'off', agents = [], permits = null, words = question, devices = [], self = null, receipts = null, quiet = false, own = false, files = [], better = null }) {
+    Object.assign(this, { dive, host, home, broker, origin, task, ask, signal, question, commands, agents, permits, words, devices, self, receipts, quiet, own, files, better }); if (self && better) self.better = better;
     this.specs = specs(!!dive, actions); if (actions && permits && (dive || commands !== 'off')) this.specs.push(standing);
     if (actions && host.show) this.specs.push(T('show_user', 'Show the user a picture or a video next to you: from the web, from a file, or this screen. Use it whenever they ask to see something, such as a place, a person, a product or a clip. For the web, first search, then give an address you really found: a direct picture or video file, a YouTube link, or a page whose main picture fits. Never invent one. For a screenshot of another device, use use_device and ask it to show its screen.', { source: s('https address, full file path, or the word screen for a screenshot of this device'), title: s('A short caption') }, ['source']));
     if (files.length) this.specs.push(T('read_attachment', 'Read more of a file the user attached: search it with find, read on with from, or look at one page of a PDF as a picture with page. Give one of the three.', { file: s('Its name'), find: s('Words to look for'), from: i('The character to start at'), page: i('Page number, from 1') }, ['file']));
@@ -76,8 +76,9 @@ class Tools {
 
   async run(name, a) {
     try {
-      a ||= {}; const back = await this.before(name, a); if (HANDS.has(name)) this.shots ||= { before: this.dive?.view?.jpeg };
-      const r = await this.act(name, a), out = typeof r === 'string' ? { text: r } : r; this.better?.tool(name, out.text, this.words); this.host.used?.(name, /^(?:NOT done|That didn't work|It FAILED|NOT shown|Not found\.)/.test(out.text)); if (out.jpeg && this.shots) this.shots.after = out.jpeg;
+      a ||= {}; const action = this.broker && describe(name, { origin: this.origin, seen: this.sawScreen, task: this.task, reads: this.extra?.find(x => x.name === (name === 'use_tool' ? a.name : name))?.tool.annotations?.readOnlyHint === true, sends: name === 'run_command' && /send data out/.test(cli.warning(String(a.command || ''))) }), round = action && this.broker.over(action, a); if (round) { this.broker.see(action, round); return { text: round }; }
+      const back = await this.before(name, a); if (HANDS.has(name)) this.shots ||= { before: this.dive?.view?.jpeg };
+      const r = await this.act(name, a), out = typeof r === 'string' ? { text: r } : r; if (action) this.broker.see(action, out.text, this.how); this.better?.tool(name, out.text, this.words); this.host.used?.(name, /^(?:NOT done|That didn't work|It FAILED|NOT shown|Not found\.)/.test(out.text)); if (out.jpeg && this.shots) this.shots.after = out.jpeg;
       if (this.receipts && !/^(NOT done|The user said no|The user has to|That (didn't|kind|is|can't)|There (is|was) no|Say |Look before|It FAILED|YOU CANNOT|Passwords|No )/i.test(out.text)) { const w = this.told(name, a); if (w) this.did.push(w); if (w) this.host.stepped?.(name, w); if (w) this.receipts.add(w, { back: typeof back === 'function' ? back(out) : back, asked: this.how || '', q: this.words, run: HANDS.has(name) ? this.id : '' }); } this.how = '';
       return out;
     }
