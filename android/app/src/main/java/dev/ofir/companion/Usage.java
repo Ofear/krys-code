@@ -35,7 +35,7 @@ final class Usage {
         List<String> o = new ArrayList<>();
         for (int i = 0; i < l.length(); i++) { JSONObject x = l.optJSONObject(i); if (x == null) continue;
             o.add(x.has("tool") ? x.optString("tool") + " " + String.format(Locale.US, "%.1f", x.optLong("ms") / 1000.0) + " s"
-                : "the AI " + String.format(Locale.US, "%.1f", x.optLong("ai") / 1000.0) + " s" + (x.optLong("in") > 0 ? " (" + x.optLong("in") + " tokens in, " + x.optLong("cached") + " reused, " + x.optLong("out") + " out" + (x.optLong("think") > 0 ? ", " + x.optLong("think") + " of them thinking" : "") + ")" : "")); }
+                : "the AI " + String.format(Locale.US, "%.1f", x.optLong("ai") / 1000.0) + " s" + (x.optLong("in") > 0 ? " (" + x.optLong("in") + " tokens in, " + x.optLong("cached") + " reused, " + x.optLong("out") + " out" + (x.optLong("think") > 0 ? ", " + x.optLong("think") + " of them thinking" : "") + ")" : "") + (x.optInt("web") > 0 ? ", with " + x.optInt("web") + " web search" + (x.optInt("web") == 1 ? "" : "es") + " inside" : "")); }
         return String.join("; ", o);
     }
     /** n: requests, input, cached, output, thinking, start, top, tools. parts: how the first package was made up, in characters. */

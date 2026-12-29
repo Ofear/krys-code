@@ -89,13 +89,13 @@ public final class ChatClient {
         try { step(new JSONObject().put("in", in).put("cached", read + (c == null ? 0 : c.optLong("cached_tokens"))).put("out", u.optLong("output_tokens", u.optLong("completion_tokens"))).put("think", o == null ? 0 : o.optLong("reasoning_tokens")), "ai", took); } catch (JSONException e) { /* never */ }
     }
     /** Where the time of this answer went, one line for each request to the AI and each tool: the numbers only, never what was said. */
-    private JSONArray steps = new JSONArray(); private long sentAt;
-    private void step(JSONObject s, String key, long ms) { try { if (steps.length() < 80) steps.put(s.put(key, ms)); } catch (JSONException e) { /* never */ } }
+    private JSONArray steps = new JSONArray(); private long sentAt; private int webs;
+    private void step(JSONObject s, String key, long ms) { try { if (key.equals("ai") && webs > 0) { s.put("web", webs); webs = 0; } if (steps.length() < 80) steps.put(s.put(key, ms)); } catch (JSONException e) { /* never */ } }
 
     public String ask(String key, String model, String system, boolean search, String question, Tools t, final Listener l)
             throws IOException, JSONException {
-        final long began = System.nanoTime(); final long[] first = {0}; Arrays.fill(used, 0); steps = new JSONArray(); sentAt = 0; boolean ok = false; int sent = 0; synchronized (history) { for (JSONObject m : history) sent += m.toString().length(); }
-        try { String r = ask_(key, model, system, search, question, t, new Listener() { public void onText(String d) { if (first[0] == 0) first[0] = (System.nanoTime() - began) / 1000000; l.onText(d); } public void onSearch() { l.onSearch(); } }); ok = true; return r; }
+        final long began = System.nanoTime(); final long[] first = {0}; Arrays.fill(used, 0); steps = new JSONArray(); sentAt = 0; webs = 0; boolean ok = false; int sent = 0; synchronized (history) { for (JSONObject m : history) sent += m.toString().length(); }
+        try { String r = ask_(key, model, system, search, question, t, new Listener() { public void onText(String d) { if (first[0] == 0) first[0] = (System.nanoTime() - began) / 1000000; l.onText(d); } public void onSearch() { webs++; l.onSearch(); } }); ok = true; return r; }
         finally { Meter m = meter; if (m != null && (used[0] > 0 || !ok && !cancelled)) try { m.add(what, provider.id, model, used.clone(), (System.nanoTime() - began) / 1000000, first[0], !ok, images.size(), new JSONObject().put("instructions", Math.max(0, system.length() - known)).put("memory", known).put("abilities", t == null ? 0 : t.specs().toString().length()).put("conversation", sent).put("question", question.length() + extra.length() + images.size() * 4000).put("steps", steps)); } catch (RuntimeException e) { /* counting must never break an answer */ } }
     }
     private String ask_(String key, String model, String system, boolean search, String question, Tools t, Listener l)

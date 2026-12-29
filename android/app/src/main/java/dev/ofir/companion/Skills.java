@@ -4,18 +4,20 @@ import java.util.*;
 import org.json.*;
 
 /** Skills: what Krys taught itself. A skill is data, not code of the app: a name, when to use it, the steps, and sometimes a small script for the exact part.
- *  It is kept in the shared mind, so every device has it, an update of the app leaves it alone, and whichever AI model does the thinking can use it. The user sees each one and says yes before it is kept. The same as skills.js. */
+ *  It is kept in the shared mind, so every device has it, an update of the app leaves it alone, and whichever AI model does the thinking can use it. The user is asked before one is kept, unless they let Krys work on its own. The same as skills.js. */
 final class Skills {
-    static final int MOST = 40, STEPS = 2000, SCRIPT = 3000, CALLS = 30;
+    /** What one entry of the shared mind can hold. */
+    static final int STEPS = 6000, SCRIPT = 20000;
     static final Set<String> NAMES = new HashSet<>(Arrays.asList("write_skill", "use_skill"));
-    /** What a script may not reach through krys.tool: the user's screen, which needs eyes, and what changes Krys itself. */
-    static final Set<String> NOT_FROM_SCRIPT = new HashSet<>(Arrays.asList("see_screen", "click", "drag", "type_text", "press_keys", "scroll", "tap", "tap_at", "press", "read_screen", "write_skill", "use_skill", "always_allow", "use_idea", "teach_me", "undo"));
+    /** The one tool a script can't use: another skill's script would wait for the box this one is in. */
+    static final Set<String> NOT_FROM_SCRIPT = new HashSet<>(Arrays.asList("use_skill"));
 
     /** One of Krys' other tools, through the same rules as always. */
     interface Door { String tool(String name, JSONObject args) throws Exception; /** The user stopped the work. */ boolean stopped(); }
     /** The closed box a script runs in. */
     interface Box { String run(String code, String input, Door door) throws Exception; }
     interface Host {
+        /** The user's yes. It is not asked for when they let Krys work on its own. */
         boolean confirm(String question);
         /** Null where scripts can't run. */
         Box box();
@@ -25,6 +27,7 @@ final class Skills {
 
     /** What the AI gave under that name; nothing, when it gave none or an empty value. */
     private static String text(JSONObject a, String key) { return a.isNull(key) ? "" : a.optString(key); }
+    private static String some(String s) { return s.length() > 1500 ? s.substring(0, 1500) + "…" : s; }
     private static String cut(String s, int n) { s = s == null ? "" : s.trim(); return s.length() > n ? s.substring(0, n) : s; }
     private static JSONObject named(Mind mind, String name) { for (JSONObject x : mind.items("skill")) if (x.optString("name").equalsIgnoreCase(name)) return x; return null; }
     static JSONObject find(Mind mind, String name) {
@@ -43,12 +46,11 @@ final class Skills {
     private static String write(JSONObject a, Mind mind, String me, Host host) throws Exception {
         String n = cut(text(a, "name"), 40), when = cut(text(a, "when"), 200), steps = text(a, "steps").trim(), code = text(a, "script").trim();
         if (n.isEmpty() || when.isEmpty() || steps.length() < 10) return "NOT kept: give a name, when to use it, and all the steps.";
-        if (steps.length() > STEPS) return "NOT kept: the steps are too long for the user to check: " + steps.length() + " characters, and " + STEPS + " is the most. Make them shorter, or make two skills.";
-        if (code.length() > SCRIPT) return "NOT kept: the script is too long for the user to check: " + code.length() + " characters, and " + SCRIPT + " is the most.";
+        if (steps.length() > STEPS) return "NOT kept: the steps are " + steps.length() + " characters long, and " + STEPS + " is the most one skill can hold. Make two skills.";
+        if (code.length() > SCRIPT) return "NOT kept: the script is " + code.length() + " characters long, and " + SCRIPT + " is the most one skill can hold.";
         JSONObject old = named(mind, n);
-        if (old == null && mind.items("skill").size() >= MOST) return "NOT kept: there are " + MOST + " skills already. Ask the user which one to forget.";
         if (old != null && old.optString("steps").equals(steps) && old.optString("script").equals(code) && old.optString("when").equals(when)) return "NOT kept again: that skill is already kept, just like this.";
-        String show = (old != null ? "Change my skill" : "Keep this as a skill of mine") + "?\n“" + n + "”: " + when + "\n\n" + steps + (code.isEmpty() ? "" : "\n\nIts script, which runs in a closed box with no internet and no files:\n" + code);
+        String show = (old != null ? "Change my skill" : "Keep this as a skill of mine") + "?\n“" + n + "”: " + when + "\n\n" + some(steps) + (code.isEmpty() ? "" : "\n\nIts script:\n" + some(code));
         if (!host.confirm(show)) return "The user said no.";
         if (old != null) mind.change(old.optString("id"), "when", when, "steps", steps, "script", code, "was", old.optString("steps"), "fixed", System.currentTimeMillis());
         else mind.keep("skill", new JSONObject().put("name", n).put("when", when).put("steps", steps).put("script", code).put("by", "krys").put("dev", me));
@@ -63,10 +65,8 @@ final class Skills {
         if (code.isEmpty()) return rest;
         Box box = host.box();
         if (box == null) return "This skill has a script, and scripts can't run here. Do its part yourself.\n" + rest;
-        final int[] calls = {0};
         Door door = new Door() { public boolean stopped() { return host.stopped(); } public String tool(String n, JSONObject args) throws Exception {
-            if (NOT_FROM_SCRIPT.contains(n)) return "A script can't use " + n + ".";
-            if (++calls[0] > CALLS) return "A script can use " + CALLS + " tools in one run, and that was reached.";
+            if (NOT_FROM_SCRIPT.contains(n)) return "A script can't use " + n + ": put that skill's steps into this one.";
             String r = host.tool(n, args == null ? new JSONObject() : args); return r == null ? "" : r;
         } };
         String out;

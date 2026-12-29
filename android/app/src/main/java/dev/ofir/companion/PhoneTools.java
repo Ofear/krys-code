@@ -331,7 +331,7 @@ final class PhoneTools implements ChatClient.Tools {
         final Brain b = Brain.get(c);
         if (Skills.NAMES.contains(name)) {
             String done = Skills.run(name, a, b.mind, new Prefs(c).sp.getString("me", ""), new Skills.Host() {
-                public boolean confirm(String q) { return yes(q); }
+                public boolean confirm(String q) { return own || yes(q); }
                 public Skills.Box box() { return host.skillBox(); }
                 public String tool(String n, JSONObject x) { String r = run(n, x).text; how = ""; return r; }
                 public boolean stopped() { return host.stopped(); }

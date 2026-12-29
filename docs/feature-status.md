@@ -203,6 +203,27 @@ What the numbers say:
 - Send the web search tool only when a search is needed: every step gets 0.4 seconds faster and one quarter cheaper; a question that needs the web gets one step longer.
 - Reading the screen as text instead of pictures, as in `browser-use/jev-ultrafast`. That project works only inside Chrome.
 
+### Memory use (2026-12-29)
+
+**The released Krys 4.11.0 on this computer, after 4.3 hours of running:**
+
+| Part | Memory |
+|---|---|
+| Main part | 196 MB (its highest point so far: 412 MB) |
+| Graphics | 34 MB |
+| The crystal's window | 16 MB |
+| Network, sound and small helpers | 38 MB |
+| **All together** | **about 284 MB** |
+
+**Does it grow with use?** A test let the app of this branch answer 120 questions, with a tool step in every second one.
+
+- The app's own objects: 9.5 MB after 20 questions, 9.9 MB after 120. So no leak shows.
+- The whole app went from 570 MB to 328 MB in that run. The system took memory back, because the phone emulator ran beside it. This number says little.
+
+**The phone app on the emulator, after a full test run:** 121 MB (Java 13 MB, native 24 MB, code 15 MB, the rest shared).
+
+**Not checked:** your real phone, Mac and Windows, and what made the 412 MB high point.
+
 ### Can the code be made safe for the AI to edit?
 
 Yes, in three parts:
