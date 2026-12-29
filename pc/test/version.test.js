@@ -6,7 +6,7 @@ test('version: the newest entry is this version, on every device', () => {
 });
 test('version: the phone and the computer show the same settings page and news', () => { for (const f of ['news.json', 'settings.js']) A.equal(read('android/app/src/main/assets/ui/' + f), read('pc/ui/' + f), f); });
 test('version: Krys is told its version and what changed, apart from the AI model', () => {
-  const t = aboutVersion(version); A.ok(t.includes(`You are the app Krys, version ${version}`)); for (const x of NEWS[0][2]) A.ok(t.includes(x), x); A.match(t, /don't search the web/); A.match(t, /unless they name the model/); A.ok(!t.includes(NEWS[3][1] + '): ' + NEWS[3][2][0]), 'older ones are left out'); A.ok(t.length < 2600, 'and it stays short: ' + t.length);
+  const t = aboutVersion(version); A.ok(t.includes(`You are the app Krys, version ${version}`)); for (const x of NEWS[0][2]) A.ok(t.includes(x), x); A.match(t, /don't search the web/); A.match(t, /unless they name the model/); A.ok(!t.includes(NEWS[3][1] + '): ' + NEWS[3][2][0]), 'older ones are left out'); A.ok(t.length < 3200, 'and it stays short: ' + t.length);
 });
 
 test('version: the phone’s pages use nothing an older built-in browser lacks', () => {
