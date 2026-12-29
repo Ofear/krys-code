@@ -28,9 +28,10 @@ class Workroom {
   /** Waits until the page has loaded, but no longer than ms; what is still loading then is stopped. */
   async settle(ms = 12000) { const c = this.w.webContents, t = Date.now(); await sleep(250); while (this.open_ && c.isLoading() && Date.now() - t < ms) await sleep(150); if (this.open_ && c.isLoading()) c.stop(); await sleep(300); }
   async go(url) {
-    const w = this.win(), was = w.webContents.getURL(); let failed = ''; w.loadURL(url).catch(e => { if (!/ERR_ABORTED/.test(e.message)) failed = e.message.replace(/\s*\(.*$/, '').slice(0, 80); });
-    await this.settle(15000); if (!this.open_) return 'NOT done: the page closed.'; const now = w.webContents.getURL();
-    if (failed || !now || now === was && now.split('#')[0] !== url.split('#')[0]) return `NOT done: the page did not open${failed ? ` (${failed})` : ''}.`; return this.look();
+    const w = this.win(), c = w.webContents; let failed = '', arrived = false; const came = () => { arrived = true; }, fell = (e, code, text, at, main) => { if (main && code !== -3) failed = String(text).slice(0, 80); };
+    c.on('did-navigate', came); c.on('did-navigate-in-page', came); c.on('did-fail-load', fell); w.loadURL(url).catch(() => {});
+    try { await this.settle(15000); } finally { if (this.open_) { c.off('did-navigate', came); c.off('did-navigate-in-page', came); c.off('did-fail-load', fell); } }
+    if (!this.open_) return 'NOT done: the page closed.'; if (failed || !arrived) return `NOT done: the page did not open${failed ? ` (${failed})` : ''}.`; return this.look();
   }
   /** n: the number of a link, button or field from the last look. text: what to type into a field; enter: press Enter after it. */
   async use(n, text, enter) {
