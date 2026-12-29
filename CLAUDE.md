@@ -16,3 +16,5 @@ It is meant to be the next steps of agents such as OpenClaw: several years of ev
 4. **It grows by itself.** Skills as data, learning from mistakes, the same abilities on every device, and no dependence on one AI model.
 5. **Say every limit out loud.** When a change holds a limit, list it in the report. `docs/limits-added.md` is the full list so far.
 6. **Before you finish, ask:** does this change bring Krys closer to the goal, or does it make Krys smaller?
+7. **Check yourself at the end of every piece of work.** Run `ci/new-limits.sh`. It shows each new line that looks like a cap, a block, a wait or a question. Go through every line: did the owner ask for it, or does the feature break without it? Remove the rest. Texts written for Krys' AI count too: do not hand it lists of when to ask or what not to do. Show the owner the result of this check.
+8. **Krys decides for itself.** Krys has a brain. Where the owner let it work on its own, no rule in the code asks the user: Krys judges by itself when a question is needed.

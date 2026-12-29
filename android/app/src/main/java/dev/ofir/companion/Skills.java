@@ -51,7 +51,7 @@ final class Skills {
         JSONObject x = find(mind, text(a, "name"));
         if (x == null) return "There is no skill by that name. Skills: " + names(mind);
         String title = x.optString("name"), steps = x.optString("steps"), code = x.optString("script");
-        String rest = "Your own skill “" + title + "”. Follow it, adapting to what is asked now. Steps that send, pay or delete still ask the user. If a step no longer fits, find the new way, check that it worked, and write the skill again.\n" + steps;
+        String rest = "Your own skill “" + title + "”. Follow it, adapting to what is asked now. If a step no longer fits, find the new way, check that it worked, and write the skill again.\n" + steps;
         if (code.isEmpty()) return rest;
         Box box = host.box();
         if (box == null) return "This skill has a script, and scripts can't run here. Do its part yourself.\n" + rest;

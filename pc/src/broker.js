@@ -3,7 +3,7 @@
  *  It keeps a record of every one, and counts them, so a request that runs in circles is seen. The rules that decide are still where they were; this is where they meet. The same as Broker.java. */
 const fs = require('node:fs');
 const KINDS = {
-  look: 'recall my_usage search_screen_memory show_screen_memory see_screen read_screen find_tools read_attachment read_clipboard what_i_did my_tasks phone_status held_notifications scroll find_time use_routine use_skill ask_future_me brief_me',
+  look: 'recall my_usage search_screen_memory show_screen_memory see_screen read_screen find_tools read_attachment read_clipboard what_i_did my_tasks phone_status held_notifications scroll find_time use_routine use_skill ask_user ask_future_me brief_me',
   hands: 'click drag type_text press_keys tap tap_at press',
   command: 'run_command', service: 'use_tool', device: 'use_device', agent: 'ask_agent',
   memory: 'remember forget forget_screens teach_me queue_task note_promise note_decision note_aim note_slip watch_for do_tonight done_with change_routine write_skill start_goal answer_goal use_idea decision_outcome answer_hint',

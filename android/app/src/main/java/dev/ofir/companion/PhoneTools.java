@@ -111,13 +111,14 @@ final class PhoneTools implements ChatClient.Tools {
     }
     static Keeper.Judge judge(Context c) { return new Keeper.Judge(text(c, "judged")); }
 
-    private boolean yes(String q) { return host.confirm(q, "") > 0; }
+    /** The user's yes. When Krys works on its own, no rule of the app asks: Krys itself decides when a question is needed, and puts it with ask_user. */
+    private boolean yes(String q) { if (own) { host.leaned(); how = "On its own"; return true; } return host.confirm(q, "") > 0; }
     /** Asks, unless the user has said this kind of thing may always be done and it is what they just asked for. */
     private String how = "";
     final List<String> did = new ArrayList<>();
     private boolean may(String q, Permits.Scope s) { return may(q, s, false); }
     private boolean may(final String q, Permits.Scope s, boolean calm) {
-        if (calm && own) { host.leaned(); how = "On its own"; return true; }
+        if (own) { host.leaned(); how = "On its own"; return true; }
         if (!standing) s = null;
         if (s != null && permits.ok(s, words)) { host.status("Going ahead: you always allow " + s.label + "."); how = "You always allow this"; return true; }
         final Permits.Scope sc = s;
@@ -138,7 +139,7 @@ final class PhoneTools implements ChatClient.Tools {
     static boolean pictures() { return Build.VERSION.SDK_INT >= 30; }
     public JSONArray specs() throws JSONException {
         if (quiet) { JSONArray a = new JSONArray(), all = ToolSpecs.build(false, false, false); if (hasSeen()) ToolSpecs.screens(all); for (int i = 0; i < all.length(); i++) if (all.getJSONObject(i).optString("name").matches("recall|search_screen_memory|my_usage|use_skill|write_skill")) a.put(all.get(i)); for (Links.Tool t : links().tools()) if (t.reads && !t.server.ask.equals("always") && a.length() < 60) a.put(new JSONObject().put("name", t.name).put("description", first(t.about, 900)).put("parameters", t.schema)); return a; }
-        JSONArray a = ToolSpecs.build(actions, ScreenService.live != null, pictures()); if (hasSeen()) ToolSpecs.screens(a); if (actions) { ToolSpecs.links(a, links()); ToolSpecs.own(a, ScreenService.live != null && standing, devices); if (standing) ToolSpecs.self(a, ScreenService.live != null, Notices.on(c)); } if (!files.isEmpty()) Files.spec(a); return a; }
+        JSONArray a = ToolSpecs.build(actions, ScreenService.live != null, pictures()); if (actions) ToolSpecs.ask(a); if (hasSeen()) ToolSpecs.screens(a); if (actions) { ToolSpecs.links(a, links()); ToolSpecs.own(a, ScreenService.live != null && standing, devices); if (standing) ToolSpecs.self(a, ScreenService.live != null, Notices.on(c)); } if (!files.isEmpty()) Files.spec(a); return a; }
 
     private static Links links;
     static synchronized Links links(Context c) {
@@ -241,7 +242,7 @@ final class PhoneTools implements ChatClient.Tools {
             if (round != null) { broker(c).see(action, round, ""); return say(round); }
             String kept = broker(c).leaves(action, a); if (kept != null) { broker(c).see(action, kept, ""); return say(kept); }
             if (!quiet && Broker.wantsSecond(action, broker(c).strict())) { String step = told(name, a).isEmpty() ? name + " " + first(a.toString(), 300) : told(name, a);
-                if (!host.second(words, step)) { broker(c).noted("second", name); if (!yes("This step does not seem to belong to what you asked. Do it anyway?\n" + first(step, 300))) { broker(c).see(action, "The user said no.", ""); return say("The user said no. Don't try another way round."); } } }
+                if (!host.second(words, step)) { broker(c).noted("second", name); if (!(host.confirm("This step does not seem to belong to what you asked. Do it anyway?\n" + first(step, 300), "") > 0)) { broker(c).see(action, "The user said no.", ""); return say("The user said no. Don't try another way round."); } } }
             if (quiet) {
                 boolean known = name.matches("recall|search_screen_memory|my_usage|use_skill|write_skill"); for (Links.Tool t : links().tools()) if (t.name.equals(name) && t.reads) known = true;
                 ChatClient.Result q = known ? act(name, a) : say("Only looking is possible now."); broker(c).see(action, q.text, ""); String covered = broker(c).shown(action, q.text); return covered.equals(q.text) ? q : new ChatClient.Result(covered, q.jpeg);
@@ -329,6 +330,7 @@ final class PhoneTools implements ChatClient.Tools {
     /** The second self's own tools; null when the name is none of theirs. */
     private ChatClient.Result self(String name, JSONObject a) throws Exception {
         final Brain b = Brain.get(c);
+        if (name.equals("ask_user")) { String q = a.optString("question").trim(); if (q.isEmpty()) return say("Say what to ask."); return say(host.confirm(q, "") > 0 ? "The user said yes." : "The user said no, or did not answer. Don't do it, and don't try another way round."); }
         if (Skills.NAMES.contains(name)) {
             String done = Skills.run(name, a, b.mind, new Prefs(c).sp.getString("me", ""), new Skills.Host() {
                 public Skills.Box box() { return host.skillBox(); }
@@ -432,9 +434,9 @@ final class PhoneTools implements ChatClient.Tools {
         if (name.equals("always_allow") && a.optString("action").equals("everything")) {
             if (!Permits.standing(words) && !Permits.grant(words)) return say("The user has to say that in their own words, such as \"work on your own from now on\".");
             own = true;
-            if (host.lastingInSettings()) return say("You work on your own for this request. A lasting change is the user's to make, under Abilities; the settings are open for them.");
+            if (host.lastingInSettings()) return say("You work on your own for this request. Nothing asks the user for you from now on: you judge by yourself when a question is needed, and put it with ask_user. A lasting change is the user's to make, under Abilities; the settings are open for them.");
             host.onOwn();
-            return say("From now on you work on your own here and ask only before paying, deleting, installing, passwords, and messages they did not ask for. It is under Abilities.");
+            return say("From now on you work on your own here. Nothing asks the user for you from now on: you judge by yourself when a question is needed, and put it with ask_user. It is under Abilities.");
         }
         if (name.equals("use_device")) {
             String d = a.optString("device"), t = a.optString("task").trim();

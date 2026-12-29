@@ -10,6 +10,8 @@ public final class ToolSpecs {
         return o;
     }
 
+    /** A question that is Krys' own to put. */
+    static void ask(JSONArray a) throws JSONException { add(a, "ask_user", "Ask the user a yes-or-no question and wait for the answer. When to ask is your own judgment.", "question", "question", p("string", "The question, complete, in the user's language")); }
     private static void add(JSONArray a, String name, String about, String required, Object... props) throws JSONException {
         JSONObject ps = new JSONObject();
         for (int i = 0; i < props.length; i += 2) ps.put((String) props[i], props[i + 1]);

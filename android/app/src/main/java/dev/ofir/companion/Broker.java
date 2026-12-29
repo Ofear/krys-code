@@ -11,7 +11,7 @@ public final class Broker {
     private static final Map<String, Integer> LEVEL = new HashMap<>();
     private static void kind(String kind, int level, String names) { LEVEL.put(kind, level); for (String n : names.split(" ")) KIND.put(n, kind); }
     static {
-        kind("look", 0, "recall my_usage search_screen_memory show_screen_memory see_screen read_screen find_tools read_attachment read_clipboard what_i_did my_tasks phone_status held_notifications scroll find_time use_routine use_skill ask_future_me brief_me");
+        kind("look", 0, "recall my_usage search_screen_memory show_screen_memory see_screen read_screen find_tools read_attachment read_clipboard what_i_did my_tasks phone_status held_notifications scroll find_time use_routine use_skill ask_user ask_future_me brief_me");
         kind("hands", 2, "click drag type_text press_keys tap tap_at press");
         kind("command", 2, "run_command"); kind("service", 2, "use_tool"); kind("device", 3, "use_device"); kind("agent", 3, "ask_agent");
         kind("memory", 1, "remember forget forget_screens teach_me queue_task note_promise note_decision note_aim note_slip watch_for do_tonight done_with change_routine write_skill start_goal answer_goal use_idea decision_outcome answer_hint");

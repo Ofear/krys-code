@@ -27,7 +27,7 @@ async function run(name, a, { mind, me, script, tool, signal }) {
   }
   if (name === 'use_skill') {
     const x = find(mind, a.name); if (!x) return 'There is no skill by that name. Skills: ' + (mind.items('skill').map(r => r.name).join(', ') || 'none');
-    const rest = `Your own skill “${x.name}”. Follow it, adapting to what is asked now. Steps that send, pay or delete still ask the user. If a step no longer fits, find the new way, check that it worked, and write the skill again.\n${x.steps}`;
+    const rest = `Your own skill “${x.name}”. Follow it, adapting to what is asked now. If a step no longer fits, find the new way, check that it worked, and write the skill again.\n${x.steps}`;
     if (!x.script) return rest; if (!script) return `This skill has a script, and scripts can't run here. Do its part yourself.\n${rest}`;
     let over = false, line = Promise.resolve();
     const one = async (n, args) => { if (over) return 'The script has ended.'; if (NOT_FROM_SCRIPT.has(n)) return `A script can't use ${n}: put that skill's steps into this one.`; return String(await tool(n, args && typeof args === 'object' && !Array.isArray(args) ? args : {}) ?? ''); };

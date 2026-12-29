@@ -4,7 +4,7 @@
 const ROOM = 280, STEP = 5000, cut = s => String(s || '').trim();
 const ORDER = ['working', 'waiting', 'queued', 'stopped', 'failed', 'done'];
 /** Looking something up is not yet a task. */
-const LOOKS = new Set(['recall', 'my_usage', 'search_screen_memory', 'show_screen_memory', 'see_screen', 'read_screen', 'find_tools', 'read_attachment', 'read_clipboard', 'what_i_did', 'my_tasks', 'brief_me', 'phone_status', 'use_routine', 'use_skill', 'write_skill', 'ask_future_me', 'media', 'volume', 'brightness', 'flashlight', 'remember', 'forget', 'copy_text', 'show_user', 'queue_task',
+const LOOKS = new Set(['recall', 'my_usage', 'search_screen_memory', 'show_screen_memory', 'see_screen', 'read_screen', 'find_tools', 'read_attachment', 'read_clipboard', 'what_i_did', 'my_tasks', 'brief_me', 'phone_status', 'use_routine', 'use_skill', 'write_skill', 'ask_user', 'ask_future_me', 'media', 'volume', 'brightness', 'flashlight', 'remember', 'forget', 'copy_text', 'show_user', 'queue_task',
   'open_app', 'open_link', 'set_timer', 'set_alarm', 'calendar_event', 'hide_crystal', 'always_allow', 'undo', 'teach_me', 'find_time', 'note_promise', 'note_decision', 'decision_outcome', 'watch_for', 'do_tonight', 'done_with', 'change_routine', 'note_slip', 'use_idea', 'start_goal', 'answer_goal', 'note_aim', 'answer_hint', 'hold_notifications']);
 
 class Tasks {

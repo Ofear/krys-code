@@ -168,6 +168,10 @@ Numbers are as the code is now, after today's removal.
 
 The 42 rows that came from me (From = Wishes or Skills) were removed, except the ones that a feature needs to work. `limits-mine.md` says what happened to each row. The tables above show the code as it was before that removal.
 
+## Krys decides for itself when to ask (2026-12-29, evening)
+
+In "Only what matters", and after you say "just do it", no rule in the code asks you any more. This also switches off the questions in rows 18, 19, 38 (phone and computer ask only if "Newer safety rules" is on), 42 and 43 for that mode. Krys has a tool to put a question to you, and it uses it by its own judgment. The other three levels of "Ask me first" ask as before.
+
 ## What I removed first, after you said "do not add safety that you were not asked for"
 
 These were in the skills work of today. They are gone now:

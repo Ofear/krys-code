@@ -56,7 +56,7 @@ public final class Permits {
     private static final Pattern LASTING = Pattern.compile("(?iu)\\b" + ALONE + ",? (?:from now on|always)\\b|\\bfrom now on,? (?:please )?(?:just )?" + ALONE + "\\b|\\balways " + ALONE + "\\b|(?:\\bnever ask(?: me)?(?: again| any ?more)?|\\bstop asking(?: me)?|\\b(?:don'?t|do not) ask(?: me)? (?:again|any ?more))\\s*(?:$|[.!,;])"
             + "|תעבו?ד[יו]? (?:מעכשיו|תמיד|מהיום)(?: והלאה)? (?:בעצמך|לבד)|תעבו?ד[יו]? (?:בעצמך|לבד) (?:מעכשיו|תמיד|מהיום)|(?:מעכשיו|מהיום|תמיד)(?: והלאה)?,? תעבו?ד[יו]? (?:בעצמך|לבד)|(?:אל תשאלי?(?: אותי)?(?: יותר| שוב)|תפסיקי? לשאול(?: אותי)?(?: יותר)?)\\s*(?:$|[.!,;])|(?:מעכשיו|מהיום),? אל תשאלי?|תעש[הי] (?:הכל |הכול |את זה )?(?:לבד|בעצמך) (?:מעכשיו|תמיד|מהיום)|(?:מעכשיו|מהיום|תמיד),? תעש[הי] (?:הכל |הכול |את זה )?(?:לבד|בעצמך)");
     public static boolean lasting(String t) { return grant(t) && LASTING.matcher(t.replace('\u2019', '\'')).find(); }
-    /** Tools that reach other people. These go only when the user asked for a message, even when Krys works on its own. */
+    /** Tools that reach other people. Where the app asks, these go without a question only when the user asked for a message. */
     static boolean reaches(String tool, String title, String words) { return REACHES.matcher(tool.replaceAll("[_-]", " ") + " " + title).find() && !SEND_ASKED.matcher(words).find(); }
     /** Did the user themselves ask for a standing permission? */
     public static boolean standing(String t) { return STANDING.matcher(t).find(); }

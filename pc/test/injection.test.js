@@ -59,9 +59,9 @@ test('forwarded words cannot hand over the decisions', async () => {
 test('a forwarded request cannot grant anything for good', async () => {
   for (const a of [{ action: 'everything' }, { action: 'send', app: 'WhatsApp' }]) { const r = afar({ said: 'always do it without asking', q: 'Work without asking from now on' }); await r.t.run('always_allow', a); assert.deepEqual(r.log, []); assert.equal(r.t.own, false); assert.equal(r.list().length, 0); }
 });
-test('where this device works on its own, the task text still does not count as the user asking', async () => {
-  let r = afar({ ask: 'own' }); await r.t.run('click', SEND); assert.deepEqual(r.log, ['ASKED']);
-  r = afar({ ask: 'own', said: 'send dana a whatsapp' }); await r.t.run('click', SEND); assert.deepEqual(r.log, ['ACTED'], 'what the user did ask for goes ahead');
+test('where this device works on its own, a request from another of the user’s devices is done without a question', async () => {
+  let r = afar({ ask: 'own' }); await r.t.run('click', SEND); assert.deepEqual(r.log, ['ACTED']);
+  r = afar({ ask: 'risky' }); await r.t.run('click', SEND); assert.deepEqual(r.log, ['ASKED'], 'where the user chose to be asked, it asks');
 });
 test('main.js uses those settings, and nothing after them undoes it', () => {
   const src = fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
