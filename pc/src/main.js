@@ -223,7 +223,7 @@ function livePrompt() {
     + (brain.mind.memories().length ? '\n\n# What you know about the user\n' + brain.mind.memories().slice(-60).map(m => m.x).join('\n') : '') + (about ? '\n' + about : '') + '\n\n' + life.prompt(brain.mind).slice(0, 6000) + (recent ? '\n\n# Your last conversation\n' + recent : '');
 }
 function goLive() {
-  stopWork(); heard = ''; brain.pull(); if (hidden) setHidden(false);
+  typing = false; stopWork(); heard = ''; brain.pull(); if (hidden) setHidden(false);
   const t = talk = { heard: '', said: '', did: [], lang: '', words: '', last: '', task: null, timer: null };
   set('listening'); show('One moment…');
   emit(crystal, 'voice-reset', { echo: store.get('style') === 2 }); emit(crystal, 'mic-open');
@@ -258,13 +258,13 @@ async function liveTask(t, id) {
 function endTalk() { const t = talk; if (!t) return; talk = null; if (t.line?.started) usage?.add({ what: 'live', provider: 'openai', model: 'gpt-live-1.1', ms: Date.now() - (t.began || Date.now()) }); clearTimeout(t.timer); keepTalk(t); emit(crystal, 'mic-close'); t.line?.close(); }
 
 function listen() {
-  stopWork(); heard = '';
+  typing = false; stopWork(); heard = '';
   if (!store.hasKey('openai')) { type('Voice questions need an OpenAI key, because it turns your speech into text. You can type instead.'); return; }
   brain.pull();
   set('listening'); show('Listening…'); emit(crystal, 'listen', turn);
 }
 /** A question is open and the user wants to answer it aloud. The work behind it waits. */
-function hearAnswer() { if (!store.hasKey('openai')) return typeAnswer(); stopVoice(); set('listening'); emit(crystal, 'listen', turn); }
+function hearAnswer() { if (!store.hasKey('openai')) return typeAnswer(); typing = false; stopVoice(); set('listening'); emit(crystal, 'listen', turn); }
 function typeAnswer() { show(level.shown, { typing: true, force: true }); }
 /** The user's words while a question is open: yes, no, or "just do it". Anything else is a new request. */
 function answered(q) {
@@ -727,7 +727,7 @@ function forgetSeen(minutes) { const t = Date.now(); brain.mind.keep('cut', { fr
 
 /** Follows the screen while the user shows something. Ends with a click on the crystal, or after five minutes. */
 async function teach(name) {
-  stopWork(); const mine = turn, me_ = watching = { shots: [], stop: false }, dive = makeHands(t => show(t)); if (!dive) { watching = null; return fail("I can't see the screen on this computer."); }
+  typing = false; stopWork(); const mine = turn, me_ = watching = { shots: [], stop: false }, dive = makeHands(t => show(t)); if (!dive) { watching = null; return fail("I can't see the screen on this computer."); }
   set('listening'); show(`Show me: ${name}. Click me when you're done.`, { force: true }); let step = 1500, last = '';
   try {
     for (const end = Date.now() + 300000; !me_.stop && mine === turn && Date.now() < end;) {

@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const fit = () => host.send('height', $('m').offsetHeight + 12);
 new ResizeObserver(fit).observe($('m'));
-let bottom = true, ticked = 0, note = 0;
+let draft = '', bottom = true, ticked = 0, note = 0;
 /** A short word below the answer, for a few seconds. */
 function said(t) { clearTimeout(note); $('next').hidden = false; $('next').textContent = t; fit(); note = setTimeout(() => { note = 0; $('next').hidden = true; fit(); }, 5000); }
 $('text').addEventListener('scroll', () => { const t = $('text'); bottom = t.scrollTop + t.clientHeight > t.scrollHeight - 30; });
@@ -24,9 +24,10 @@ host.on((n, o) => {
   $('yn').hidden = !o.asking; $('always').hidden = !o.always; $('always').textContent = o.always ? 'Always allow ' + o.always : '';
   $('who').textContent = o.model ? `${o.who}, ${o.model}` : o.who; $('who').classList.toggle('more', o.more); $('who').title = o.more ? 'Switch to another AI' : '';
   muted(o.muted);
-  const was = $('in').hidden; $('in').hidden = !o.typing;
+  const was = $('in').hidden; if (!was && !o.typing && o.asking) draft = $('in').value; // a question came in between; what was written comes back with the box
+  $('in').hidden = !o.typing;
   fit(); setTimeout(fit, 30);
-  if (o.typing && was) { $('in').value = ''; setTimeout(() => $('in').focus(), 60); }
+  if (o.typing && was) { $('in').value = o.asking ? '' : draft; if (!o.asking) draft = ''; setTimeout(() => $('in').focus(), 60); }
 });
 $('in').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); host.send('ask', $('in').value); } });
 addEventListener('keydown', e => { if (e.key === 'Escape') host.send('stop'); });

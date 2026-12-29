@@ -462,6 +462,7 @@ public final class CompanionService extends Service implements RecognitionListen
         newest = text;
         if (!typing && !asking && writing()) { caption.setText(text); scroll.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE); if (working == null) next.setVisibility(View.GONE); return; } // what the user is writing stays, whatever happens meanwhile
         if (!typing && !needCard && !pictured && !asking && !prefs.captions()) { hideCard(); return; }
+        if (asking && writing() && !typing) draft = input.getText().toString(); // a question came in between; what was written comes back with the box
         main.removeCallbacks(hideCard);
         Provider p = prefs.provider();
         boolean more = prefs.next(p) != p;
@@ -914,6 +915,7 @@ public final class CompanionService extends Service implements RecognitionListen
     private String showing = "";
     /** Follows what the user does while they show something. Ends with a tap on the crystal, or after five minutes. */
     private void teach(final String name) {
+        input.setVisibility(View.GONE);
         final int mine = ++turn;
         stopWork();
         final List<String> l = ScreenService.watch();
@@ -1055,6 +1057,7 @@ public final class CompanionService extends Service implements RecognitionListen
     }
 
     private void goLive() {
+        input.setVisibility(View.GONE);
         turn++;
         stopWork();
         String key = prefs.key(Provider.ALL[1]);
@@ -1171,14 +1174,16 @@ public final class CompanionService extends Service implements RecognitionListen
 
     private void type() {
         if (asking && talk == null) { input.setText(""); show(caption.getText().toString(), true); input.requestFocus(); return; }
-        if (working != null && talk == null && state == Figure.THINKING) { input.setText(""); show(newest, true); input.requestFocus(); keyboard(); return; } // the work goes on meanwhile
+        if (working != null && talk == null && state == Figure.THINKING) { restore(); show(newest, true); input.requestFocus(); keyboard(); return; } // the work goes on meanwhile
         stopAll();
         heard = "";
-        input.setText("");
+        restore();
         show("", true);
         input.requestFocus();
         keyboard();
     }
+    private String draft = "";
+    private void restore() { input.setText(draft); input.setSelection(draft.length()); draft = ""; }
     private void keyboard() { main.postDelayed(() -> { if (cardShown) ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(input, 0); }, 200); }
 
     private String langName() {
@@ -1191,6 +1196,7 @@ public final class CompanionService extends Service implements RecognitionListen
     }
 
     private void listen() {
+        input.setVisibility(View.GONE);
         turn++;
         stopWork();
         heard = "";
