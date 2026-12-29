@@ -18,7 +18,7 @@ class Workroom {
   close() { clearTimeout(this.t); if (this.open_) this.w.destroy(); this.w = null; }
   /** Krys' own script in the page, in a world of its own, and never waited for longer than patience. A page that doesn't answer is closed. */
   async run(code) {
-    let late; const out = await Promise.race([this.w.webContents.executeJavaScriptInIsolatedWorld(WORLD, [{ code }], true).then(v => ({ v }), e => ({ e })), new Promise(r => { late = setTimeout(() => r({ stuck: true }), this.patience); })]); clearTimeout(late);
+    let late; const out = await Promise.race([this.w.webContents.executeJavaScriptInIsolatedWorld(WORLD, [{ code }], false).then(v => ({ v }), e => ({ e })), new Promise(r => { late = setTimeout(() => r({ stuck: true }), this.patience); })]); clearTimeout(late);
     if (out.stuck) { this.close(); throw new Error('the page stopped answering, so it was closed.'); } if (out.e) throw new Error('the page could not be read.'); return out.v;
   }
   async look(from = 0) {

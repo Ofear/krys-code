@@ -29,10 +29,14 @@ function wrap(command, { kind, project = '', own = '', cwd = os.homedir() }) {
 }
 /** What git printed, or null when it failed: "nothing" and "failed" are never taken for each other. */
 const SAFE = ['--literal-pathspecs', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'core.pager=cat'], quiet = () => ({ ...require('./mcp').cleanEnv(), GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' });
-const ask = (cwd, a, raw) => new Promise(r => execFile('git', a, { cwd, timeout: 20000, maxBuffer: 64 << 20, env: quiet() }, (e, out) => r(e ? null : raw ? String(out) : String(out).trim())));
+const ask = (cwd, a) => new Promise(r => execFile('git', a, { cwd, timeout: 20000, maxBuffer: 64 << 20, env: quiet() }, (e, out) => r(e ? null : String(out).trim())));
 /** Filters a project sets for itself are programs too. Krys' own calls go without them; the ones the user set for all their work, such as large-file storage, stay. */
 async function unfiltered(cwd) { const l = await ask(cwd, [...SAFE, 'config', '--local', '--name-only', '--get-regexp', '^filter\\..*\\.(clean|smudge|process)$']); return (l || '').split('\n').filter(Boolean).flatMap(n => ['-c', n + '=']).concat((l || '').split('\n').filter(Boolean).map(n => n.replace(/\.[a-z]+$/, '.required')).flatMap(n => ['-c', n + '=false'])); }
-const git = async (cwd, ...a) => ask(cwd, [...SAFE, ...await unfiltered(cwd), ...a]), names = async (cwd, ...a) => ask(cwd, [...SAFE, ...a], true);
+const git = async (cwd, ...a) => ask(cwd, [...SAFE, ...await unfiltered(cwd), ...a]);
+/** File names as git gives them, byte for byte: a name need not be text. */
+const names = (cwd, ...a) => new Promise(r => execFile('git', [...SAFE, ...a], { cwd, timeout: 60000, maxBuffer: 256 << 20, env: quiet(), encoding: 'buffer' }, (e, out) => r(e ? null : out)));
+/** One git call that is handed a list of names, however many and whatever they are called. True when it went well. */
+const fed = async (cwd, input, ...a) => { const off = await unfiltered(cwd); return new Promise(r => { const p = execFile('git', [...SAFE, ...off, ...a], { cwd, timeout: 120000, env: quiet() }, e => r(!e)); p.stdin.on('error', () => {}); p.stdin.end(input); }); };
 /** Before work in a project that git keeps: a point to come back to. It moves nothing; it only remembers how the kept files of this folder are now.
  *  fits(top): is the whole repository a project, and not a home folder that happens to be kept in git? Returns { top, dir, at } or null when no sure point can be taken. */
 async function point(folder, fits = () => true) {
@@ -49,10 +53,11 @@ const moved = async ({ top, dir = '.', at }) => { const off = await unfiltered(t
 async function back({ top, dir = '.', at }) {
   if (!/^[0-9a-f]{40}$/.test(String(at)) || !real(top) || await git(top, 'cat-file', '-e', at + '^{commit}') === null) throw new Error("that point can't be found any more.");
   const now = await point(path.join(top, dir)), kept = await names(top, 'ls-tree', '-r', '-z', '--name-only', at, '--', dir); if (kept === null) throw new Error('git could not read that point. Nothing was changed.');
-  // Only the files that were there at the point are put back. A file that is new since then is left alone, staged or not, and so is a folder that now stands where a file was.
-  const isDir = f => { try { return fs.lstatSync(path.join(top, f)).isDirectory(); } catch { return false; } }, files = kept.split('\0').filter(f => f && !isDir(f)), groups = [[]]; let size = 0;
-  for (const f of files) { if (groups.at(-1).length >= 200 || size + f.length > 6000) { groups.push([]); size = 0; } groups.at(-1).push(f); size += f.length + 3; }
-  for (const [i, g] of groups.entries()) if (g.length && await git(top, 'restore', '--source=' + at, '--worktree', '--', ...g) === null) throw new Error(`git could not put ${i ? 'all' : 'the'} files back${i ? '; some are back, some are not' : ''}.${now ? ` How they were a moment ago is kept as ${now.at.slice(0, 10)}.` : ''}`);
+  // Only the files that were there at the point are put back. What is new since then is left alone: a new file, staged or not, a folder that now stands where a file was, and a file that now stands where a folder was.
+  const here = Buffer.from(real(top) + path.sep), kind = b => { try { return fs.lstatSync(Buffer.concat([here, b])).isDirectory() ? 'folder' : 'file'; } catch { return ''; } };
+  const taken = b => { if (kind(b) === 'folder') return true; for (let i = b.indexOf(47); i > 0; i = b.indexOf(47, i + 1)) if (kind(b.subarray(0, i)) === 'file') return true; return false; };
+  const list = []; for (let from = 0, to; (to = kept.indexOf(0, from)) >= 0; from = to + 1) { const b = kept.subarray(from, to); if (b.length && !taken(b)) list.push(b, Buffer.from([0])); }
+  if (list.length && !await fed(top, Buffer.concat(list), 'restore', '--source=' + at, '--worktree', '--pathspec-from-file=-', '--pathspec-file-nul')) throw new Error(`git could not put the files back; some may be back, some not.${now ? ` How they were a moment ago is kept as ${now.at.slice(0, 10)}.` : ''}`);
   return `The files git keeps there are as they were before. New files made since are still there.${now ? ` How they were a moment ago is kept too, as ${now.at.slice(0, 10)}.` : ''}`;
 }
 module.exports = { wrap, way, point, moved, back, PRIVATE, ROADS };
