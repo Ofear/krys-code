@@ -242,7 +242,7 @@ function keepTalk(t) { const q = t.heard.trim(), a = t.said.trim(); if (q) t.las
 /** The user finished a phrase. A plain yes or no answers an open question, and a plain no stops a running task, without waiting for any AI. */
 function spokenWords(t) {
   const l = langOf(t.words); if (l && l !== t.lang) { t.lang = spokeIn = l; t.line.tell('instructions', switchTo(l)); }
-  if (asking && permit.grant(t.words)) { trust(t.words); t.words = ''; asking(true); return; }
+  if (asking && permit.grant(t.words)) { trust(t.words); if (tools_?.permits) tools_.own = true; t.words = ''; asking(true); return; }
   const v = yesNo(t.words); t.words = '';
   if (v === null) return;
   if (asking) asking(v); else if (!v && t.task) { if (running) running.halted = true; turn++; abort?.abort(); abort = null; t.task = null; set('listening'); t.line.tell('thinking', 'The user stopped the running task. Nothing more will happen.'); show('Stopped.'); }
@@ -268,19 +268,20 @@ function hearAnswer() { if (!store.hasKey('openai')) return typeAnswer(); typing
 function typeAnswer() { show(level.shown, { typing: true, force: true }); }
 /** The user's words while a question is open: yes, no, or "just do it". Anything else is a new request. */
 function answered(q) {
-  if (permit.grant(q)) { trust(q); asking(true); return true; } const v = yesNo(q); if (v === null) return false; set('thinking'); asking(v); return true;
+  if (permit.grant(q)) { trust(q); if (tools_?.permits) tools_.own = true; asking(true); return true; } const v = yesNo(q); if (v === null) return false; set('thinking'); asking(v); return true;
 }
 /** The user has handed over the everyday decisions: for the work at hand, which outlives a restart, or for good when they said so. */
 const HANDED = 45 * 60000, trust = words => { store.d.trusted = Date.now() + HANDED; store.d.trustedIn = store.d.req || 0; if (permit.lasting(words) && store.get('ask') !== 'own' && strict()) lasting_ = 'settings'; else if (permit.lasting(words) && store.get('ask') !== 'own') { noted('lasting', words); receipts.add('You let me work on my own from now on', { back: { way: 'ask', value: store.get('ask') }, asked: 'You said so', q: words }); store.set('ask', 'own'); lasting_ = true; } store.save(); push(); };
-let lasting_ = false, leaned_ = 0;
+let lasting_ = false, leaned_ = 0, tools_ = null;
 /** The newer rules first only keep a note of what they would have stopped, so their cost is known before they count. They count once the user turns them on. */
 const strict = () => store.get('rules') === 'on', noted = (rule, what) => { store.d.watched = [...(store.d.watched || []), { t: Date.now(), rule, what: String(what || '').slice(0, 120) }].slice(-200); store.save(); };
 /** "Just do it" was said for one request. A later, different request is not what it was said for. */
 const carried = () => (store.d.trustedIn || 0) !== (store.d.req || 0);
 const onOwn = () => store.get('ask') === 'own' || Date.now() < (store.d.trusted || 0) && !(strict() && carried());
-/** Is the keyboard in Krys' own text box or settings, or is this spot on its settings window? at: where on the screen, from 0 to 1. */
+/** With a spot (from 0 to 1 across the screen): is it on Krys' settings window? Without one: is the keyboard in Krys' own text box or settings? */
 function ownSpot(at) {
-  const f = BrowserWindow.getFocusedWindow(); if (f && (f === settings || f === caption)) return true; if (!at || !settings || settings.isDestroyed() || !settings.isVisible() || settings.isMinimized()) return false;
+  if (!at) { const f = BrowserWindow.getFocusedWindow(); return !!f && (f === settings || f === caption); }
+  if (!settings || settings.isDestroyed() || !settings.isVisible() || settings.isMinimized()) return false;
   const d = screen.getPrimaryDisplay().bounds, x = d.x + at.x * d.width, y = d.y + at.y * d.height, b = settings.getBounds(); return x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height;
 }
 function type(hint = '') { if (asking && !talk) return typeAnswer(); if (running && !talk && state === 'thinking') return show(level.shown, { typing: true, force: true }); stopWork(); if (hidden) setHidden(false); set('idle'); heard = ''; brain.pull(); show(hint, { typing: true }); }
@@ -494,7 +495,7 @@ async function ask(q, from, via, far, item) {
   if (!key && !p.custom) return fail("I can't read the saved key. Add it again in the settings.");
   const chat = new Chat(p, base), signal = (abort = new AbortController()).signal, job = from ? null : tasks.begin(via ? via.t.task?.q || q : q, item, far ? { said: far.said || '', from: far.from || 'other device' } : {}), alone = !!item, silent = far || alone; let ended = 'stopped', result = {}; const at = running = job || {}; unanswered = ''; okay = item?.okay || '';
   /** However it ends, the list of tasks and the history know. */
-  const over = (did = []) => { if (running === at) running = null; if (!job) return; if (via && ended === 'stopped' && talk === via.t && !at.halted) ended = 'joined'; job.end(ended, { did, ...result }); if (!far && (ended === 'failed' || ended === 'stopped')) brain.unanswered(q, ended, result.did || did); };
+  const over = (did = []) => { if (running === at) running = null; if (lasting_ === 'settings') { lasting_ = false; openSettings(); } if (!job) return; if (via && ended === 'stopped' && talk === via.t && !at.halted) ended = 'joined'; job.end(ended, { did, ...result }); if (!far && (ended === 'failed' || ended === 'stopped')) brain.unanswered(q, ended, result.did || did); };
   if (!far && !from && store.d.trusted > Date.now()) store.d.trusted = Date.now() + HANDED; // it lasts as long as the work does
   if (far && !alone) far.signal.addEventListener('abort', () => { if (mine === turn) stopAll(); }, { once: true });
   set('thinking'); typing = false; show(far ? `From your ${far.from}: ${q}` : q, far ? { force: true } : {});
@@ -507,7 +508,7 @@ async function ask(q, from, via, far, item) {
   const cut = new Sentences(), here = f => (...a) => { if (mine === turn) return f(...a); };
   const status = here(t => { show(t); far?.say?.(t); });
   if (store.get('actions') && store.get('control')) dive = makeHands(status); if (far) farHands = dive;
-  const tools = new Tools({ dive, home: app.getPath('userData'), files: from || far ? [] : [...files], actions: store.get('actions'), signal, question: q, words: item ? item.said : q, permits: from ? null : permits, devices: from || far || !store.get('actions') ? [] : reach?.devices.map(d => d.name) || [], self: from ? null : { mind: brain.mind, me: me(), future: futureMe, words, changed: () => { brain.changed(); push(); }, meets: { get: () => store.d.meets || {}, set: v => { store.d.meets = Object.fromEntries(Object.entries(v).filter(([, m]) => Date.now() - m.t < 30 * 864e5)); store.save(); } } }, receipts, own: !from && onOwn(), ask: from ? 'every' : store.get('ask') === 'own' || far && store.get('ask') === 'task' ? 'risky' : store.get('ask'), mcp, commands: store.get('cli'), agents, better: from ? null : better, ...(far ? permit.forwarded(far, store.get('ask')) : {}), host: {
+  const tools = tools_ = new Tools({ dive, home: app.getPath('userData'), files: from || far ? [] : [...files], actions: store.get('actions'), signal, question: q, words: item ? item.said : q, permits: from ? null : permits, devices: from || far || !store.get('actions') ? [] : reach?.devices.map(d => d.name) || [], self: from ? null : { mind: brain.mind, me: me(), future: futureMe, words, changed: () => { brain.changed(); push(); }, meets: { get: () => store.d.meets || {}, set: v => { store.d.meets = Object.fromEntries(Object.entries(v).filter(([, m]) => Date.now() - m.t < 30 * 864e5)); store.save(); } } }, receipts, own: !from && (item && strict() ? store.get('ask') === 'own' : onOwn()), ask: from ? 'every' : store.get('ask') === 'own' || far && store.get('ask') === 'task' ? 'risky' : store.get('ask'), mcp, commands: store.get('cli'), agents, better: from ? null : better, ...(far ? permit.forwarded(far, store.get('ask')) : {}), host: {
     recall: (queries, o) => brain.old.search(queries, o), jpeg: b => jpeg(nativeImage.createFromBuffer(Buffer.from(b, 'base64')), 1280).jpeg,
     stepped: (n, w) => job?.step(n, w), tasks: from || far ? null : { add: queue, act: taskTool },
     status, confirm: (t, always, core) => far && far.ask ? Promise.race([confirm(t, mine, always, core), far.ask(t, always).then(v => { if (mine === turn && asking) asking(v); return v; })]) : confirm(t, mine, always, core),

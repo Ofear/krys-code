@@ -22,17 +22,20 @@ let bad = 0; const ok = (b, n, x) => { console.log((b ? 'PASS ' : 'FAIL ') + n +
 
   // once they are on
   await set('ask', 'risky'); await set('rules', 'on'); await run(() => { const s = global.companion.store(); s.d.trusted = 0; });
-  await start('Tidy the folder', [del(2), told(/finished/)]); await until(asking); await type_('just do it'); ok(await until(async () => /Done/.test(await cap())), 'on: just do it still covers the request it was said in');
+  await start('Tidy the folder', [del(2), call('run_command', { command: 'echo tidy', why: 'Say so' }), told(/tidy/)]); await until(asking); await type_('just do it'); ok(await until(async () => /Done/.test(await cap())) && !await asking(), 'on: just do it covers the rest of the request it was said in', await cap());
   await start('Open the editor again', [call('run_command', { command: 'echo editor', why: 'Open' }), told(/editor|said no/)]); ok(await until(asking), 'on: a later, different request asks again', await cap()); await type_('yes'); await idle();
   await start('From now on work on your own', [say('Fine.')]); await idle(); const w = await until(() => run(() => { const s = global.companion.windows().settings; return !!s && s.isVisible(); }));
   ok((await d()).ask === 'risky' && w && /Abilities/.test(await cap()), 'on: for good is not taken from words; the settings open for the user', [await d(), await cap()]);
 
   // Krys' own settings and windows
+  await start('Read your settings in your folder', [call('run_command', { command: 'cat settings.json', folder: data, why: 'Look' }), told(/NOT run: that is Krys/)]); ok(await until(async () => /Done/.test(await cap())) && !await asking(), 'nor when only the folder names them', await cap());
   await start('Read your settings', [call('run_command', { command: `cat ${data}/settings.json`, why: 'Look' }), told(/NOT run: that is Krys/)]); ok(await until(async () => /Done/.test(await cap())) && !await asking(), 'its own settings are not for its commands', await cap());
   const b = await run(({ screen }) => { const s = global.companion.windows().settings.getBounds(), d = screen.getPrimaryDisplay().bounds; return { s, d }; }), mid = { x: b.s.x + b.s.width / 2, y: b.s.y + b.s.height / 2 };
   await start('Press the switch', [call('see_screen', {}), r => { const m = /(\d+) x (\d+) pixels/.exec(last(r)) || [0, b.d.width, b.d.height]; return call('click', { x: Math.round(mid.x / b.d.width * m[1]), y: Math.round(mid.y / b.d.height * m[2]), what: 'Only what matters' }); }, told(/own window/)]);
   ok(await until(async () => /Done/.test(await cap()), 20000) && !await asking(), 'a click on its own settings window is refused', await cap());
+  await run(() => global.companion.openSettings()); await sleep(900); const focused = await run(() => global.companion.windows().settings.isFocused());
+  await start('Press it somewhere else', [call('see_screen', {}), call('click', { x: 4, y: 4, what: 'the corner' }), told(/Screenshot|changed/)]); ok(await until(async () => /Done/.test(await cap()), 20000), `a click anywhere else still goes through, also while the settings are open${focused ? ' and have the keyboard' : ''}`, await cap());
+  await start('Type into it', [call('see_screen', {}), call('type_text', { text: 'own', field: 'the box' }), told(focused ? /own window/ : /./)]); ok(await until(async () => /Done/.test(await cap()), 20000), 'typing while its settings have the keyboard is refused', await cap());
   await run(() => global.companion.windows().settings.close()); await sleep(400);
-  await start('Press it somewhere else', [call('see_screen', {}), call('click', { x: 20, y: 20, what: 'the corner' }), told(/Screenshot|changed/)]); ok(await until(async () => /Done/.test(await cap()), 20000), 'a click anywhere else still goes through', await cap());
   console.log(bad ? bad + ' FAILED' : 'ALL PASS'); await app.close(); ai.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('CRASH ' + e.stack.slice(0, 1500)); process.exit(1); });

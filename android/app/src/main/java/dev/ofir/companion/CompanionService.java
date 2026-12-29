@@ -620,7 +620,7 @@ public final class CompanionService extends Service implements RecognitionListen
             }
             public boolean afar() { return far != null; }
             public void onOwn() { noted("lasting", asked); prefs.sp.edit().putBoolean("own", true).apply(); }
-            public boolean lastingInSettings() { if (!strict()) return false; main.post(() -> toSettings(spokeIn)); return true; }
+            public boolean lastingInSettings() { if (!strict()) return false; settingsFor = spokeIn; return true; }
             public void leaned() { if (!prefs.on("own", true) && carried() && !alone && leaned != prefs.sp.getInt("req", 0)) { leaned = prefs.sp.getInt("req", 0); noted("trust", asked); } }
             public void picture(final byte[] j, final String title) {
                 if (far != null) { far.pic(android.util.Base64.encodeToString(j, android.util.Base64.NO_WRAP)); return; }
@@ -977,13 +977,14 @@ public final class CompanionService extends Service implements RecognitionListen
     private void trust(String words) {
         prefs.sp.edit().putLong("trusted", System.currentTimeMillis() + HANDED).putInt("trustedIn", prefs.sp.getInt("req", 0)).apply();
         if (!Permits.lasting(words) || prefs.on("own", true)) return;
-        if (strict()) { toSettings(Lang.of(words)); return; }
+        if (strict()) { settingsFor = Lang.of(words); return; }
         noted("lasting", words);
         prefs.sp.edit().putBoolean("own", true).apply();
         PhoneTools.receipts(this).add("You let me work on my own from now on", "own", true, "You said so");
         Toast.makeText(this, Lang.in("From now on I work on my own.", Lang.of(words)), Toast.LENGTH_LONG).show();
     }
     private int leaned;
+    private volatile String settingsFor; // set when a lasting change was asked for in words: the settings open once the request is over
     private boolean trusted() { return System.currentTimeMillis() < prefs.sp.getLong("trusted", 0); }
     /** The newer rules first only keep a note of what they would have stopped. They count once the user turns them on. */
     private boolean strict() { return "on".equals(prefs.sp.getString("rules", "watch")); }
@@ -997,7 +998,7 @@ public final class CompanionService extends Service implements RecognitionListen
     private boolean onOwn() { return prefs.on("own", true) || trusted() && !(strict() && carried()); }
     /** The user's words while a question is open: yes, no, or "just do it". Anything else is a new request. */
     private boolean answered(String q) {
-        if (Permits.grant(q)) { trust(q); reply.offer(1); return true; }
+        if (Permits.grant(q)) { trust(q); PhoneTools t = tools_; if (t != null && t.standing) t.own = true; reply.offer(1); return true; }
         Integer v = LiveLine.yesNo(q);
         if (v == null) return false;
         reply.offer(v);
@@ -1127,7 +1128,7 @@ public final class CompanionService extends Service implements RecognitionListen
     private void phrase(Talk t) {
         String l = Lang.of(t.words.toString());
         if (!l.isEmpty() && !l.equals(t.lang)) { t.lang = spokeIn = l; t.line.tell("instructions", Lang.switchTo(l), null); }
-        if (asking && Permits.grant(t.words.toString())) { trust(t.words.toString()); t.words.setLength(0); reply.offer(1); return; }
+        if (asking && Permits.grant(t.words.toString())) { trust(t.words.toString()); PhoneTools p = tools_; if (p != null && p.standing) p.own = true; t.words.setLength(0); reply.offer(1); return; }
         Integer v = LiveLine.yesNo(t.words.toString());
         t.words.setLength(0);
         if (v == null) return;
@@ -1417,7 +1418,7 @@ public final class CompanionService extends Service implements RecognitionListen
         final PhoneTools tools = new PhoneTools(this, prefs.actions(), host(mine, far, q, job, alone));
         tools_ = tools;
         tools.standing = far == null; // a device's request can neither use nor change a standing permission here
-        tools.own = far == null ? onOwn() : prefs.on("own", true); // a device's forwarded words must not grant autonomy; only this phone's own setting does
+        tools.own = far == null && !(alone && strict()) ? onOwn() : prefs.on("own", true); // a device's forwarded words must not grant autonomy; only this phone's own setting does
         tools.words = far == null ? q : far.said(); // never the task itself: the other device's AI wrote it
         if (far != null) tools.fromAfar();
         if (alone) { if (far == null) tools.words = item.optString("said"); if (item.optInt("ai") != 0) tools.fromAfar(); } // what the AI wrote is not the user speaking
@@ -1493,6 +1494,7 @@ public final class CompanionService extends Service implements RecognitionListen
     }
     /** However a request ends, the list of tasks and the history know. */
     private void over(Tasks.Job job, String state, String answer, String why, String needs, boolean own, String q, List<String> did) {
+        final String lang = settingsFor; if (lang != null) { settingsFor = null; main.post(() -> toSettings(lang)); }
         if (working == job) working = null;
         job.end(state, answer, why, needs, did);
         if (own && (state.equals("failed") || state.equals("stopped"))) brain.unanswered(q, state, new ArrayList<>(did));

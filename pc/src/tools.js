@@ -239,7 +239,7 @@ class Tools {
 
   async command(a) {
     const c = String(a.command || '').trim(); if (!c) return 'There was no command.'; if (c.length > 1500) return 'That is too long for the user to check. Put it in smaller steps.';
-    if (cli.own(c, this.home)) return "NOT run: that is Krys' own settings. Only the user changes them, in the settings window.";
+    if (cli.own(c, this.home) || a.folder && cli.own(String(a.folder) + '/', this.home)) return "NOT run: that is Krys' own settings. Only the user changes them, in the settings window.";
     if (this.commands !== 'read' || !cli.reads(c)) { const w = cli.warning(c), scope = w ? null : permit.command(c, a.folder), core = `Run this${a.folder ? ` in ${a.folder}` : ''}?\n${c}`; if (!await this.may(`${core}\n${w ? w + ' ' : ''}(${String(a.why || 'no reason given').slice(0, 140)})${scope?.again && this.ask !== 'every' ? `\nA yes covers ${scope.label}, until this request is done.` : ''}`, scope, cli.calm(c), core)) return "The user said no. Don't try another way round."; }
     this.host.status(`Running ${c.split(/\s/)[0].slice(0, 40)}…`); const r = await cli.run(c, { folder: a.folder, signal: this.signal }); this.signal?.throwIfAborted(); this.sawScreen = true; return r.text;
   }
@@ -265,7 +265,7 @@ class Tools {
   async check(name, a) {
     const NO = "The user said no. Don't try another way round.", title = this.dive.title(), where = title ? ` (in ${title.slice(0, 60)})` : '';
     if (name === 'scroll') return null;
-    if (this.host.mine?.((name === 'click' || name === 'drag') && this.dive.view ? this.dive.point(a.x, a.y).point : null) || this.host.asking?.()) return "That is Krys' own window. Only the user presses and types there. Don't try another way round.";
+    if ((name === 'click' || name === 'drag' ? this.dive.view && this.host.mine?.(this.dive.point(a.x, a.y).point) : this.host.mine?.(null)) || this.host.asking?.()) return "That is Krys' own window. Only the user presses and types there. Don't try another way round.";
     if (name === 'type_text' && /password|passcode|\bpin\b|cvv|סיסמ/i.test(a.field || '')) return 'Passwords are for the user to type.';
     const keys = name === 'press_keys' ? this.keys(a).join('+') : '';
     const what = String(a.what || a.field || ''), text = String(a.text || '');
