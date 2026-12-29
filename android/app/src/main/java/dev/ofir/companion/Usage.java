@@ -30,14 +30,23 @@ final class Usage {
         if (t == null) { days.put(k, t = new JSONObject().put("u", new JSONObject()).put("t", new JSONObject())); List<String> all = keys(days); for (int i = 0; i < all.size() - 400; i++) days.remove(all.get(i)); }
         return t;
     }
+    /** The steps of one answer in words: how long the AI took each time, and how long each tool took. */
+    static String steps(JSONArray l) {
+        List<String> o = new ArrayList<>();
+        for (int i = 0; i < l.length(); i++) { JSONObject x = l.optJSONObject(i); if (x == null) continue;
+            o.add(x.has("tool") ? x.optString("tool") + " " + String.format(Locale.US, "%.1f", x.optLong("ms") / 1000.0) + " s"
+                : "the AI " + String.format(Locale.US, "%.1f", x.optLong("ai") / 1000.0) + " s" + (x.optLong("in") > 0 ? " (" + x.optLong("in") + " tokens in, " + x.optLong("cached") + " reused, " + x.optLong("out") + " out" + (x.optLong("think") > 0 ? ", " + x.optLong("think") + " of them thinking" : "") + ")" : "")); }
+        return String.join("; ", o);
+    }
     /** n: requests, input, cached, output, thinking, start, top, tools. parts: how the first package was made up, in characters. */
     synchronized void add(String what, String provider, String model, long[] n, long ms, long first, boolean failed, int pictures, JSONObject parts) {
         try {
+            JSONArray steps = parts == null ? null : parts.optJSONArray("steps"); if (parts != null) parts.remove("steps"); // the steps travel with the parts, and are not one of them
             String k = what + "|" + provider + "|" + model.replace('|', '/'); JSONObject u = today().getJSONObject("u"); JSONArray a = u.optJSONArray(k); if (a == null) { a = new JSONArray(); for (int i = 0; i < 9; i++) a.put(0); u.put(k, a); }
             long[] v = {failed ? 0 : 1, n[0], n[1], n[2], n[3], n[4], ms, failed ? 1 : 0, first}; for (int i = 0; i < 9; i++) a.put(i, a.optLong(i) + v[i]);
             if ((what.equals("ask") || what.equals("far")) && n[5] > 0 && parts != null) {
                 double sum = 0; for (String p : keys(parts)) sum += parts.optDouble(p); JSONObject p = new JSONObject(); for (String x : keys(parts)) p.put(x, Math.round(n[5] * parts.optDouble(x) / Math.max(1, sum)));
-                d.put("last", new JSONObject().put("t", host.now()).put("provider", provider).put("model", model).put("start", n[5]).put("top", Math.max(n[5], n[6])).put("parts", p.put("work", Math.max(0, n[6] - n[5]))).put("input", n[1]).put("cached", n[2]).put("output", n[3]).put("think", n[4]).put("requests", n[0]).put("tools", n[7]).put("ms", ms).put("pictures", pictures));
+                d.put("last", new JSONObject().put("t", host.now()).put("provider", provider).put("model", model).put("start", n[5]).put("top", Math.max(n[5], n[6])).put("parts", p.put("work", Math.max(0, n[6] - n[5]))).put("input", n[1]).put("cached", n[2]).put("output", n[3]).put("think", n[4]).put("requests", n[0]).put("tools", n[7]).put("ms", ms).put("pictures", pictures).put("first", first).put("steps", steps == null ? new JSONArray() : steps));
             }
             save(); if (host.now() - shared > 600000) { shared = host.now(); host.share(recent(35)); }
         } catch (JSONException e) { /* counting must never break an answer */ }
@@ -86,7 +95,7 @@ final class Usage {
             double[] q = sum(days, 0).get("ask"); if (q != null && q[0] > 0) b.append(String.format(Locale.US, "\nA question took %.1f seconds and %.1f requests on average; the first words came after %.1f seconds.", q[6] / q[0] / 1000, q[1] / q[0], q[8] / q[0] / 1000));
             Map<String, int[]> tools = new TreeMap<>(); String from = day(host.now() - (days - 1) * DAY); for (JSONObject o : all()) { JSONObject ds = o.optJSONObject("days"); for (String k : keys(ds)) if (k.compareTo(from) >= 0) { JSONObject ts = ds.getJSONObject(k).optJSONObject("t"); for (String n : keys(ts)) { int[] x = tools.get(n); if (x == null) tools.put(n, x = new int[2]); x[0] += ts.getJSONArray(n).optInt(0); x[1] += ts.getJSONArray(n).optInt(1); } } }
             List<String> names = new ArrayList<>(tools.keySet()); final Map<String, int[]> f = tools; Collections.sort(names, new Comparator<String>() { public int compare(String x, String y) { return f.get(y)[0] - f.get(x)[0]; } }); b.append("\nTools used most: "); for (int i = 0; i < Math.min(12, names.size()); i++) { int[] x = tools.get(names.get(i)); b.append(i > 0 ? ", " : "").append(names.get(i)).append(' ').append(x[0]).append(x[1] > 0 ? " (" + x[1] + " failed)" : ""); } if (names.isEmpty()) b.append("none"); b.append('.');
-            JSONObject l = d.optJSONObject("last"); if (l != null) { JSONObject p = price(l.optString("provider"), l.optString("model")); b.append("\nThe last question: ").append(l.optLong("top")).append(" tokens at its largest").append(p != null && p.optLong("ctx") > 0 ? " of the " + p.optLong("ctx") + " the model can take" : "").append("; at the start: ").append(l.getJSONObject("parts")).append('.'); }
+            JSONObject l = d.optJSONObject("last"); if (l != null) { JSONObject p = price(l.optString("provider"), l.optString("model")); b.append("\nThe last question: ").append(l.optLong("top")).append(" tokens at its largest").append(p != null && p.optLong("ctx") > 0 ? " of the " + p.optLong("ctx") + " the model can take" : "").append("; at the start: ").append(l.getJSONObject("parts")).append('.'); JSONArray st = l.optJSONArray("steps"); if (st != null && st.length() > 0) b.append("\nWhere its ").append(String.format(Locale.US, "%.1f", l.optLong("ms") / 1000.0)).append(" seconds went, step by step: ").append(steps(st)).append('.'); }
             return b.toString();
         } catch (JSONException e) { return "Nothing was counted yet."; }
     }

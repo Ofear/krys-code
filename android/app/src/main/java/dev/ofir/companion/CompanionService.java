@@ -601,10 +601,12 @@ public final class CompanionService extends Service implements RecognitionListen
     private PhoneTools.Host host(final int mine, final Reach.Task far, final String asked) { return host(mine, far, asked, null, false); }
     private PhoneTools.Host host(final int mine, final Reach.Task far, final String asked, final Tasks.Job job, final boolean alone) {
         return new PhoneTools.Host() {
+            public Skills.Box skillBox() { return new SkillBox(CompanionService.this); }
             public void stepped(String tool, String what) { if (job != null) job.step(tool, what); }
             public String queue(String task, String device, String words) { return CompanionService.this.queue(task, device, words); }
             public String tasks(String action, String id) { return taskTool(action, id); }
             public void locked() { if (mine == turn) lockedOut = true; }
+            public boolean stopped() { return mine >= 0 && mine != turn; }
             public int confirm(final String q, final String standing) {
                 if (mine != turn) return 0;
                 if (!okay.isEmpty() && okay.equals(q)) { okay = ""; return 1; } // allowed from the list of tasks, exactly this and once
@@ -1320,11 +1322,12 @@ public final class CompanionService extends Service implements RecognitionListen
                 + "talk to you by voice or short typed questions. Your answer is read aloud and shown in a small caption, so speak "
                 + "naturally: lead with the answer, usually one to three sentences, longer only when asked. No markdown, lists, "
                 + "headings, links or emoji. Questions come from speech recognition, so allow for misheard words. Reply in the "
-                + "language of the question." + prefs.persona() + " You can't see through the glasses; say so if asked." + brain.mind.prompt(Brain.DEVICE, brain.linked(), Life.prompt(brain.mind)) + phone() + " Now: "
-                + DateFormat.getDateTimeInstance(DateFormat.FULL, DateFormat.SHORT, Locale.US).format(new Date()) + ", "
-                + TimeZone.getDefault().getID() + ".";
+                + "language of the question." + prefs.persona() + " You can't see through the glasses; say so if asked." + phone();
         String about = prefs.about();
-        return about.isEmpty() ? s : s + "\n\nThe user wrote this about themselves, so you know it:\n" + about;
+        if (!about.isEmpty()) s += "\n\nThe user wrote this about themselves, so you know it:\n" + about + "\n\n";
+        // What changes from one question to the next comes last: the AI service then reuses the long first part it has already read, which is quicker and cheaper.
+        return s + brain.mind.prompt(Brain.DEVICE, brain.linked(), Life.prompt(brain.mind) + Skills.prompt(brain.mind)) + " Now: "
+                + DateFormat.getDateTimeInstance(DateFormat.FULL, DateFormat.SHORT, Locale.US).format(new Date()) + ", " + TimeZone.getDefault().getID() + ".";
     }
 
     private void ask(String q) { ask(q, null, null, null, null); }

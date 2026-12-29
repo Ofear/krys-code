@@ -9,7 +9,7 @@ import org.json.*;
 public final class Life {
     static final Set<String> WRITES = new HashSet<>(Arrays.asList("note_promise", "note_decision", "decision_outcome", "watch_for", "do_tonight", "done_with", "change_routine", "use_idea", "note_slip", "start_goal", "answer_goal", "note_aim", "answer_hint"));
     static final Set<String> NAMES = new HashSet<>(Arrays.asList("note_promise", "note_decision", "decision_outcome", "watch_for", "do_tonight", "done_with", "use_routine", "ask_future_me", "brief_me", "change_routine", "use_idea", "note_slip", "start_goal", "answer_goal", "note_aim", "answer_hint"));
-    static final String[] KINDS = {"promise", "watch", "night", "routine", "decision", "idea", "slip", "goal", "aim", "hint", "risk"};
+    static final String[] KINDS = {"promise", "watch", "night", "routine", "skill", "decision", "idea", "slip", "goal", "aim", "hint", "risk"};
     public interface Future { String ask(String question) throws Exception; }
 
     static long when(String s, long other) {

@@ -33,6 +33,10 @@ final class PhoneTools implements ChatClient.Tools {
         default void leaned() { }
         /** A second opinion on one step that reaches out after something from outside was read: false only on a clear "no". */
         default boolean second(String words, String step) { return true; }
+        /** The closed box a skill's script runs in; null where there is none. */
+        default Skills.Box skillBox() { return null; }
+        /** The user stopped this work. */
+        default boolean stopped() { return false; }
         void status(String text);
         void clearScreen(boolean hide);       // takes the crystal's windows out of the way for a moment
         void hideCrystal(int minutes);        // 0: until the video stops
@@ -265,7 +269,7 @@ final class PhoneTools implements ChatClient.Tools {
         if (name.equals("volume")) return audio.getStreamVolume(AudioManager.STREAM_MUSIC);
         if (name.equals("brightness")) return Settings.System.getInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 128);
         if (name.equals("remember") || name.equals("forget")) return copy(m.memories());
-        if (Life.WRITES.contains(name)) return copy(m.items(null));
+        if (Life.WRITES.contains(name) || name.equals("write_skill")) return copy(m.items(null));
         if (name.equals("always_allow")) return permits.list().toString();
         return null;
     }
@@ -311,7 +315,8 @@ final class PhoneTools implements ChatClient.Tools {
             case "hold_notifications": return a.optInt("minutes") > 0 ? "Held your notifications for " + a.optInt("minutes") + (a.optInt("minutes") == 1 ? " minute" : " minutes") : "Stopped holding notifications";
             case "use_device": return "Asked your " + a.optString("device") + ": " + first(a.optString("task"), 140);
             case "change_routine": return "Brought the routine “" + a.optString("name") + "” up to date: " + first(a.optString("why"), 120);
-            case "use_idea": return a.optBoolean("yes") ? "Took up a new way of working" : "Dropped an idea for getting better";
+            case "use_idea": return a.optBoolean("yes") ? "Took up an idea for getting better" : "Dropped an idea for getting better";
+            case "write_skill": return "Wrote a skill for itself: " + first(a.optString("name"), 60);
             case "ask_agent": return "Wrote to " + a.optString("agent") + ": " + first(a.optString("message"), 140);
             case "always_allow": return "Was allowed to act without asking: " + a.optString("action") + " in " + a.optString("app");
             default: for (Links.Tool t : links().tools()) if (t.name.equals(name.equals("use_tool") ? a.optString("name") : name) && !t.reads) return "Used " + t.server.name + ": " + t.title; return "";
@@ -324,6 +329,16 @@ final class PhoneTools implements ChatClient.Tools {
     /** The second self's own tools; null when the name is none of theirs. */
     private ChatClient.Result self(String name, JSONObject a) throws Exception {
         final Brain b = Brain.get(c);
+        if (Skills.NAMES.contains(name)) {
+            String done = Skills.run(name, a, b.mind, new Prefs(c).sp.getString("me", ""), new Skills.Host() {
+                public boolean confirm(String q) { return yes(q); }
+                public Skills.Box box() { return host.skillBox(); }
+                public String tool(String n, JSONObject x) { String r = run(n, x).text; how = ""; return r; }
+                public boolean stopped() { return host.stopped(); }
+            });
+            if (name.equals("write_skill") && (done.startsWith("Kept as a skill") || done.startsWith("The skill is up to date"))) b.changed();
+            return say(done);
+        }
         if (Life.NAMES.contains(name)) {
             if (name.equals("use_idea") && (sawScreen || !AGREES.matcher(words).find()) && !yes((a.optBoolean("yes") ? "Use" : "Drop") + " this idea for getting better? “" + (b.mind.item(a.optString("id")) == null ? a.optString("id") : b.mind.item(a.optString("id")).optString("title")) + "”")) return say("The user said no.");
             // text on a screen must not be able to plant or remove anything

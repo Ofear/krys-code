@@ -35,6 +35,8 @@ public final class SettingsActivity extends Activity {
         web.getSettings().setJavaScriptEnabled(true);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return true; } // never leaves the page
+            // Android ended what runs the pages, for example to stop a skill's script that went round for ever: the page is made again.
+            @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) { recreate(); return true; }
         });
         web.addJavascriptInterface(new Bridge(), "AndroidHost");
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true); // the emulator tests drive this page

@@ -45,6 +45,16 @@ final class Slips {
         JSONObject i = mind.item(id);
         if (i == null || !i.optString("k").equals("idea")) return "There is no idea with that id.";
         boolean way = i.optString("kind").equals("way"); long now = System.currentTimeMillis();
+        if (yes && i.optString("kind").equals("skill")) {
+            String name = cut(i.optString("title"), 40); JSONObject old = null;
+            for (JSONObject x : mind.items("skill")) if (x.optString("name").equalsIgnoreCase(name)) old = x;
+            try {
+                if (old != null) mind.change(old.optString("id"), "steps", i.optString("change"), "was", old.optString("steps"), "fixed", now);
+                else mind.keep("skill", new JSONObject().put("name", name).put("when", cut(i.optString("problem"), 200)).put("steps", i.optString("change")).put("script", "").put("by", "krys"));
+            } catch (JSONException e) { /* never */ }
+            mind.change(id, "state", "made", "since", now, "told", i.optLong("told") > 0 ? i.optLong("told") : now);
+            return "Kept as a skill of your own, on all devices. It is under Getting better.";
+        }
         mind.change(id, "state", !yes ? "no" : way ? "on" : "wanted", "since", now, "told", i.optLong("told") > 0 ? i.optLong("told") : now);
         return !yes ? "Dropped. It will not be offered again." : way ? "In use from now on, on all devices. It can be dropped under Getting better." : "The request is written, under Getting better, ready to copy.";
     }

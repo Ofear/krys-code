@@ -81,17 +81,22 @@ public final class ChatClient {
     private final long[] used = new long[8];
     /** One request's own count, in whichever words this provider uses. */
     private void count(JSONObject u) {
-        used[0]++; if (u == null) return;
+        long took = sentAt == 0 ? 0 : (System.nanoTime() - sentAt) / 1000000;
+        used[0]++; if (u == null) { step(new JSONObject(), "ai", took); return; }
         JSONObject c = u.optJSONObject("input_tokens_details"), o = u.optJSONObject("output_tokens_details"); if (c == null) c = u.optJSONObject("prompt_tokens_details"); if (o == null) o = u.optJSONObject("completion_tokens_details");
         long read = u.optLong("cache_read_input_tokens"), in = u.optLong("input_tokens", u.optLong("prompt_tokens")) + read + u.optLong("cache_creation_input_tokens");
         used[1] += in; used[2] += read + (c == null ? 0 : c.optLong("cached_tokens")); used[3] += u.optLong("output_tokens", u.optLong("completion_tokens")); used[4] += o == null ? 0 : o.optLong("reasoning_tokens"); if (used[5] == 0) used[5] = in; used[6] = Math.max(used[6], in);
+        try { step(new JSONObject().put("in", in).put("cached", read + (c == null ? 0 : c.optLong("cached_tokens"))).put("out", u.optLong("output_tokens", u.optLong("completion_tokens"))).put("think", o == null ? 0 : o.optLong("reasoning_tokens")), "ai", took); } catch (JSONException e) { /* never */ }
     }
+    /** Where the time of this answer went, one line for each request to the AI and each tool: the numbers only, never what was said. */
+    private JSONArray steps = new JSONArray(); private long sentAt;
+    private void step(JSONObject s, String key, long ms) { try { if (steps.length() < 80) steps.put(s.put(key, ms)); } catch (JSONException e) { /* never */ } }
 
     public String ask(String key, String model, String system, boolean search, String question, Tools t, final Listener l)
             throws IOException, JSONException {
-        final long began = System.nanoTime(); final long[] first = {0}; Arrays.fill(used, 0); boolean ok = false; int sent = 0; synchronized (history) { for (JSONObject m : history) sent += m.toString().length(); }
+        final long began = System.nanoTime(); final long[] first = {0}; Arrays.fill(used, 0); steps = new JSONArray(); sentAt = 0; boolean ok = false; int sent = 0; synchronized (history) { for (JSONObject m : history) sent += m.toString().length(); }
         try { String r = ask_(key, model, system, search, question, t, new Listener() { public void onText(String d) { if (first[0] == 0) first[0] = (System.nanoTime() - began) / 1000000; l.onText(d); } public void onSearch() { l.onSearch(); } }); ok = true; return r; }
-        finally { Meter m = meter; if (m != null && (used[0] > 0 || !ok && !cancelled)) try { m.add(what, provider.id, model, used.clone(), (System.nanoTime() - began) / 1000000, first[0], !ok, images.size(), new JSONObject().put("instructions", Math.max(0, system.length() - known)).put("memory", known).put("abilities", t == null ? 0 : t.specs().toString().length()).put("conversation", sent).put("question", question.length() + extra.length() + images.size() * 4000)); } catch (RuntimeException e) { /* counting must never break an answer */ } }
+        finally { Meter m = meter; if (m != null && (used[0] > 0 || !ok && !cancelled)) try { m.add(what, provider.id, model, used.clone(), (System.nanoTime() - began) / 1000000, first[0], !ok, images.size(), new JSONObject().put("instructions", Math.max(0, system.length() - known)).put("memory", known).put("abilities", t == null ? 0 : t.specs().toString().length()).put("conversation", sent).put("question", question.length() + extra.length() + images.size() * 4000).put("steps", steps)); } catch (RuntimeException e) { /* counting must never break an answer */ } }
     }
     private String ask_(String key, String model, String system, boolean search, String question, Tools t, Listener l)
             throws IOException, JSONException {
@@ -238,7 +243,9 @@ public final class ChatClient {
     private Result run(String name, JSONObject args) throws IOException {
         if (cancelled) throw new InterruptedIOException("cancelled");
         acted = true; used[7]++;
+        long from = System.nanoTime();
         Result r = tools == null ? new Result("Not available.", null) : tools.run(name, args == null ? new JSONObject() : args);
+        try { step(new JSONObject().put("tool", name.length() > 40 ? name.substring(0, 40) : name), "ms", (System.nanoTime() - from) / 1000000); } catch (JSONException e) { /* never */ }
         if (cancelled) throw new InterruptedIOException("cancelled");
         return r;
     }
@@ -464,6 +471,7 @@ public final class ChatClient {
     /** Sends the request (GET when body is null) and returns once the server has accepted it. */
     private HttpURLConnection open(String key, String path, byte[] body, String type) throws IOException {
         if (cancelled) throw new InterruptedIOException("cancelled");
+        sentAt = System.nanoTime();
         HttpURLConnection c = (HttpURLConnection) new URL(base + path).openConnection();
         connection = c;
         boolean ok = false;
