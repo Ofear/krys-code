@@ -81,7 +81,7 @@ const weighty = c => OUTWARD.test(c) || /\s-D\b|--delete|-exec|--force|(?:^|[\s;
 /** The folder project work may happen in, or '' for places that hold everything. */
 function project(folder) {
   if (!folder) return ''; let f = path.resolve(os.homedir(), folder.replace(/^~(?=$|[\\/])/, os.homedir())); try { f = fs.realpathSync(f); } catch { return ''; }
-  const home = fs.realpathSync(os.homedir()), all = [home, os.tmpdir(), '/tmp', '/var/tmp', '/dev/shm', ...['Downloads', 'Desktop', 'Documents', 'Public'].map(n => path.join(home, n))]; return all.includes(f) || home.startsWith(f) || f === path.parse(f).root ? '' : f;
+  const home = fs.realpathSync(os.homedir()), all = [home, os.tmpdir(), '/tmp', '/var/tmp', '/dev/shm', ...['Downloads', 'Desktop', 'Documents', 'Public'].map(n => path.join(home, n))].map(real); return all.includes(f) || home.startsWith(f) || f === path.parse(f).root ? '' : f;
 }
 /** Running what belongs to a project: its programs, builds and checks. One yes covers these, because they are what working on a project is; they still never start without one. */
 const WORK = {
