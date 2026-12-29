@@ -8,7 +8,7 @@ const KINDS = {
   command: 'run_command', service: 'use_tool', device: 'use_device', agent: 'ask_agent',
   memory: 'remember forget forget_screens teach_me queue_task note_promise note_decision note_aim note_slip watch_for do_tonight done_with change_routine start_goal answer_goal use_idea decision_outcome answer_hint',
   setting: 'volume brightness media flashlight hide_crystal set_timer set_alarm hold_notifications calendar_event',
-  open: 'open_app open_link show_user copy_text read_aloud',
+  open: 'open_app open_link show_user copy_text read_aloud own_browser',
   permission: 'always_allow undo',
 };
 const KIND = Object.fromEntries(Object.entries(KINDS).flatMap(([k, l]) => l.split(' ').map(n => [n, k])));
@@ -16,7 +16,7 @@ const KIND = Object.fromEntries(Object.entries(KINDS).flatMap(([k, l]) => l.spli
 const LEVEL = { look: 0, setting: 1, open: 1, memory: 1, hands: 2, command: 2, service: 2, device: 3, agent: 3, permission: 4 };
 /** origin: user, device, agent, queue (the AI put it there) or self (work nobody is there for). seen: something from outside was read in this request. reads: a connected tool that only reads. sends: a command that can send data out. */
 function describe(name, { origin = 'user', seen = false, task = '', reads = false, sends = false } = {}) {
-  const kind = Object.hasOwn(KIND, name) ? KIND[name] : 'service', out = kind === 'device' || kind === 'agent' || kind === 'service' && !reads || name === 'open_link' || (kind === 'command' || name === 'queue_task') && sends;
+  const kind = Object.hasOwn(KIND, name) ? KIND[name] : 'service', out = kind === 'device' || kind === 'agent' || kind === 'service' && !reads || name === 'open_link' || name === 'own_browser' || (kind === 'command' || name === 'queue_task') && sends;
   return { tool: String(name), kind, level: out ? Math.max(3, LEVEL[kind]) : kind === 'service' && reads ? 0 : LEVEL[kind], out, origin, seen: !!seen, task: String(task) };
 }
 /** What must not leave this device or reach an AI by accident: keys, passwords and card numbers. Returns what kind was found, or ''. */

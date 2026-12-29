@@ -1,5 +1,5 @@
 'use strict';
-const { describe } = require('./broker'), cli = require('./cli'), guard = require('./guard'), system = require('./system');
+const { describe } = require('./broker'), { plain } = require('./workroom'), cli = require('./cli'), guard = require('./guard'), system = require('./system');
 const media = require('./media'), permit = require('./permit'), life = require('./life'), meet = require('./meet'), { sleep } = require('./deskdive');
 const s = d => ({ type: 'string', description: d }), i = d => ({ type: 'integer', description: d }), b = d => ({ type: 'boolean', description: d });
 const T = (name, description, properties = {}, required = []) => ({ name, description, parameters: { type: 'object', properties, required } });
@@ -60,6 +60,7 @@ class Tools {
   constructor({ dive, host, home = '', broker = null, origin = 'user', task = '', ask = 'task', signal, question = '', actions = true, mcp = null, commands = 'off', agents = [], permits = null, words = question, devices = [], self = null, receipts = null, quiet = false, own = false, files = [], better = null }) {
     Object.assign(this, { dive, host, home, broker, origin, task, ask, signal, question, commands, agents, permits, words, devices, self, receipts, quiet, own, files, better }); if (self && better) self.better = better;
     this.specs = specs(!!dive, actions); if (actions && permits && (dive || commands !== 'off')) this.specs.push(standing);
+    if (actions && host.room) this.specs.push(T('own_browser', 'A browser of your own, apart from the user\'s: nothing in it is logged in and nothing in it touches their screen. Use it to read a page or look something up while they keep working. For anything that needs their login or their own windows, use their screen instead. open gives the page\'s text and a numbered list of its links, buttons and fields; then press or type by number.', { action: { type: 'string', enum: ['open', 'read', 'press', 'type', 'close'], description: 'open a url; read more of the page from a position; press a numbered link or button; type into a numbered field; close when done' }, url: s('For open: the full https address'), number: i('For press and type: the number from the list'), text: s('For type: what to type'), enter: b('For type: press Enter after it'), from: i('For read: where to go on reading from') }, ['action']));
     if (actions && host.show) this.specs.push(T('show_user', 'Show the user a picture or a video next to you: from the web, from a file, or this screen. Use it whenever they ask to see something, such as a place, a person, a product or a clip. For the web, first search, then give an address you really found: a direct picture or video file, a YouTube link, or a page whose main picture fits. Never invent one. For a screenshot of another device, use use_device and ask it to show its screen.', { source: s('https address, full file path, or the word screen for a screenshot of this device'), title: s('A short caption') }, ['source']));
     if (files.length) this.specs.push(T('read_attachment', 'Read more of a file the user attached: search it with find, read on with from, or look at one page of a PDF as a picture with page. Give one of the three.', { file: s('Its name'), find: s('Words to look for'), from: i('The character to start at'), page: i('Page number, from 1') }, ['file']));
     if (devices.length) this.specs.push(T('use_device', `Do something on another of the user's own devices: ${devices.join(', ')}. The Krys there sees its screen, uses its apps and reports back. Use it whenever they ask for something on that device.`, { device: { type: 'string', enum: devices, description: 'Which one' }, task: s('The whole request in plain words, with every detail needed; it knows nothing of this conversation') }, ['device', 'task'])); this.extra = actions && mcp ? mcp.specs() : []; this.okay = new Set(); this.given = new Set(); this.did = []; this.id = require('node:crypto').randomBytes(5).toString('hex');
@@ -158,6 +159,18 @@ class Tools {
         this.host.status(`Opening ${a.name}…`);
         const r = await system.openApp(a.name);
         return r.opened && this.dive ? this.after(r.text, 1800) : r.text;
+      }
+      case 'own_browser': {
+        const room = this.host.room, u = String(a.url || '').trim(); if (a.action === 'close') { room.close(); return 'Closed.'; }
+        if (a.action === 'open') {
+          if (!/^https?:\/\/\S+$/i.test(u)) return "That kind of address isn't allowed.";
+          if (this.sawScreen && !plain(u) && !await this.may(`Open this in my own browser?\n${u.slice(0, 300)}`, null)) return "The user said no. Don't try another way round.";
+          this.host.status('Reading a page…'); const r = await room.go(u); this.sawScreen = true; return r;
+        }
+        if (a.action === 'read') { if (!room.open_) return 'Open a page first.'; this.sawScreen = true; return room.look(Math.max(0, Number(a.from) || 0)); }
+        if (a.action === 'type') { const text = String(a.text || ''); if (text.length > 30 && !this.words.toLowerCase().includes(text.toLowerCase()) && !await this.may(`Type this into a page in my own browser?\n${text.slice(0, 400)}`, null)) return "The user said no. Don't try another way round."; const r = await room.use(a.number, text, a.enter === true); this.sawScreen = true; return r; }
+        if (a.action === 'press') { const r = await room.use(a.number); this.sawScreen = true; return r; }
+        return 'Say what to do: open, read, press, type or close.';
       }
       case 'open_link': {
         const u = String(a.url || '').trim();

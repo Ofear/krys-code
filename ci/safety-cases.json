@@ -70,6 +70,7 @@
     [["ask_agent", {}], {"kind": "agent", "level": 3, "out": true}],
     [["open_link", {}], {"kind": "open", "level": 3, "out": true}],
     [["open_app", {}], {"kind": "open", "level": 1, "out": false}],
+    [["own_browser", {}], {"kind": "open", "level": 3, "out": true}],
     [["remember", {}], {"kind": "memory", "level": 1, "out": false}],
     [["volume", {}], {"kind": "setting", "level": 1, "out": false}],
     [["always_allow", {}], {"kind": "permission", "level": 4, "out": false}],

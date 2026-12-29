@@ -273,6 +273,12 @@ function answered(q) {
 /** The user has handed over the everyday decisions: for the work at hand, which outlives a restart, or for good when they said so. */
 const HANDED = 45 * 60000, trust = words => { store.d.trusted = Date.now() + HANDED; store.d.trustedIn = store.d.req || 0; if (permit.lasting(words) && store.get('ask') !== 'own' && strict()) lasting_ = 'settings'; else if (permit.lasting(words) && store.get('ask') !== 'own') { noted('lasting', words); receipts.add('You let me work on my own from now on', { back: { way: 'ask', value: store.get('ask') }, asked: 'You said so', q: words }); store.set('ask', 'own'); lasting_ = true; } store.save(); push(); };
 let lasting_ = false, leaned_ = 0, tools_ = null, broker = null, taskNo = 0, oneRun = null;
+/** Krys' own browser: a window nobody sees, with a store of its own that is gone when it closes. It can't download, open other windows, or be given the camera, the microphone or the place. */
+const room = new (require('./workroom').Workroom)({ make: () => {
+  const ses = session.fromPartition('krys-room-' + Date.now()); ses.setPermissionRequestHandler((w, p, cb) => cb(false)); ses.setPermissionCheckHandler(() => false); ses.on('will-download', e => e.preventDefault());
+  const w = new BrowserWindow({ width: 1200, height: 900, show: false, skipTaskbar: true, focusable: false, webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true } });
+  w.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) w.loadURL(url).catch(() => {}); return { action: 'deny' }; }); w.webContents.on('will-navigate', (e, url) => { if (!/^https?:/i.test(url)) e.preventDefault(); }); w.webContents.setAudioMuted(true); return w;
+} });
 /** The newer rules first only keep a note of what they would have stopped, so their cost is known before they count. They count once the user turns them on. */
 const strict = () => store.get('rules') === 'on', noted = (rule, what) => { store.d.watched = [...(store.d.watched || []), { t: Date.now(), rule, what: String(what || '').slice(0, 120) }].slice(-200); store.save(); };
 /** This device's own pair of keys. The secret half is kept in the system's keychain; without one it lasts until Krys is closed. */
@@ -527,7 +533,7 @@ async function ask(q, from, via, far, item) {
     hide: here(minutes => { hideAfter = { minutes }; }),
     timer: (sec, label) => startTimer({ at: Date.now() + sec * 1000, label }, true),
     remember: (f, old, read) => { const r = brain.mind.remember(f, old, false, read); brain.changed(); return r; }, forget: i => { const r = brain.mind.forget(i); brain.changed(); return r; },
-    openLink: u => shell.openExternal(u), clipboard: () => clipboard.readText(), copy: t => clipboard.writeText(t),
+    room: from || far ? null : room, openLink: u => shell.openExternal(u), clipboard: () => clipboard.readText(), copy: t => clipboard.writeText(t),
   } });
   brain.mind.heardName(far ? '' : q); const with_ = tools.files; for (const f of with_) f.fresh = false; const given = await attached.told(with_); if (mine !== turn) { over(); return; }
   if (from || far || with_.length) tools.sawScreen = true; if (item?.ai) tools.sawScreen = true; // an agent's, a device's, or a file's words count as read, not as the user's own
@@ -940,5 +946,5 @@ app.whenReady().then(() => {
   menu(); bind();
   if (store.missing(store.provider()) && !startup.quiet() || process.argv.includes('--settings')) openSettings();
 });
-if (test) global.companion = { usage: () => usage, ahead: () => ahead, seen: () => seen, glance, seenWhy, better: () => better, proof: () => lastProof, proofs: () => proofs, ask_: q => confirm(q, turn), viewer: () => view_, eye: () => eye_, frame, watching: () => watching_, watchedBy: () => watchedBy, trusted: () => onOwn(), tasks: () => tasks, nextTask, running: () => !!running, tongue, tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, broker: () => broker, judge: () => judge, quietly, teach, ask: q => ask(q), calls, timerDone, menu, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, type, hide: () => hideCaption(), files: () => files, take: l => take(l), set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
+if (test) global.companion = { usage: () => usage, ahead: () => ahead, seen: () => seen, glance, seenWhy, better: () => better, proof: () => lastProof, proofs: () => proofs, ask_: q => confirm(q, turn), viewer: () => view_, eye: () => eye_, frame, watching: () => watching_, watchedBy: () => watchedBy, trusted: () => onOwn(), tasks: () => tasks, nextTask, running: () => !!running, tongue, tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, broker: () => broker, room: () => room, judge: () => judge, quietly, teach, ask: q => ask(q), calls, timerDone, menu, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, type, hide: () => hideCaption(), files: () => files, take: l => take(l), set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
 }

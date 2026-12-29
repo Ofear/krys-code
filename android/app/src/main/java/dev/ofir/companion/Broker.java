@@ -16,13 +16,13 @@ public final class Broker {
         kind("command", 2, "run_command"); kind("service", 2, "use_tool"); kind("device", 3, "use_device"); kind("agent", 3, "ask_agent");
         kind("memory", 1, "remember forget forget_screens teach_me queue_task note_promise note_decision note_aim note_slip watch_for do_tonight done_with change_routine start_goal answer_goal use_idea decision_outcome answer_hint");
         kind("setting", 1, "volume brightness media flashlight hide_crystal set_timer set_alarm hold_notifications calendar_event");
-        kind("open", 1, "open_app open_link show_user copy_text read_aloud");
+        kind("open", 1, "open_app open_link show_user copy_text read_aloud own_browser");
         kind("permission", 4, "always_allow undo");
     }
     /** origin: user, device, agent, queue (the AI put it there) or self. seen: something from outside was read in this request. reads: a connected tool that only reads. sends: a command that can send data out. */
     public static JSONObject describe(String name, String origin, boolean seen, String task, boolean reads, boolean sends) {
         String kind = KIND.containsKey(name) ? KIND.get(name) : "service";
-        boolean out = kind.equals("device") || kind.equals("agent") || kind.equals("service") && !reads || name.equals("open_link") || (kind.equals("command") || name.equals("queue_task")) && sends;
+        boolean out = kind.equals("device") || kind.equals("agent") || kind.equals("service") && !reads || name.equals("open_link") || name.equals("own_browser") || (kind.equals("command") || name.equals("queue_task")) && sends;
         int level = out ? Math.max(3, LEVEL.get(kind)) : kind.equals("service") && reads ? 0 : LEVEL.get(kind);
         try { return new JSONObject().put("tool", name).put("kind", kind).put("level", level).put("out", out).put("origin", origin).put("seen", seen).put("task", task); } catch (JSONException e) { throw new IllegalStateException(e); }
     }
