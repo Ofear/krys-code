@@ -27,6 +27,10 @@ final class PhoneTools implements ChatClient.Tools {
         void picture(byte[] image, String title);
         boolean afar();
         void onOwn();
+        /** True when a lasting change is the user's to make in the settings, which are then opened for them. */
+        default boolean lastingInSettings() { return false; }
+        /** An everyday step went ahead without a question because the user had handed things over. */
+        default void leaned() { }
         void status(String text);
         void clearScreen(boolean hide);       // takes the crystal's windows out of the way for a moment
         void hideCrystal(int minutes);        // 0: until the video stops
@@ -92,7 +96,7 @@ final class PhoneTools implements ChatClient.Tools {
     final List<String> did = new ArrayList<>();
     private boolean may(String q, Permits.Scope s) { return may(q, s, false); }
     private boolean may(final String q, Permits.Scope s, boolean calm) {
-        if (calm && own) { how = "On its own"; return true; }
+        if (calm && own) { host.leaned(); how = "On its own"; return true; }
         if (!standing) s = null;
         if (s != null && permits.ok(s, words)) { host.status("Going ahead: you always allow " + s.label + "."); how = "You always allow this"; return true; }
         final Permits.Scope sc = s;
@@ -386,6 +390,7 @@ final class PhoneTools implements ChatClient.Tools {
         if (name.equals("always_allow") && a.optString("action").equals("everything")) {
             if (!Permits.standing(words) && !Permits.grant(words)) return say("The user has to say that in their own words, such as \"work on your own from now on\".");
             own = true;
+            if (host.lastingInSettings()) return say("You work on your own for this request. A lasting change is the user's to make, under Abilities; the settings are open for them.");
             host.onOwn();
             return say("From now on you work on your own here and ask only before paying, deleting, installing, passwords, and messages they did not ask for. It is under Abilities.");
         }
@@ -569,6 +574,7 @@ final class PhoneTools implements ChatClient.Tools {
                 if (n.isPassword()) return say("That is a password field. The user has to fill it in.");
                 if (!n.isEditable()) return say("That isn't a text field.");
                 String l = ScreenService.fullLabel(n), app = String.valueOf(n.getPackageName());
+                if (app.equals(c.getPackageName())) return say("The Krys app's own windows are for the user to type in.");
                 boolean submit = a.optBoolean("submit");
                 if (Guard.guarded(app) && !yes("Type into " + title(app) + "?")) return say("The user said no.");
                 touched = title(app);

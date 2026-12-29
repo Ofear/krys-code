@@ -271,9 +271,18 @@ function answered(q) {
   if (permit.grant(q)) { trust(q); asking(true); return true; } const v = yesNo(q); if (v === null) return false; set('thinking'); asking(v); return true;
 }
 /** The user has handed over the everyday decisions: for the work at hand, which outlives a restart, or for good when they said so. */
-const HANDED = 45 * 60000, trust = words => { store.d.trusted = Date.now() + HANDED; if (permit.lasting(words) && store.get('ask') !== 'own') { receipts.add('You let me work on my own from now on', { back: { way: 'ask', value: store.get('ask') }, asked: 'You said so', q: words }); store.set('ask', 'own'); lasting_ = true; } store.save(); push(); };
-let lasting_ = false;
-const onOwn = () => store.get('ask') === 'own' || Date.now() < (store.d.trusted || 0);
+const HANDED = 45 * 60000, trust = words => { store.d.trusted = Date.now() + HANDED; store.d.trustedIn = store.d.req || 0; if (permit.lasting(words) && store.get('ask') !== 'own' && strict()) lasting_ = 'settings'; else if (permit.lasting(words) && store.get('ask') !== 'own') { noted('lasting', words); receipts.add('You let me work on my own from now on', { back: { way: 'ask', value: store.get('ask') }, asked: 'You said so', q: words }); store.set('ask', 'own'); lasting_ = true; } store.save(); push(); };
+let lasting_ = false, leaned_ = 0;
+/** The newer rules first only keep a note of what they would have stopped, so their cost is known before they count. They count once the user turns them on. */
+const strict = () => store.get('rules') === 'on', noted = (rule, what) => { store.d.watched = [...(store.d.watched || []), { t: Date.now(), rule, what: String(what || '').slice(0, 120) }].slice(-200); store.save(); };
+/** "Just do it" was said for one request. A later, different request is not what it was said for. */
+const carried = () => (store.d.trustedIn || 0) !== (store.d.req || 0);
+const onOwn = () => store.get('ask') === 'own' || Date.now() < (store.d.trusted || 0) && !(strict() && carried());
+/** Is the keyboard in Krys' own text box or settings, or is this spot on its settings window? at: where on the screen, from 0 to 1. */
+function ownSpot(at) {
+  const f = BrowserWindow.getFocusedWindow(); if (f && (f === settings || f === caption)) return true; if (!at || !settings || settings.isDestroyed() || !settings.isVisible() || settings.isMinimized()) return false;
+  const d = screen.getPrimaryDisplay().bounds, x = d.x + at.x * d.width, y = d.y + at.y * d.height, b = settings.getBounds(); return x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height;
+}
 function type(hint = '') { if (asking && !talk) return typeAnswer(); if (running && !talk && state === 'thinking') return show(level.shown, { typing: true, force: true }); stopWork(); if (hidden) setHidden(false); set('idle'); heard = ''; brain.pull(); show(hint, { typing: true }); }
 // ---- files the user hands over; they stay with this chat until it is closed or they are taken off ----
 
@@ -475,7 +484,7 @@ function openReach() {
 /** far: a task from another device, instead of a question asked here. */
 async function ask(q, from, via, far, item) {
   if (asking && !from && !via && !far && !item && answered(q)) return;
-  if (!from && !far && !item) { spokeIn = langOf(q) || spokeIn; if (permit.grant(q)) trust(q); }
+  if (!from && !far && !item) { store.d.req = (store.d.req || 0) + 1; spokeIn = langOf(q) || spokeIn; if (permit.grant(q)) trust(q); }
   if (via) { turn++; abort?.abort(); abort = null; if (asking) { const a = asking; asking = null; a(false); } } else stopWork();
   const mine = turn, p = store.provider(), missing = store.missing(p);
   if (missing && far) return { failed: missing + ', on that device.' };
@@ -498,14 +507,15 @@ async function ask(q, from, via, far, item) {
   const cut = new Sentences(), here = f => (...a) => { if (mine === turn) return f(...a); };
   const status = here(t => { show(t); far?.say?.(t); });
   if (store.get('actions') && store.get('control')) dive = makeHands(status); if (far) farHands = dive;
-  const tools = new Tools({ dive, files: from || far ? [] : [...files], actions: store.get('actions'), signal, question: q, words: item ? item.said : q, permits: from ? null : permits, devices: from || far || !store.get('actions') ? [] : reach?.devices.map(d => d.name) || [], self: from ? null : { mind: brain.mind, me: me(), future: futureMe, words, changed: () => { brain.changed(); push(); }, meets: { get: () => store.d.meets || {}, set: v => { store.d.meets = Object.fromEntries(Object.entries(v).filter(([, m]) => Date.now() - m.t < 30 * 864e5)); store.save(); } } }, receipts, own: !from && onOwn(), ask: from ? 'every' : store.get('ask') === 'own' || far && store.get('ask') === 'task' ? 'risky' : store.get('ask'), mcp, commands: store.get('cli'), agents, better: from ? null : better, ...(far ? permit.forwarded(far, store.get('ask')) : {}), host: {
+  const tools = new Tools({ dive, home: app.getPath('userData'), files: from || far ? [] : [...files], actions: store.get('actions'), signal, question: q, words: item ? item.said : q, permits: from ? null : permits, devices: from || far || !store.get('actions') ? [] : reach?.devices.map(d => d.name) || [], self: from ? null : { mind: brain.mind, me: me(), future: futureMe, words, changed: () => { brain.changed(); push(); }, meets: { get: () => store.d.meets || {}, set: v => { store.d.meets = Object.fromEntries(Object.entries(v).filter(([, m]) => Date.now() - m.t < 30 * 864e5)); store.save(); } } }, receipts, own: !from && onOwn(), ask: from ? 'every' : store.get('ask') === 'own' || far && store.get('ask') === 'task' ? 'risky' : store.get('ask'), mcp, commands: store.get('cli'), agents, better: from ? null : better, ...(far ? permit.forwarded(far, store.get('ask')) : {}), host: {
     recall: (queries, o) => brain.old.search(queries, o), jpeg: b => jpeg(nativeImage.createFromBuffer(Buffer.from(b, 'base64')), 1280).jpeg,
     stepped: (n, w) => job?.step(n, w), tasks: from || far ? null : { add: queue, act: taskTool },
     status, confirm: (t, always, core) => far && far.ask ? Promise.race([confirm(t, mine, always, core), far.ask(t, always).then(v => { if (mine === turn && asking) asking(v); return v; })]) : confirm(t, mine, always, core),
     screens: !from && seen && (store.get('seen') || seen.names().length) ? { why: seenWhy, search: (q, o) => seen.search(q, o), picture: id => seen.picture(id), forget: forgetSeen } : null,
     usage: usage_, used: (n, bad) => usage?.tool(n, bad), known: known_, teach: far || from ? null : n => { showing = n; }, judge: store.get('guess') && !from ? judge : null,
     reach: (d, t, said) => reach.send(d, t, said, { status, confirm: (x, always) => confirm(x, mine, always), signal, did: l => tools.did.push(...l.map(x => `On ${d}: ${x}`.slice(0, 200))), viewable: eye => { eye_ = eye && { eye, name: d }; if (eye && mine === turn) show(level.shown); } }),
-    onOwn: () => { store.set('ask', 'own'); push(); }, show: async m => { if (far && far.ask) { const b = m.jpeg ? Buffer.from(m.jpeg, 'base64') : m.data; if (b) pic = jpeg(nativeImage.createFromBuffer(b), 1600).jpeg; else throw new Error('Only pictures can be sent to another device. Give its address in your answer instead.'); } else viewer(m); },
+    onOwn: () => { if (strict()) { lasting_ = 'settings'; return false; } noted('lasting', q); store.set('ask', 'own'); push(); return true; }, mine: ownSpot, asking: () => !!asking,
+    leaned: () => { if (store.get('ask') !== 'own' && carried() && !item && leaned_ !== store.d.req) { leaned_ = store.d.req; noted('trust', q); } }, show: async m => { if (far && far.ask) { const b = m.jpeg ? Buffer.from(m.jpeg, 'base64') : m.data; if (b) pic = jpeg(nativeImage.createFromBuffer(b), 1600).jpeg; else throw new Error('Only pictures can be sent to another device. Give its address in your answer instead.'); } else viewer(m); },
     hideForLook: v => hideForLook(v, mine), letThrough, paste, differ,
     hide: here(minutes => { hideAfter = { minutes }; }),
     timer: (sec, label) => startTimer({ at: Date.now() + sec * 1000, label }, true),
@@ -525,6 +535,7 @@ async function ask(q, from, via, far, item) {
     if (far) { set('idle'); show(clean(full)); hideCaption(12000); return { text: clean(full), did: tools.did, ...(pic ? { pic } : {}) }; }
     if (via) { via.t.did.push(...tools.did); if (talk === via.t) { via.t.line.tell('commentary', clean(full) || 'Nothing came back.', via.id); set('listening'); show(clean(full)); if (hideAfter) { const h = hideAfter; stopWork(); set('idle'); setHidden(true, h.minutes); } } return full; }
     if (chat.history.at(-1) !== known) { brain.said(from ? `(asked by the agent ${from}) ${q}` : q, full, tools.did); learnSoon(); } // a refused turn isn't kept
+    if (lasting_ === 'settings') { lasting_ = false; shown = full += `\n\n${inLang('For this request I work on my own. To make it lasting, turn it on under Abilities.', tongue())}`; openSettings(); }
     if (lasting_) { lasting_ = false; shown = full += `\n\n${inLang('From now on I work on my own.', tongue())}`; }
     show(clean(full)); say(shown ? cut.rest() : full);
     answerDone = true; endVoice();
@@ -588,7 +599,7 @@ ipcMain.on('send', (e, n, ...a) => { if (Object.hasOwn(on, n)) on[n](...a); });
 function view() {
   const p = store.provider();
   return { platform: 'desktop', mind: brain.view(), version: app.getVersion(), changes: NEWS, running: !hidden, provider: p.id, providers: PROVIDERS.map(q => ({ id: q.id, name: q.name, search: q.search, custom: !!q.custom, keyHint: q.keyHint, hasKey: store.hasKey(q.id), model: store.model(q), base: store.base(q), ready: !store.missing(q) })),
-    usage: usage?.view(), budget: store.get('budget'), startup: startup ? startup.on() : store.get('startup'), seenUse: store.get('seenUse'), notice: store.get('notice'), early: store.get('early'), drift: store.get('drift'),
+    usage: usage?.view(), budget: store.get('budget'), startup: startup ? startup.on() : store.get('startup'), seenUse: store.get('seenUse'), rules: store.get('rules'), watched: (store.d.watched || []).filter(w => Date.now() - w.t < 7 * 864e5).length, notice: store.get('notice'), early: store.get('early'), drift: store.get('drift'),
     seen: store.get('seen'), seenPics: store.get('seenPics'), seenNot: store.get('seenNot'), seenDays: store.get('seenDays'), seenWhy: seenWhy(), seenAt: seen?.view(),
     voices: store.voices(), voice: store.voice(), liveVoices: store.liveVoices(), liveVoice: store.liveVoice(), hands: portal || !!divePath(), portal, checked: store.get('checked'), shortcutOk, wayland, os: process.platform,
     ...Object.fromEntries(['about', 'gender', 'style', 'size', 'captions', 'speak', 'follow', 'talk', 'search', 'actions', 'control', 'ask', 'shortcut', 'cli', 'learn', 'door', 'doorLan', 'doorKnows', 'helper', 'night', 'guess', 'reach', 'improve', 'proof'].map(k => [k, store.get(k)])),

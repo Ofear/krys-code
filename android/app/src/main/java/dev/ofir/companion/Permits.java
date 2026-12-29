@@ -73,4 +73,17 @@ public final class Permits {
     }
     public synchronized void add(Scope s) { JSONArray l = list(); if (s == null || at(l, s.key) >= 0) return; try { l.put(new JSONObject().put("key", s.key).put("label", s.label).put("t", System.currentTimeMillis()).put("n", 0)); } catch (JSONException e) { return; } store.set(l.toString()); }
     public synchronized void drop(String key) { JSONArray l = list(), o = new JSONArray(); for (int i = 0; i < l.length(); i++) if (!l.optJSONObject(i).optString("key").equals(key)) o.put(l.optJSONObject(i)); store.set(o.toString()); }
+    /** The list of what the newer rules would have changed, with one more line: the last 200, as JSON. */
+    static String noted(String list, String rule, String what, long now) {
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(list), out = new org.json.JSONArray();
+            a.put(new org.json.JSONObject().put("t", now).put("rule", rule).put("what", what == null ? "" : what.substring(0, Math.min(120, what.length()))));
+            for (int i = Math.max(0, a.length() - 200); i < a.length(); i++) out.put(a.get(i));
+            return out.toString();
+        } catch (org.json.JSONException e) { return "[]"; }
+    }
+    /** How many of them are from the last seven days. */
+    static int notedLately(String list, long now) {
+        try { org.json.JSONArray a = new org.json.JSONArray(list); int n = 0; for (int i = 0; i < a.length(); i++) if (now - a.getJSONObject(i).optLong("t") < 7 * 86400000L) n++; return n; } catch (org.json.JSONException e) { return 0; }
+    }
 }

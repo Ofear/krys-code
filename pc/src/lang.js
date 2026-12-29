@@ -20,6 +20,7 @@ const FIXED = [
   [/^I'm here\. Just talk, any time\. (?:Click|Tap) me to hang up\.$/, 'אני כאן. אפשר פשוט לדבר. לחיצה עליי מסיימת את השיחה.'], [/^I hung up, because it was quiet\. (?:Click|Tap) me to talk\.$/, 'ניתקתי, כי היה שקט. לחיצה עליי מחזירה אותי.'],
   [/^I didn't catch that\. (?:Click|Tap) me to try again\.$/, 'לא הצלחתי להבין. לחיצה עליי, וננסה שוב.'],
   [/^Added to the queue\. It comes next\.$/, 'הוספתי לתור. זה הבא בתור.'], [/^Added to the queue, after (\d+) others?\.$/, 'הוספתי לתור. לפניו: $1.'],
+  [/^For this request I work on my own\..*$/s, 'בבקשה הזאת אני בעבודה עצמאית. כדי שזה יישאר, אפשר להפעיל את זה תחת Abilities.'],
   [/^From now on I work on my own.*$/s, 'מעכשיו אני בעבודה עצמאית, ובשאלות רק על מה שחשוב. אפשר לשנות את זה תחת Abilities.'],
   [/^Done: /, 'הסתיים: '], [/^Did not work: /, 'לא הצליח: '], [/^Needs your OK: /, 'מחכה לאישור שלך: '], [/^Time's up: (.*)\.$/, 'הזמן נגמר: $1.'], [/^Time's up\.$/, 'הזמן נגמר.'],
   [/^Today on: /, 'התקדמות היום: '], [/^About your goal: /, 'שאלה על המטרה: '], [/^Reached: /, 'המטרה הושגה: '], [/^You promised(?: ([^:]+))?: /, 'הבטחת ל$1: ', 'הבטחת: '], [/^Good morning$/, 'בוקר טוב'], [/^It happened$/, 'זה קרה'],

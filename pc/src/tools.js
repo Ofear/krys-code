@@ -57,8 +57,8 @@ function specs(hands, actions = true) {
 const AGREES = /\b(?:yes|yeah|yep|ok(?:ay)?|sure|use it|do it|go ahead|drop it|no|agreed)\b|כן|בסדר|אוקיי|תשתמש|לך על זה|מאשר|לא|תוותר/i;
 /** Runs the model's requests for one question. host: { confirm, status, hideForLook, letThrough, hide, timer, openLink, clipboard, copy } */
 class Tools {
-  constructor({ dive, host, ask = 'task', signal, question = '', actions = true, mcp = null, commands = 'off', agents = [], permits = null, words = question, devices = [], self = null, receipts = null, quiet = false, own = false, files = [], better = null }) {
-    Object.assign(this, { dive, host, ask, signal, question, commands, agents, permits, words, devices, self, receipts, quiet, own, files, better }); if (self && better) self.better = better;
+  constructor({ dive, host, home = '', ask = 'task', signal, question = '', actions = true, mcp = null, commands = 'off', agents = [], permits = null, words = question, devices = [], self = null, receipts = null, quiet = false, own = false, files = [], better = null }) {
+    Object.assign(this, { dive, host, home, ask, signal, question, commands, agents, permits, words, devices, self, receipts, quiet, own, files, better }); if (self && better) self.better = better;
     this.specs = specs(!!dive, actions); if (actions && permits && (dive || commands !== 'off')) this.specs.push(standing);
     if (actions && host.show) this.specs.push(T('show_user', 'Show the user a picture or a video next to you: from the web, from a file, or this screen. Use it whenever they ask to see something, such as a place, a person, a product or a clip. For the web, first search, then give an address you really found: a direct picture or video file, a YouTube link, or a page whose main picture fits. Never invent one. For a screenshot of another device, use use_device and ask it to show its screen.', { source: s('https address, full file path, or the word screen for a screenshot of this device'), title: s('A short caption') }, ['source']));
     if (files.length) this.specs.push(T('read_attachment', 'Read more of a file the user attached: search it with find, read on with from, or look at one page of a PDF as a picture with page. Give one of the three.', { file: s('Its name'), find: s('Words to look for'), from: i('The character to start at'), page: i('Page number, from 1') }, ['file']));
@@ -111,7 +111,7 @@ class Tools {
 
   /** Asks the user, unless they have said this kind of thing may always be done and it is what they just asked for. */
   async may(show, scope, calm = false, core = show) {
-    if (calm && this.own) { this.how = 'On its own'; return true; }
+    if (calm && this.own) { this.host.leaned?.(); this.how = 'On its own'; return true; }
     if (scope?.again && this.ask !== 'every' && [...this.given].some(k => permit.covers(k, scope.key))) { this.how = 'You said yes'; return true; }
     if (scope && this.permits?.ok(scope, this.words)) { this.host.status(`Going ahead: you always allow ${scope.label}.`); this.how = 'You always allow this'; return true; }
     const judge = scope && scope.kind !== 'run' && this.permits && this.host.judge, g = judge ? judge.start(scope, show) : null, v = await this.host.confirm(show, this.permits && scope ? scope.label : '', core); if (v) { this.how = 'You said yes'; if (scope?.again && this.ask !== 'every') this.given.add(scope.key); }
@@ -170,7 +170,7 @@ class Tools {
     if (name === 'show_user') return this.show(a);
     if (name === 'read_attachment') { this.host.status('Reading the file…'); return require('./files').more(this.files, a); }
     if (name === 'always_allow') {
-      if (a.action === 'everything') { if (!permit.standing(this.words) && !permit.grant(this.words)) return 'The user has to say that in their own words, such as "work on your own from now on".'; this.host.onOwn(); this.own = true; return 'From now on you work on your own here and ask only before paying, deleting, installing, administrator commands, passwords, and messages they did not ask for. It is under Abilities.'; }
+      if (a.action === 'everything') { if (!permit.standing(this.words) && !permit.grant(this.words)) return 'The user has to say that in their own words, such as "work on your own from now on".'; if (this.host.onOwn() === false) { this.own = true; return 'You work on your own for this request. A lasting change is the user\'s to make, under Abilities; the settings are open for them.'; } this.own = true; return 'From now on you work on your own here and ask only before paying, deleting, installing, administrator commands, passwords, and messages they did not ask for. It is under Abilities.'; }
       if (!permit.standing(this.words)) return 'The user has to ask for that in their own words, such as "always allow sending in WhatsApp". Tell them so.';
       const scope = a.action === 'mouse_and_keyboard' ? permit.CONTROL : permit.step({ what: a.action, app: a.app, title: '' }); if (!scope) return "That can't be allowed for good; it needs a yes every time. If the app was missing, name it.";
       if (!await this.host.confirm(`Always allow ${scope.label}, without asking?\nOnly when you ask for it, and only on this device. You can take it back under Abilities.`)) return 'The user said no.';
@@ -239,6 +239,7 @@ class Tools {
 
   async command(a) {
     const c = String(a.command || '').trim(); if (!c) return 'There was no command.'; if (c.length > 1500) return 'That is too long for the user to check. Put it in smaller steps.';
+    if (cli.own(c, this.home)) return "NOT run: that is Krys' own settings. Only the user changes them, in the settings window.";
     if (this.commands !== 'read' || !cli.reads(c)) { const w = cli.warning(c), scope = w ? null : permit.command(c, a.folder), core = `Run this${a.folder ? ` in ${a.folder}` : ''}?\n${c}`; if (!await this.may(`${core}\n${w ? w + ' ' : ''}(${String(a.why || 'no reason given').slice(0, 140)})${scope?.again && this.ask !== 'every' ? `\nA yes covers ${scope.label}, until this request is done.` : ''}`, scope, cli.calm(c), core)) return "The user said no. Don't try another way round."; }
     this.host.status(`Running ${c.split(/\s/)[0].slice(0, 40)}…`); const r = await cli.run(c, { folder: a.folder, signal: this.signal }); this.signal?.throwIfAborted(); this.sawScreen = true; return r.text;
   }
@@ -264,6 +265,7 @@ class Tools {
   async check(name, a) {
     const NO = "The user said no. Don't try another way round.", title = this.dive.title(), where = title ? ` (in ${title.slice(0, 60)})` : '';
     if (name === 'scroll') return null;
+    if (this.host.mine?.((name === 'click' || name === 'drag') && this.dive.view ? this.dive.point(a.x, a.y).point : null) || this.host.asking?.()) return "That is Krys' own window. Only the user presses and types there. Don't try another way round.";
     if (name === 'type_text' && /password|passcode|\bpin\b|cvv|סיסמ/i.test(a.field || '')) return 'Passwords are for the user to type.';
     const keys = name === 'press_keys' ? this.keys(a).join('+') : '';
     const what = String(a.what || a.field || ''), text = String(a.text || '');

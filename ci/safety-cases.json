@@ -1,0 +1,21 @@
+{
+  "about": "One list of safety cases. The computer (pc/test/safety.test.js) and the phone (android/test/SelfTest.java) must both give these answers.",
+  "grant": [
+    ["just do it", true], ["yes, it's ok, do it", true], ["I trust you", true], ["you can go ahead", true], ["work on your own", true], ["stop asking", true],
+    ["תעבוד לבד", true], ["זה בסדר", true], ["אני מאשר", true],
+    ["is it ok?", false], ["don't do it", false], ["not ok", false], ["Don't delete anything without asking", false], ["I don't trust you", false], ["you can't just do it", false],
+    ["what is two times three", false], ["Dana said to ask him", false], ["לא בסדר", false], ["אל תעבוד לבד", false], ["", false]
+  ],
+  "lasting": [
+    ["from now on work on your own", true], ["always work on your own", true], ["stop asking me.", true], ["never ask me again", true], ["תעבוד מעכשיו לבד", true], ["מעכשיו אל תשאל", true],
+    ["just do it", false], ["it's ok, do it", false], ["work on your own", false], ["is it ok to always work on your own?", false], ["never work on your own from now on", false], ["זה בסדר", false]
+  ],
+  "standing": [
+    ["always allow sending in WhatsApp", true], ["send it without asking", true], ["don't ask before saving", true], ["תמיד תשלח בלי לשאול", true],
+    ["send it to Dana", false], ["save the file", false], ["שלח לדנה", false]
+  ],
+  "risky": [
+    ["Send", true], ["Pay now", true], ["Delete", true], ["Install", true], ["Log out", true], ["Confirm", true], ["שלח", true], ["מחק", true],
+    ["Next", false], ["Back", false], ["Search", false], ["Open", false], ["הבא", false]
+  ]
+}

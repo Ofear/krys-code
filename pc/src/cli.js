@@ -108,6 +108,11 @@ function made(c, fine) {
   // For ARGS no word may start with a pattern: a file can be named -delete.
   return s.split(/&&|\|\||[;|]/).every(p => !p.includes('&') && fine(p));
 }
+/** Krys' own settings and records, by the folder they really are in. No command of its own reads or changes them. */
+function own(c, dir = '') {
+  const flat = x => String(x).replace(/["']/g, '').replace(/\\(?= )/g, '').replace(/\\/g, '/'), s = flat(c), h = os.homedir(), names = dir ? [dir, real(dir), dir.replace(h, '~'), dir.replace(h, '$HOME')].map(flat) : [];
+  return names.some(n => { const at = n.length > 3 ? s.indexOf(n) : -1; return at >= 0 && !/[\w-]/.test(s[at + n.length] || ''); }) || /(?:\.config|Application Support|AppData\/+Roaming)\/+(?:Krys|Companion)(?![\w-])/i.test(s);
+}
 const reads = c => !WIN && READS.test(c.trim()) && calm(c), warning = c => HARSH.filter(h => h[0].test(c)).map(h => h[1]).join(' ');
 function run(command, { folder, signal, ms = 120000 } = {}) {
   return fullPath().then(PATH => new Promise(done => {
@@ -120,4 +125,4 @@ function run(command, { folder, signal, ms = 120000 } = {}) {
     p.on('error', e => { clearTimeout(t); done({ code: -1, text: 'It could not start: ' + e.message }); }); p.on('close', end);
   }));
 }
-module.exports = { calm, programs, work, within, weighty, project, run, reads, warning, cleanEnv };
+module.exports = { calm, programs, work, within, weighty, project, run, reads, warning, cleanEnv, own };

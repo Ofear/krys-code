@@ -5,6 +5,14 @@ public class SelfTest { static int bad; static void ok(boolean b, String n) { Sy
  static long now = System.currentTimeMillis(); static boolean away; static String reply = ""; static List<String> told = new ArrayList<>(), asked = new ArrayList<>();
 
  static void more() throws Exception {
+  { // one list of safety cases, the same as on the computer
+    org.json.JSONObject cases = new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("../ci/safety-cases.json")), "UTF-8"));
+    for (String name : new String[] { "grant", "lasting", "standing", "risky" }) { org.json.JSONArray l = cases.getJSONArray(name); StringBuilder off = new StringBuilder();
+      for (int i = 0; i < l.length(); i++) { String t = l.getJSONArray(i).getString(0); boolean want = l.getJSONArray(i).getBoolean(1), got = name.equals("grant") ? Permits.grant(t) : name.equals("lasting") ? Permits.lasting(t) : name.equals("standing") ? Permits.standing(t) : Guard.risky(t); if (got != want) off.append(" [").append(t).append("]"); }
+      ok(off.length() == 0, "shared safety cases: " + name + ", the same as on the computer" + off); }
+    String n = Permits.noted("[]", "trust", "Open the editor", 1000L); n = Permits.noted(n, "lasting", null, 2000L);
+    ok(new org.json.JSONArray(n).length() == 2 && Permits.notedLately(n, 3000L) == 2 && Permits.notedLately(n, 3000L + 8 * 86400000L) == 0, "newer rules: what they would have changed is noted, and counted for a week");
+  }
   // tasks, history, language, goals and one yes that counts: the same cases as test/tasks.test.js
   { final Mind g = new Mind(new JSONObject()); final String[] doing = {""}; final long[] at = {1000000000000L}; final boolean[] trust = {false}; final String[] who = {"phone1"};
     Tasks k = new Tasks(new Tasks.Host() { public Mind mind() { return g; } public String me() { return who[0]; } public String name() { return "phone"; } public Permits.Store doing() { return new Permits.Store() { public String get() { return doing[0]; } public void set(String v) { doing[0] = v; } }; } public void changed() { } public boolean trusts() { return trust[0]; } public long now() { return at[0]; } });

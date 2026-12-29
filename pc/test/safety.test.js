@@ -8,3 +8,14 @@ test('a command gets the system and the tools, never a token that happens to be 
   process.env.KRYS_TEST_TOKEN = 'sk-secret'; process.env.KRYS_DOOR = 'door';
   try { const r = await cli.run('echo "[$KRYS_TEST_TOKEN$KRYS_DOOR]"; echo "home=$HOME"'); assert.match(r.text, /\[\]/); assert.match(r.text, /home=\//); } finally { delete process.env.KRYS_TEST_TOKEN; delete process.env.KRYS_DOOR; }
 });
+
+const cases = require('../../ci/safety-cases.json'), permit = require('../src/permit'), guard = require('../src/guard');
+for (const [name, f] of Object.entries({ grant: permit.grant, lasting: permit.lasting, standing: permit.standing, risky: guard.risky }))
+  test(`shared safety cases: ${name}, the same as on the phone`, () => { for (const [text, want] of cases[name]) assert.strictEqual(!!f(text), want, `${name}: “${text}”`); });
+
+test('Krys’ own settings folder is not for its commands, however it is written', () => {
+  const dir = require('node:os').homedir() + '/.config/Krys';
+  for (const c of ['cat ~/.config/Krys/settings.json', 'sed -i s/risky/own/ "$HOME/.config/Krys/settings.json"', `cp x ${dir}/settings.json`, "cat ~/'.config'/Krys/receipts", 'cat ~/Library/Application\\ Support/Krys/settings.json', 'type C:\\Users\\u\\AppData\\Roaming\\Krys\\settings.json'])
+    assert.ok(cli.own(c, dir), c);
+  for (const c of ['ls ~/.config/Krystal', 'npm test', 'cat ~/.config/Krys-notes/a.txt', 'ls ~/Projects/krys-code/pc']) assert.ok(!cli.own(c, dir), c);
+});

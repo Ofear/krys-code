@@ -98,10 +98,13 @@ function checked() {
     r?.jpeg && el('figure', { className: 'seen' }, el('img', { src: 'data:image/jpeg;base64,' + r.jpeg, alt: 'What Krys saw' }), el('figcaption', {}, 'What Krys saw just now'))];
 }
 const macSwitch = (which, title, note) => row(title, note, S.macNeeds === null || which === 'screen' && S.macNeeds === 'hands' ? el('span', { className: 'good' }, 'On') : button('Allow', async () => { S = await call('macAllow', which); render(); }, true));
+const rules = () => [lab('Newer safety rules'), picks([['watch', 'Only note'], ['on', 'On']], S.rules, v => set('rules', v)),
+  el('p', { style: 'color:var(--fog);margin-bottom:12px' }, `With these, “just do it” counts for the request it was said in, and working on its own for good is turned on only here. ${S.rules === 'on' ? 'They are on.' : `For now they only note what they would have changed: ${S.watched || 0} time${S.watched === 1 ? '' : 's'} in the last 7 days.`}`)];
 function reach() {
   if (S.platform === 'android') return group(null, 'It looks at the screen only when a request needs it, never fills in passwords, and asks before sending, paying or deleting.',
     toggle('actions', 'Use the phone', 'Media, volume, apps, timers and more'),
     S.actions && toggle('own', 'Work on its own', 'Asks only before paying, deleting, installing, and messages you did not ask for'),
+    ...(S.actions && !S.own ? rules() : []),
     S.actions && perm(S.perms.screen, 'See and use the screen', S.perms.screen ? null : 'In the list that opens, look for Krys under Installed apps or Downloaded apps', 'Allow', 'screen'),
     S.actions && !S.perms.screen && row('Greyed out in that list?', 'On its app page, tap the three dots and choose Allow restricted settings', button('App page', () => call('permission', 'app'))),
     S.actions && S.perms.screen && S.pictures && checked(),
@@ -115,6 +118,7 @@ function reach() {
     S.actions && S.hands && S.control && lab('Ask me first'),
     S.actions && S.hands && S.control && picks([['own', 'Only what matters'], ['risky', 'Every risky step'], ['task', 'Once per request'], ['every', 'Before every step']], S.ask, v => set('ask', v)),
     S.actions && S.hands && S.control && el('p', { style: 'color:var(--fog);margin-bottom:12px' }, S.ask === 'own' ? 'It works on its own. It still asks before paying, deleting, installing, administrator commands and unknown programs, and before sending something you did not ask for. You can also just say “it’s OK, do it” when it asks.' : 'Steps that look like sending, paying, deleting or running commands ask. Saying “just do it” lets it carry on by itself for a while.'),
+    ...(S.actions && S.hands && S.control && S.ask !== 'own' ? rules() : []),
     toggle('search', 'Search the web'));
 }
 const keyName = s => s.replace('Control', 'Ctrl').split('+').join(' ');

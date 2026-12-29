@@ -32,6 +32,7 @@ public final class Lang {
             {"^I didn't catch that\\. (?:Click|Tap) me to try again\\.$", "לא הצלחתי להבין. לחיצה עליי, וננסה שוב."},
             {"^Added to the queue\\. It comes next\\.$", "הוספתי לתור. זה הבא בתור."},
             {"^Added to the queue, after (\\d+) others?\\.$", "הוספתי לתור. לפניו: $1."},
+            {"(?s)^For this request I work on my own\\..*$", "בבקשה הזאת אני בעבודה עצמאית. כדי שזה יישאר, אפשר להפעיל את זה תחת Abilities."},
             {"(?s)^From now on I work on my own.*$", "מעכשיו אני בעבודה עצמאית, ובשאלות רק על מה שחשוב. אפשר לשנות את זה תחת Abilities."},
             {"^Done: ", "הסתיים: "},
             {"^Did not work: ", "לא הצליח: "},

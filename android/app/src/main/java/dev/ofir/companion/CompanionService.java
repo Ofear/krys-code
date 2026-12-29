@@ -619,7 +619,9 @@ public final class CompanionService extends Service implements RecognitionListen
                 return v == null || mine != turn ? 0 : v == 2 && standing.isEmpty() ? 1 : v;
             }
             public boolean afar() { return far != null; }
-            public void onOwn() { prefs.sp.edit().putBoolean("own", true).apply(); }
+            public void onOwn() { noted("lasting", asked); prefs.sp.edit().putBoolean("own", true).apply(); }
+            public boolean lastingInSettings() { if (!strict()) return false; main.post(() -> toSettings(spokeIn)); return true; }
+            public void leaned() { if (!prefs.on("own", true) && carried() && !alone && leaned != prefs.sp.getInt("req", 0)) { leaned = prefs.sp.getInt("req", 0); noted("trust", asked); } }
             public void picture(final byte[] j, final String title) {
                 if (far != null) { far.pic(android.util.Base64.encodeToString(j, android.util.Base64.NO_WRAP)); return; }
                 final Bitmap b = PhoneTools.decode(j, 1600);
@@ -973,14 +975,26 @@ public final class CompanionService extends Service implements RecognitionListen
     /** The user has handed over the everyday decisions: for the work at hand, which outlives a restart, or for good when they said so. */
     private static final long HANDED = 45 * 60000;
     private void trust(String words) {
-        prefs.sp.edit().putLong("trusted", System.currentTimeMillis() + HANDED).apply();
+        prefs.sp.edit().putLong("trusted", System.currentTimeMillis() + HANDED).putInt("trustedIn", prefs.sp.getInt("req", 0)).apply();
         if (!Permits.lasting(words) || prefs.on("own", true)) return;
+        if (strict()) { toSettings(Lang.of(words)); return; }
+        noted("lasting", words);
         prefs.sp.edit().putBoolean("own", true).apply();
         PhoneTools.receipts(this).add("You let me work on my own from now on", "own", true, "You said so");
         Toast.makeText(this, Lang.in("From now on I work on my own.", Lang.of(words)), Toast.LENGTH_LONG).show();
     }
+    private int leaned;
     private boolean trusted() { return System.currentTimeMillis() < prefs.sp.getLong("trusted", 0); }
-    private boolean onOwn() { return prefs.on("own", true) || trusted(); }
+    /** The newer rules first only keep a note of what they would have stopped. They count once the user turns them on. */
+    private boolean strict() { return "on".equals(prefs.sp.getString("rules", "watch")); }
+    private void noted(String rule, String what) { prefs.sp.edit().putString("watched", Permits.noted(prefs.sp.getString("watched", "[]"), rule, what, System.currentTimeMillis())).apply(); }
+    /** "Just do it" was said for one request. A later, different request is not what it was said for. */
+    private boolean carried() { return prefs.sp.getInt("trustedIn", 0) != prefs.sp.getInt("req", 0); }
+    private void toSettings(String lang) {
+        Toast.makeText(this, Lang.in("For this request I work on my own. To make it lasting, turn it on under Abilities.", lang), Toast.LENGTH_LONG).show();
+        startActivity(new Intent(this, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+    private boolean onOwn() { return prefs.on("own", true) || trusted() && !(strict() && carried()); }
     /** The user's words while a question is open: yes, no, or "just do it". Anything else is a new request. */
     private boolean answered(String q) {
         if (Permits.grant(q)) { trust(q); reply.offer(1); return true; }
@@ -1376,7 +1390,7 @@ public final class CompanionService extends Service implements RecognitionListen
     private void ask(final String q, final String live, final Reach.Task far, final java.util.concurrent.BlockingQueue<String[]> done, final org.json.JSONObject item) {
         final boolean alone = item != null; // from the queue: nobody is watching
         if (asking && live == null && far == null && !alone && answered(q)) return;
-        if (far == null && !alone) { String l = Lang.of(q); if (!l.isEmpty()) spokeIn = l; if (Permits.grant(q)) trust(q); }
+        if (far == null && !alone) { prefs.sp.edit().putInt("req", prefs.sp.getInt("req", 0) + 1).apply(); String l = Lang.of(q); if (!l.isEmpty()) spokeIn = l; if (Permits.grant(q)) trust(q); }
         noPicture();
         final int mine = ++turn;
         if (live == null) stopWork(); else stopTask();
