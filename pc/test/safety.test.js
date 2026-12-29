@@ -129,3 +129,18 @@ test('an address Krys may open by itself after reading: a plain page with nothin
   for (const u of ['https://example.com', 'https://example.com/a/b.html', 'http://127.0.0.1:8080/x']) assert.ok(plain(u), u);
   for (const u of ['https://example.com/a?q=a', 'https://example.com/#top', 'https://u:p@example.com/', 'file:///etc/passwd', 'javascript:alert(1)', 'https://example.com/' + 'x'.repeat(130), 'not an address']) assert.ok(!plain(u), u);
 });
+test('much going out in one request after something from outside was read is noted as unusual, once', () => {
+  const notes = [], b = new Broker({ noted: (r, w) => notes.push(r + ': ' + w) }), out = seen => describe('ask_agent', { task: 't1', seen });
+  for (let i = 0; i < 7; i++) b.see(out(true), 'Sent.'); assert.deepStrictEqual(notes, ['unusual: 5 things went out in one request after something from outside was read']);
+  for (let i = 0; i < 9; i++) { b.see(out(false), 'Sent.'); b.see(describe('ask_agent', { task: 't2', seen: true }), 'The user said no.'); b.see(describe('remember', { task: 't3', seen: true }), 'Remembered.'); } assert.strictEqual(notes.length, 1, 'not what the user’s own words sent, not what was refused, not what stays here');
+});
+test('a second opinion: only once the newer rules count, only for a step that reaches out after reading, and it can only make Krys ask', async () => {
+  const { Tools } = require('../src/tools'), asked = [], judged = []; let strict = false, fits = true, say = true;
+  const mk = () => new Tools({ dive: null, broker: new Broker({ strict: () => strict }), task: 't', ask: 'own', own: true, agents: [{ name: 'Helper', ask: 'never', link: { ask: async m => 'ok: ' + m } }], host: { status() {}, confirm: async q => { asked.push(q); return say; }, second: async (w, s) => { judged.push(s); return fits; } } });
+  const go = async (seen, t = mk()) => { t.sawScreen = seen; return (await t.run('ask_agent', { agent: 'Helper', message: 'hello there' })).text; };
+  assert.match(await go(true), /Helper replied/); assert.deepStrictEqual(judged, [], 'while the rules only note, nobody is asked for a second opinion');
+  strict = true; assert.match(await go(false), /Helper replied/); assert.deepStrictEqual(judged, [], 'the user’s own request, with nothing read from outside, needs none');
+  asked.length = 0; assert.match(await go(true), /Helper replied/); assert.strictEqual(judged.length, 1); assert.ok(!asked.some(q => /does not seem to belong/.test(q)), 'it fits: no extra question');
+  fits = false; asked.length = 0; assert.match(await go(true), /Helper replied/); assert.ok(asked.some(q => /does not seem to belong/.test(q)), 'it does not fit: the user is asked');
+  say = false; assert.match(await go(true), /The user said no/);
+});

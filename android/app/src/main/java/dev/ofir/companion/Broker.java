@@ -62,6 +62,8 @@ public final class Broker {
         this.store = store; this.rules = rules; this.most = most; this.same = same;
         try { String x = store == null ? null : store.get(); l = x == null || x.isEmpty() ? new JSONArray() : new JSONArray(x); } catch (JSONException e) { l = new JSONArray(); }
     }
+    /** How much may go out in one request, after something from outside was read, before it is noted as unusual. */
+    static final int ODD = 5;
     private int up(String k) { Integer v = n.get(k); int x = v == null ? 1 : v + 1; n.put(k, x); return x; }
     /** Before an action: null to go on, or what to tell the AI when this request has run in circles. */
     public synchronized String over(JSONObject action, JSONObject a) {
@@ -86,6 +88,7 @@ public final class Broker {
     public synchronized void see(JSONObject action, String text, String how) {
         try {
             JSONObject o = new JSONObject(action.toString()).put("t", System.currentTimeMillis()).put("how", how == null ? "" : how).put("end", ended(text == null ? "" : text)); l.put(o);
+            if (action.optBoolean("out") && action.optBoolean("seen") && !action.optString("task").isEmpty() && o.optString("end").equals("done") && up(action.optString("task") + ":out") == ODD) rules.noted("unusual", ODD + " things went out in one request after something from outside was read");
             if (l.length() > 600) { JSONArray k = new JSONArray(); for (int i = l.length() - 500; i < l.length(); i++) k.put(l.get(i)); l = k; }
             if (store != null && (System.currentTimeMillis() - saved > 4000 || !o.optString("end").equals("done"))) { saved = System.currentTimeMillis(); store.set(l.toString()); }
         } catch (JSONException e) { /* the next one */ }

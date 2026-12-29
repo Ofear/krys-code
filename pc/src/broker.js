@@ -43,7 +43,7 @@ const ended = text => /^The user said no/.test(text) ? 'no' : /^UNSURE/.test(tex
 
 class Broker {
   /** file and safe: where the record is kept, encrypted, on this device only. strict(): the newer rules count. noted(rule, what): they only note. */
-  constructor({ file = '', safe = null, strict = () => false, noted = () => {}, most = 300, same = 30 } = {}) { Object.assign(this, { file, safe, strict, noted, most, same, n: new Map() }); try { this.l = JSON.parse(safe.decryptString(Buffer.from(fs.readFileSync(file, 'utf8'), 'base64'))); } catch { this.l = []; } }
+  constructor({ file = '', safe = null, strict = () => false, noted = () => {}, most = 300, same = 30, odd = 5 } = {}) { Object.assign(this, { file, safe, strict, noted, most, same, odd, n: new Map() }); try { this.l = JSON.parse(safe.decryptString(Buffer.from(fs.readFileSync(file, 'utf8'), 'base64'))); } catch { this.l = []; } }
   /** Before an action: null to go on, or what to tell the AI when this request has run in circles. */
   over(action, a) {
     if (!action.task) return null; const all = action.task + ':', one = all + action.tool + JSON.stringify(a || {}).slice(0, 400), up = k => { const v = (this.n.get(k) || 0) + 1; this.n.set(k, v); return v; };
@@ -62,7 +62,9 @@ class Broker {
     return cover(text);
   }
   /** After it: one line in the record. */
-  see(action, text, how = '') { this.l.push({ t: Date.now(), ...action, how, end: ended(String(text || '')) }); if (this.l.length > 1000) this.l = this.l.slice(-1000); this.save(); }
+  see(action, text, how = '') { const end = ended(String(text || '')); this.l.push({ t: Date.now(), ...action, how, end });
+    if (action.out && action.seen && action.task && end === 'done') { const k = action.task + ':out', n = (this.n.get(k) || 0) + 1; this.n.set(k, n); if (n === this.odd) this.noted('unusual', `${n} things went out in one request after something from outside was read`); }
+    if (this.l.length > 1000) this.l = this.l.slice(-1000); this.save(); }
   save() { if (!this.file || !this.safe) return; clearTimeout(this.t); this.t = setTimeout(() => { try { fs.writeFileSync(this.file, this.safe.encryptString(JSON.stringify(this.l)).toString('base64'), { mode: 0o600 }); } catch { /* memory only */ } }, 800); this.t.unref?.(); }
   list(n = 100) { return this.l.slice(-n).reverse(); }
 }
