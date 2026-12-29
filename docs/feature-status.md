@@ -46,7 +46,7 @@ State of version 4.11.0 (2026-12-29).
 | 24 | Sandbox for commands | — | 🟡 Linux and Mac yes, Windows no |
 | 25 | Point to go back to in git | — | ✅ |
 | 26 | Browser of its own | ❌ | ✅ |
-| 27 | Second AI opinion before a risky step | ❌ | ✅ |
+| 27 | Second AI opinion before a risky step | ✅ built after 4.11.0, not released yet | ✅ |
 | 28 | Throw-away VMs | ❌ not built | ❌ not built |
 
 ## Older features
@@ -70,7 +70,7 @@ State of version 4.11.0 (2026-12-29).
 These can be built on the phone:
 
 1. ~~"Ask me first" with 4 levels (row 4)~~ built, waits for the next release
-2. Second AI opinion (row 27)
+2. ~~Second AI opinion (row 27)~~ built, waits for the next release
 3. Proof of what it did (row 32)
 4. The study step of "Getting better" (row 30)
 5. Other apps can ask Krys (row 38)

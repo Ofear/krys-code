@@ -74,6 +74,12 @@ public final class Broker {
         if (total == most + 1 || again == same + 1) rules.noted("limit", tool);
         return rules.strict() ? "NOT done: this request has already taken " + (total > most ? (total - 1) + " steps" : "the same step " + (again - 1) + " times") + ". Stop, and tell the user where it stands." : null;
     }
+    public boolean strict() { return rules.strict(); }
+    public void noted(String rule, String what) { rules.noted(rule, what); }
+    /** A second opinion is asked for only once the newer rules count, and only for a step that reaches out after something from outside was read. The same as on the computer. */
+    public static boolean wantsSecond(JSONObject action, boolean strict) { return strict && action.optBoolean("out") && action.optBoolean("seen"); }
+    /** The answer of the second opinion: only a clear "does not fit" holds a step back. */
+    public static boolean fits(String answer) { return answer == null || !answer.trim().toUpperCase(java.util.Locale.ROOT).matches("(?s)^\\W*DOES NOT FIT.*"); }
     /** Before something goes out to a connected tool, another agent, another device or a web address: null to go on, or what to tell the AI. */
     public String leaves(JSONObject action, JSONObject a) {
         String kind = action.optBoolean("out") ? secret(a == null ? "" : a.toString().replaceAll("\\\\(.)", "$1")) : ""; if (kind.isEmpty()) return null; rules.noted("leak", kind + " in " + action.optString("tool"));

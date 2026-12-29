@@ -31,6 +31,8 @@ final class PhoneTools implements ChatClient.Tools {
         default boolean lastingInSettings() { return false; }
         /** An everyday step went ahead without a question because the user had handed things over. */
         default void leaned() { }
+        /** A second opinion on one step that reaches out after something from outside was read: false only on a clear "no". */
+        default boolean second(String words, String step) { return true; }
         void status(String text);
         void clearScreen(boolean hide);       // takes the crystal's windows out of the way for a moment
         void hideCrystal(int minutes);        // 0: until the video stops
@@ -234,6 +236,8 @@ final class PhoneTools implements ChatClient.Tools {
             JSONObject action = Broker.describe(name, quiet ? "self" : origin, sawScreen, task, reads, name.equals("queue_task") && !a.optString("device").isEmpty()); String round = broker(c).over(action, a);
             if (round != null) { broker(c).see(action, round, ""); return say(round); }
             String kept = broker(c).leaves(action, a); if (kept != null) { broker(c).see(action, kept, ""); return say(kept); }
+            if (!quiet && Broker.wantsSecond(action, broker(c).strict())) { String step = told(name, a).isEmpty() ? name + " " + first(a.toString(), 300) : told(name, a);
+                if (!host.second(words, step)) { broker(c).noted("second", name); if (!yes("This step does not seem to belong to what you asked. Do it anyway?\n" + first(step, 300))) { broker(c).see(action, "The user said no.", ""); return say("The user said no. Don't try another way round."); } } }
             if (quiet) {
                 boolean known = name.matches("recall|search_screen_memory|my_usage"); for (Links.Tool t : links().tools()) if (t.name.equals(name) && t.reads) known = true;
                 ChatClient.Result q = known ? act(name, a) : say("Only looking is possible now."); broker(c).see(action, q.text, ""); String covered = broker(c).shown(action, q.text); return covered.equals(q.text) ? q : new ChatClient.Result(covered, q.jpeg);
