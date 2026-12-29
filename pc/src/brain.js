@@ -75,6 +75,6 @@ class Brain {
   }
   disconnect() { this.sync = null; if (this.screens) { this.screens.tags = {}; for (const n of this.screens.names()) if (n.endsWith('~' + this.screens.me)) this.screens.dirty.add(n); } this.seen = {}; for (const m of Object.keys(this.old.months)) this.old.dirty.add(m); this.saveHistory(); this.at = 0; this.store.dropKey('sync'); }
   async erase() { if (this.sync) await this.sync.erase(); this.disconnect(); }
-  view() { return { on: !!this.sync, locked: this.locked > 0, where: this.sync?.google ? 'Google' : 'GitHub', at: this.at, error: this.error, memories: this.mind.memories().map(m => ({ id: m.id, text: m.x, learned: !!m.l, before: m.w || '' })), turns: this.mind.d.turns.length, history: this.old.size }; }
+  view() { return { on: !!this.sync, locked: this.locked > 0, where: this.sync?.google ? 'Google' : 'GitHub', at: this.at, error: this.error, memories: this.mind.memories().map(m => ({ id: m.id, text: m.x, learned: !!m.l, read: !!m.s, before: m.w || '' })), turns: this.mind.d.turns.length, history: this.old.size }; }
 }
 module.exports = { Brain };

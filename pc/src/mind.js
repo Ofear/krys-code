@@ -28,15 +28,16 @@ class Mind {
 
   memories() { return this.d.mem.filter(m => !m.gone); }
   /** replaces: the id of a memory this one brings up to date; what it said before is kept beside it. learned: worked out by Krys, not asked for. */
-  remember(text, replaces, learned) {
+  /** learned: worked out from what the user said. read: it came up after something from outside was read, so it is not the user's own sentence. */
+  remember(text, replaces, learned, read) {
     text = cut(text, 400).trim();
     if (!text) return 'There was nothing to remember.';
     if (SECRET.test(text)) return "Passwords and card numbers aren't kept in memory.";
     if (this.memories().some(m => m.x === text)) return 'Already remembered.';
     const old = replaces && this.memories().find(m => m.id === String(replaces));
-    if (old) { old.w = old.x; old.x = text; old.t = Math.max(Date.now(), old.t + 1); if (learned) old.l = 1; else delete old.l; return 'Remembered on all devices, in place of the old one.'; }
+    if (old) { old.w = old.x; old.x = text; old.t = Math.max(Date.now(), old.t + 1); if (learned) old.l = 1; else delete old.l; if (read) old.s = 1; else delete old.s; return 'Remembered on all devices, in place of the old one.'; }
     if (this.memories().length >= MEMORIES) return 'Memory is full. Ask the user what to forget.';
-    this.d.mem.push({ id: id(), t: Date.now(), x: text, ...(learned ? { l: 1 } : {}) }); return 'Remembered on all devices.';
+    this.d.mem.push({ id: id(), t: Date.now(), x: text, ...(learned ? { l: 1 } : {}), ...(read ? { s: 1 } : {}) }); return 'Remembered on all devices.';
   }
   /** Notes the user's name from their own words. True if something changed. */
   heardName(text) { const n = nameIn(text); if (!n) return false; const old = this.memories().find(m => IS_NAME.test(m.x)); if (old && old.x === `The user's name is ${n}.`) return false; this.remember(`The user's name is ${n}.`, old?.id); return true; }

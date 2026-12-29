@@ -109,17 +109,19 @@ public final class Mind {
     public synchronized List<JSONObject> memories() { List<JSONObject> l = mem(); for (Iterator<JSONObject> i = l.iterator(); i.hasNext(); ) if (i.next().optInt("gone") != 0) i.remove(); return l; }
     public String remember(String text) { return remember(text, ""); }
     /** @param replaces the id of a memory this one brings up to date; what it said before is kept beside it */
-    public synchronized String remember(String text, String replaces) {
+    public String remember(String text, String replaces) { return remember(text, replaces, false); }
+    /** @param read it came up after something from outside was read, so it is not the user's own sentence */
+    public synchronized String remember(String text, String replaces, boolean read) {
         text = cut(text, 400).trim();
         if (text.isEmpty()) return "There was nothing to remember.";
         if (SECRET.matcher(text).find()) return "Passwords and card numbers aren't kept in memory.";
         for (JSONObject m : memories()) if (m.optString("x").equals(text)) return "Already remembered.";
         for (JSONObject m : memories()) if (m.optString("id").equals(replaces)) {
-            try { m.put("w", m.optString("x")).put("x", text).put("t", Math.max(System.currentTimeMillis(), m.optLong("t") + 1)).remove("l"); } catch (JSONException e) { throw new IllegalStateException(e); }
+            try { m.put("w", m.optString("x")).put("x", text).put("t", Math.max(System.currentTimeMillis(), m.optLong("t") + 1)).remove("l"); if (read) m.put("s", 1); else m.remove("s"); } catch (JSONException e) { throw new IllegalStateException(e); }
             return "Remembered on all devices, in place of the old one.";
         }
         if (memories().size() >= MEMORIES) return "Memory is full. Ask the user what to forget.";
-        try { d.getJSONArray("mem").put(new JSONObject().put("id", id(3)).put("t", System.currentTimeMillis()).put("x", text)); }
+        try { JSONObject m = new JSONObject().put("id", id(3)).put("t", System.currentTimeMillis()).put("x", text); if (read) m.put("s", 1); d.getJSONArray("mem").put(m); }
         catch (JSONException e) { throw new IllegalStateException(e); }
         return "Remembered on all devices.";
     }

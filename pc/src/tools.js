@@ -138,7 +138,7 @@ class Tools {
     switch (name) {
       case 'remember': // text on a screen must not be able to plant a lasting memory
         if (this.sawScreen && !await this.host.confirm(`Remember this? "${String(a.fact || '').slice(0, 300)}"`)) return 'The user said no.';
-        return this.host.remember(a.fact || '', a.replaces);
+        return this.host.remember(a.fact || '', a.replaces, this.sawScreen || this.origin !== 'user');
       case 'recall': { const day = d => /^\d{4}-\d\d-\d\d$/.test(d || '') ? new Date(d + 'T00:00').getTime() : undefined, r = this.host.recall([].concat(a.queries || []).map(String).slice(0, 6), { after: day(a.after), before: day(a.before) }); const known = this.host.known ? this.host.known([].concat(a.queries || []).map(String).slice(0, 6)) : ''; return known + (r.length ? 'From earlier conversations, best match first:\n' + r.map(x => `${new Date(x.t).toISOString().slice(0, 16).replace('T', ' ')} UTC, on the ${x.d}. User: ${x.q.slice(0, 700)}\nYou: ${x.a.slice(0, 900)}`).join('\n\n') : known ? 'Nothing more in earlier conversations.' : 'Nothing like that was found. Try other words, or say you have no record of it.'); }
       case 'my_usage': return this.host.usage(Math.max(1, Math.min(35, Math.round(Number(a.days)) || 7)));
       case 'search_screen_memory': { const at = d => { const t = d ? new Date(/T/.test(d) ? d : d + 'T00:00').getTime() : NaN; return isNaN(t) ? undefined : t; }, r = this.host.screens.search([].concat(a.queries || []).map(String).slice(0, 6), { after: at(a.after), before: at(a.before), max: a.queries?.length ? 10 : 25 }); if (!this.quiet) this.sawScreen = true;

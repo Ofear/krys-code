@@ -35,3 +35,8 @@ test('the broker keeps a record of each action, and sees a request that runs in 
   b.see(act('use_device'), 'On Phone: done', 'You said yes'); const l = b.list()[0];
   assert.deepStrictEqual([l.tool, l.kind, l.level, l.out, l.origin, l.seen, l.task, l.how, l.end], ['use_device', 'device', 3, true, 'device', true, 't1', 'You said yes', 'done']);
 });
+
+test('memory: what was read somewhere is marked apart from what the user said', () => {
+  const { Mind } = require('../src/mind'), m = new Mind(); m.remember('Likes tea'); m.remember('The gate code is on the fridge', null, false, true);
+  assert.deepStrictEqual(m.memories().map(x => !!x.s), [false, true]); m.remember('Likes green tea', m.memories()[1].id); assert.ok(!m.memories()[1].s, 'said again by the user, it is theirs');
+});

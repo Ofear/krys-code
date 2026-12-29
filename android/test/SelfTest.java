@@ -23,6 +23,8 @@ public class SelfTest { static int bad; static void ok(boolean b, String n) { Sy
     strict[0] = true; ok(String.valueOf(b.over(Broker.describe("tap", "device", true, "t1", false, false), x1)).contains("the same step 4 times") && b.over(Broker.describe("tap", "user", false, "t2", false, false), x1) == null, "broker: once they count it is stopped, and another request starts from nothing");
     b.see(Broker.describe("use_device", "device", true, "t1", false, false), "On PC: done", "You said yes"); org.json.JSONObject rec = b.last();
     ok(rec.getString("kind").equals("device") && rec.getInt("level") == 3 && rec.getBoolean("out") && rec.getString("origin").equals("device") && rec.getBoolean("seen") && rec.getString("end").equals("done") && rec.getString("how").equals("You said yes"), "broker: each action leaves one line in the record");
+    Mind mm = new Mind(new org.json.JSONObject()); mm.remember("Likes tea", "", false); mm.remember("The gate code is on the fridge", "", true); List<org.json.JSONObject> ms = mm.memories();
+    ok(ms.size() == 2 && !ms.get(0).has("s") && ms.get(1).has("s"), "memory: what was read somewhere is marked apart from what the user said");
     String n = Permits.noted("[]", "trust", "Open the editor", 1000L); n = Permits.noted(n, "lasting", null, 2000L);
     ok(new org.json.JSONArray(n).length() == 2 && Permits.notedLately(n, 3000L) == 2 && Permits.notedLately(n, 3000L + 8 * 86400000L) == 0, "newer rules: what they would have changed is noted, and counted for a week");
   }

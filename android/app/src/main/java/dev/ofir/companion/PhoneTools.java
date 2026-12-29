@@ -384,7 +384,7 @@ final class PhoneTools implements ChatClient.Tools {
             // text on a screen must not be able to plant a lasting memory
             if (sawScreen && !yes(add ? "Remember this? \"" + (fact.length() > 300 ? fact.substring(0, 300) : fact) + "\"" : "Remove one of my memories?")) return say("The user said no.");
             Brain b = Brain.get(c);
-            String done = add ? b.mind.remember(fact, a.optString("replaces")) : b.mind.forget(a.optString("id"));
+            String done = add ? b.mind.remember(fact, a.optString("replaces"), sawScreen || !origin.equals("user")) : b.mind.forget(a.optString("id"));
             b.changed();
             return say(done);
         }

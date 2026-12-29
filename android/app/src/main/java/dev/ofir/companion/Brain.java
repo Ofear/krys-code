@@ -265,7 +265,7 @@ final class Brain {
 
     JSONObject view() throws JSONException {
         JSONArray m = new JSONArray();
-        for (JSONObject x : mind.memories()) m.put(new JSONObject().put("id", x.optString("id")).put("text", x.optString("x")).put("learned", x.has("l")).put("before", x.optString("w")));
+        for (JSONObject x : mind.memories()) m.put(new JSONObject().put("id", x.optString("id")).put("text", x.optString("x")).put("learned", x.has("l")).put("read", x.has("s")).put("before", x.optString("w")));
         return new JSONObject().put("on", sync != null).put("where", sync != null && sync.google() ? "Google" : "GitHub").put("at", at).put("error", error).put("memories", m).put("turns", mind.messages().size() / 2).put("history", old.size());
     }
 }

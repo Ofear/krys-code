@@ -520,7 +520,7 @@ async function ask(q, from, via, far, item) {
     hideForLook: v => hideForLook(v, mine), letThrough, paste, differ,
     hide: here(minutes => { hideAfter = { minutes }; }),
     timer: (sec, label) => startTimer({ at: Date.now() + sec * 1000, label }, true),
-    remember: (f, old) => { const r = brain.mind.remember(f, old); brain.changed(); return r; }, forget: i => { const r = brain.mind.forget(i); brain.changed(); return r; },
+    remember: (f, old, read) => { const r = brain.mind.remember(f, old, false, read); brain.changed(); return r; }, forget: i => { const r = brain.mind.forget(i); brain.changed(); return r; },
     openLink: u => shell.openExternal(u), clipboard: () => clipboard.readText(), copy: t => clipboard.writeText(t),
   } });
   brain.mind.heardName(far ? '' : q); const with_ = tools.files; for (const f of with_) f.fresh = false; const given = await attached.told(with_); if (mine !== turn) { over(); return; }
