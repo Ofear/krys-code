@@ -814,6 +814,7 @@ public final class CompanionService extends Service implements RecognitionListen
         String title = n.optString("title"), text = n.optString("text"), how = prefs.sp.getString("tellMe", "speak"); boolean calm = n.optInt("calm") != 0;
         if (talk != null && !calm) { talk.line.tell("commentary", "Bring this up when there is a pause: " + cut(title + ". " + text, 1500), null); seen(n); return; }
         if (how.equals("quiet")) { message(n, true); return; }
+        if (cardShown && answeredAt > 0 && android.os.SystemClock.elapsedRealtime() - answeredAt < 12000) { main.postDelayed(() -> { if (brain.mind.item(n.optString("id")) != null) bringUp(n); }, 12000); return; }
         boolean lit = ((PowerManager) getSystemService(POWER_SERVICE)).isInteractive() && !((KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isKeyguardLocked();
         boolean busy = talk != null || working != null || state != Figure.IDLE && state != Figure.ERROR || asking || reading || writing() || ScreenService.lesson != null;
         boolean still = ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).getCurrentInterruptionFilter() > NotificationManager.INTERRUPTION_FILTER_ALL || System.currentTimeMillis() < prefs.sp.getLong("holdUntil", 0);
@@ -1476,8 +1477,10 @@ public final class CompanionService extends Service implements RecognitionListen
         if (!voice.say(s)) needCard = true; // no voice for this language: show the text even if the window is off
     }
 
+    private long answeredAt; // a message must not cover an answer the user is still reading
     private void finished() {
         set(Figure.IDLE);
+        answeredAt = android.os.SystemClock.elapsedRealtime();
         if (hideAfter != 0) {
             if (hideAfter > 0) hiddenUntil = android.os.SystemClock.elapsedRealtime() + hideAfter;
             hideAfter = 0;

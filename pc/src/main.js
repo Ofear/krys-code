@@ -298,8 +298,9 @@ async function take(list) {
   emit(caption, 'files', files.map(f => f.name));
 }
 function newChat() { store.d.trusted = 0; spokeIn = ''; files = []; emit(caption, 'files', []); stopAll(); brain.mind.newChat(); brain.changed(); hideCaption(); }
+let answeredAt = 0; // a message must not cover an answer the user is still reading
 function finished() {
-  set('idle');
+  set('idle'); answeredAt = Date.now();
   if (hideAfter) { const h = hideAfter; hideAfter = null; setHidden(true, h.minutes); return; }
   if (store.get('follow') && store.get('speak') && store.hasKey('openai')) listen(); else hideCaption(20000);
 }
@@ -647,7 +648,7 @@ function tell({ title, text, id, copy = '', morning, kept }) {
 /** What Krys brings up by itself is a note in the shared mind. Shown here only when the user is here; otherwise it stays unread, and the phone tells them. */
 const untold = [], unread = () => brain.mind.items('note').filter(n => !n.seen);
 function bringUp() {
-  mark(); if (!untold.length || state !== 'idle' && state !== 'error' || asking || typing || talk || running || store.get('tellMe') === 'quiet') return; if (keeper?.away()) return void (untold.length = 0);
+  mark(); if (!untold.length || state !== 'idle' && state !== 'error' || asking || typing || talk || running || store.get('tellMe') === 'quiet' || caption.isVisible() && Date.now() - answeredAt < (test ? 1500 : 12000)) return; if (keeper?.away()) return void (untold.length = 0);
   const n = brain.mind.item(untold.shift()); if (!n || n.seen) return bringUp();
   brain.mind.change(n.id, { seen: Date.now() }); brain.changed(); mark();
   if (hidden) setHidden(false); show(`${n.title}\n${n.text}`, { force: true }); hideCaption(n.calm ? 600000 : 120000);
