@@ -40,3 +40,15 @@ test('memory: what was read somewhere is marked apart from what the user said', 
   const { Mind } = require('../src/mind'), m = new Mind(); m.remember('Likes tea'); m.remember('The gate code is on the fridge', null, false, true);
   assert.deepStrictEqual(m.memories().map(x => !!x.s), [false, true]); m.remember('Likes green tea', m.memories()[1].id); assert.ok(!m.memories()[1].s, 'said again by the user, it is theirs');
 });
+
+test('shared safety cases: what counts as a key, a password or a card number, the same as on the phone', () => {
+  const { secret } = require('../src/broker'); for (const [text, want] of cases.secrets) assert.strictEqual(secret(text), want, text);
+});
+test('what leaves the device: a key in it is noted, and stopped once the newer rules count', () => {
+  const notes = []; let strict = false; const b = new Broker({ strict: () => strict, noted: (r, w) => notes.push(r + ':' + w) }), out = describe('ask_agent', {}), key = { message: 'use ghp_abcdefghijklmnopqrstuvwxyz0123456789AB' };
+  assert.strictEqual(b.leaves(out, key), null); assert.deepStrictEqual(notes, ['leak:key in ask_agent']);
+  assert.strictEqual(b.leaves(describe('remember', {}), key), null, 'what stays here is not checked'); assert.strictEqual(b.leaves(out, { message: 'hello' }), null);
+  strict = true; assert.match(b.leaves(out, key), /NOT done: this holds what looks like a key/);
+  const cmd = describe('run_command', {}), text = 'TOKEN=abcdef123456\nfine line\nsk-proj-abcdefghijklmnopqrstuvwxyz123456';
+  const got = b.shown(cmd, text); assert.ok(!/abcdef123456|sk-proj/.test(got) && /fine line/.test(got), got); strict = false; assert.strictEqual(b.shown(cmd, text), text);
+});

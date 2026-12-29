@@ -19,6 +19,12 @@ function describe(name, { origin = 'user', seen = false, task = '', reads = fals
   const kind = KIND[name] || 'service', out = kind === 'device' || kind === 'agent' || kind === 'service' && !reads || name === 'open_link' || kind === 'command' && sends;
   return { tool: String(name), kind, level: out ? Math.max(3, LEVEL[kind]) : kind === 'service' && reads ? 0 : LEVEL[kind], out, origin, seen: !!seen, task: String(task) };
 }
+/** What must not leave this device or reach an AI by accident: keys, passwords and card numbers. Returns what kind was found, or ''. */
+const KEYS = /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|xox[abprs]-[A-Za-z0-9-]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})/,
+  PASS = /(?:pass(?:word|wd)?|passcode|secret|api[_-]?key|token|סיסמ[הא])["']?\s*[:=]\s*["']?[^\s"',;]{6,}|:\/\/[^\s/:@]+:[^\s/@]{4,}@/i;
+const luhn = d => { let s = 0; for (let i = d.length - 1, alt = false; i >= 0; i--, alt = !alt) { let n = +d[i]; if (alt && (n *= 2) > 9) n -= 9; s += n; } return s % 10 === 0; };
+const card = t => (String(t).match(/\b(?:\d[ -]?){13,19}\b/g) || []).some(m => { const d = m.replace(/\D/g, ''); return d.length >= 13 && d.length <= 19 && !/^(\d)\1+$/.test(d) && luhn(d); });
+const secret = t => { t = String(t || ''); return KEYS.test(t) ? 'key' : PASS.test(t) ? 'password' : card(t) ? 'card number' : ''; };
 /** How it ended, from what the AI was told. */
 const ended = text => /^The user said no/.test(text) ? 'no' : /^(?:NOT |That didn't work|It FAILED|That is Krys|Passwords are|Nobody is there|That is switched off|Only looking)/.test(text) ? 'stopped' : 'done';
 
@@ -32,9 +38,19 @@ class Broker {
     if (total === this.most + 1 || again === this.same + 1) this.noted('limit', action.tool);
     return this.strict() ? `NOT done: this request has already taken ${total > this.most ? total - 1 + ' steps' : 'the same step ' + (again - 1) + ' times'}. Stop, and tell the user where it stands.` : null;
   }
+  /** Before something goes out to a connected tool, another agent, another device, a web address or a command that sends: null to go on, or what to tell the AI. */
+  leaves(action, a) {
+    const kind = action.out ? secret(typeof a === 'string' ? a : JSON.stringify(a || {})) : ''; if (!kind) return null; this.noted('leak', `${kind} in ${action.tool}`);
+    return this.strict() ? `NOT done: this holds what looks like a ${kind}. Keys, passwords and card numbers stay on this device. Do it without it, or tell the user.` : null;
+  }
+  /** What comes back from a command, the clipboard, a file or a connected tool, before the AI reads it. Once the newer rules count, a key or a password in it is covered. */
+  shown(action, text) {
+    if (!/^(?:command|service|look)$/.test(action.kind) || !secret(text)) return text; this.noted('shown', `${secret(text)} from ${action.tool}`); if (!this.strict()) return text;
+    return String(text).replace(new RegExp(KEYS.source, 'g'), '[a key, kept from you]').replace(new RegExp(PASS.source, 'gi'), m => m.replace(/([:=]\s*["']?|:\/\/[^\s/:@]+:)[^\s"',;@]+/, '$1[kept from you]'));
+  }
   /** After it: one line in the record. */
   see(action, text, how = '') { this.l.push({ t: Date.now(), ...action, how, end: ended(String(text || '')) }); if (this.l.length > 1000) this.l = this.l.slice(-1000); this.save(); }
   save() { if (!this.file || !this.safe) return; clearTimeout(this.t); this.t = setTimeout(() => { try { fs.writeFileSync(this.file, this.safe.encryptString(JSON.stringify(this.l)).toString('base64'), { mode: 0o600 }); } catch { /* memory only */ } }, 800); this.t.unref?.(); }
   list(n = 100) { return this.l.slice(-n).reverse(); }
 }
-module.exports = { Broker, describe, ended, KIND, LEVEL };
+module.exports = { Broker, describe, ended, secret, KIND, LEVEL };

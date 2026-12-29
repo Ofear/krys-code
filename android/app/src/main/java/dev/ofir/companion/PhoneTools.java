@@ -231,9 +231,11 @@ final class PhoneTools implements ChatClient.Tools {
             boolean reads = false; for (Links.Tool t : links().tools()) if (t.name.equals(name) || name.equals("use_tool") && t.name.equals(a.optString("name"))) reads = t.reads;
             JSONObject action = Broker.describe(name, origin, sawScreen, task, reads, false); String round = broker(c).over(action, a);
             if (round != null) { broker(c).see(action, round, ""); return say(round); }
+            String kept = broker(c).leaves(action, a); if (kept != null) { broker(c).see(action, kept, ""); return say(kept); }
             Object was = before(name);
             ChatClient.Result r = act(name, a);
             broker(c).see(action, r.text, how);
+            String cover = broker(c).shown(action, r.text); if (cover != null && !cover.equals(r.text)) r = new ChatClient.Result(cover, r.jpeg);
             Brain.get(c).usage.tool(name, r.text.matches("(?s)(?:NOT done|That didn't work|Android refused|NOT shown|Not found\\.|It FAILED).*"));
             if (new Prefs(c).on("improve", true)) Slips.tool(Brain.get(c).mind, name, r.text, words);
             String did = told(name, a);

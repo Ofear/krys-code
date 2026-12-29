@@ -77,8 +77,9 @@ class Tools {
   async run(name, a) {
     try {
       a ||= {}; const action = this.broker && describe(name, { origin: this.origin, seen: this.sawScreen, task: this.task, reads: this.extra?.find(x => x.name === (name === 'use_tool' ? a.name : name))?.tool.annotations?.readOnlyHint === true, sends: name === 'run_command' && /send data out/.test(cli.warning(String(a.command || ''))) }), round = action && this.broker.over(action, a); if (round) { this.broker.see(action, round); return { text: round }; }
+      const kept = action && this.broker.leaves(action, a); if (kept) { this.broker.see(action, kept); return { text: kept }; }
       const back = await this.before(name, a); if (HANDS.has(name)) this.shots ||= { before: this.dive?.view?.jpeg };
-      const r = await this.act(name, a), out = typeof r === 'string' ? { text: r } : r; if (action) this.broker.see(action, out.text, this.how); this.better?.tool(name, out.text, this.words); this.host.used?.(name, /^(?:NOT done|That didn't work|It FAILED|NOT shown|Not found\.)/.test(out.text)); if (out.jpeg && this.shots) this.shots.after = out.jpeg;
+      const r = await this.act(name, a), out = typeof r === 'string' ? { text: r } : r; if (action) { this.broker.see(action, out.text, this.how); out.text = this.broker.shown(action, out.text); } this.better?.tool(name, out.text, this.words); this.host.used?.(name, /^(?:NOT done|That didn't work|It FAILED|NOT shown|Not found\.)/.test(out.text)); if (out.jpeg && this.shots) this.shots.after = out.jpeg;
       if (this.receipts && !/^(NOT done|The user said no|The user has to|That (didn't|kind|is|can't)|There (is|was) no|Say |Look before|It FAILED|YOU CANNOT|Passwords|No )/i.test(out.text)) { const w = this.told(name, a); if (w) this.did.push(w); if (w) this.host.stepped?.(name, w); if (w) this.receipts.add(w, { back: typeof back === 'function' ? back(out) : back, asked: this.how || '', q: this.words, run: HANDS.has(name) ? this.id : '' }); } this.how = '';
       return out;
     }

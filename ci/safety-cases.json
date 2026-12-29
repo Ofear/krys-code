@@ -84,5 +84,25 @@
     ["That is Krys' own window.", "stopped"],
     ["It finished with exit code 0.", "done"],
     ["Opened Notes.", "done"]
+  ],
+  "secrets": [
+    ["my key is sk-proj-abcdefghijklmnopqrstuvwxyz123456", "key"],
+    ["ghp_abcdefghijklmnopqrstuvwxyz0123456789AB", "key"],
+    ["-----BEGIN OPENSSH PRIVATE KEY-----", "key"],
+    ["AKIAIOSFODNN7EXAMPLE", "key"],
+    ["password: hunter2secret", "password"],
+    ["API_KEY=abcd1234efgh", "password"],
+    ["https://dana:letmein99@example.com/x", "password"],
+    ["סיסמה: 12345678", "password"],
+    ["card 4111 1111 1111 1111", "card number"],
+    ["5500-0000-0000-0004", "card number"],
+    ["call me at 054-1234567", ""],
+    ["order 1234567890123456", ""],
+    ["the password is in the safe", ""],
+    ["token of thanks", ""],
+    ["https://example.com/a?b=c", ""],
+    ["sk-short", ""],
+    ["0000 0000 0000 0000", ""],
+    ["", ""]
   ]
 }

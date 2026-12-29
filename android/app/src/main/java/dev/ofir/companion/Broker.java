@@ -26,6 +26,13 @@ public final class Broker {
         int level = out ? Math.max(3, LEVEL.get(kind)) : kind.equals("service") && reads ? 0 : LEVEL.get(kind);
         try { return new JSONObject().put("tool", name).put("kind", kind).put("level", level).put("out", out).put("origin", origin).put("seen", seen).put("task", task); } catch (JSONException e) { throw new IllegalStateException(e); }
     }
+    /** What must not leave this phone or reach an AI by accident: keys, passwords and card numbers. Returns what kind was found, or "". */
+    private static final java.util.regex.Pattern KEYS = java.util.regex.Pattern.compile("-----BEGIN [A-Z ]*PRIVATE KEY-----|\\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|xox[abprs]-[A-Za-z0-9-]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,})"),
+        PASS = java.util.regex.Pattern.compile("(?i)(?:pass(?:word|wd)?|passcode|secret|api[_-]?key|token|סיסמ[הא])[\"']?\\s*[:=]\\s*[\"']?[^\\s\"',;]{6,}|://[^\\s/:@]+:[^\\s/@]{4,}@"),
+        CARD = java.util.regex.Pattern.compile("\\b(?:\\d[ -]?){13,19}\\b"), PASSED = java.util.regex.Pattern.compile("([:=]\\s*[\"']?|://[^\\s/:@]+:)[^\\s\"',;@]+");
+    private static boolean luhn(String d) { int s = 0; boolean alt = false; for (int i = d.length() - 1; i >= 0; i--, alt = !alt) { int n = d.charAt(i) - '0'; if (alt && (n *= 2) > 9) n -= 9; s += n; } return s % 10 == 0; }
+    private static boolean card(String t) { java.util.regex.Matcher m = CARD.matcher(t); while (m.find()) { String d = m.group().replaceAll("\\D", ""); if (d.length() >= 13 && d.length() <= 19 && !d.matches("(\\d)\\1+") && luhn(d)) return true; } return false; }
+    public static String secret(String t) { if (t == null) t = ""; return KEYS.matcher(t).find() ? "key" : PASS.matcher(t).find() ? "password" : card(t) ? "card number" : ""; }
     /** How it ended, from what the AI was told. */
     public static String ended(String text) {
         return text.startsWith("The user said no") ? "no" : text.matches("(?s)^(?:NOT |That didn't work|It FAILED|That is Krys|Passwords are|Nobody is there|That is switched off|Only looking|Android refused|The Krys app).*") ? "stopped" : "done";
@@ -45,6 +52,17 @@ public final class Broker {
         if (total <= most && again <= same) return null;
         if (total == most + 1 || again == same + 1) rules.noted("limit", tool);
         return rules.strict() ? "NOT done: this request has already taken " + (total > most ? (total - 1) + " steps" : "the same step " + (again - 1) + " times") + ". Stop, and tell the user where it stands." : null;
+    }
+    /** Before something goes out to a connected tool, another agent, another device or a web address: null to go on, or what to tell the AI. */
+    public String leaves(JSONObject action, JSONObject a) {
+        String kind = action.optBoolean("out") ? secret(a == null ? "" : a.toString().replace("\\/", "/")) : ""; if (kind.isEmpty()) return null; rules.noted("leak", kind + " in " + action.optString("tool"));
+        return rules.strict() ? "NOT done: this holds what looks like a " + kind + ". Keys, passwords and card numbers stay on this device. Do it without it, or tell the user." : null;
+    }
+    /** What comes back from a connected tool or a look, before the AI reads it. Once the newer rules count, a key or a password in it is covered. */
+    public String shown(JSONObject action, String text) {
+        if (text == null || !action.optString("kind").matches("command|service|look") || secret(text).isEmpty()) return text; rules.noted("shown", secret(text) + " from " + action.optString("tool")); if (!rules.strict()) return text;
+        java.util.regex.Matcher m = PASS.matcher(KEYS.matcher(text).replaceAll("[a key, kept from you]")); StringBuffer out = new StringBuffer();
+        while (m.find()) m.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(PASSED.matcher(m.group()).replaceFirst("$1[kept from you]"))); m.appendTail(out); return out.toString();
     }
     /** After it: one line in the record. */
     public synchronized void see(JSONObject action, String text, String how) {

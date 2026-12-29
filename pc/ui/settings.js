@@ -99,7 +99,7 @@ function checked() {
 }
 const macSwitch = (which, title, note) => row(title, note, S.macNeeds === null || which === 'screen' && S.macNeeds === 'hands' ? el('span', { className: 'good' }, 'On') : button('Allow', async () => { S = await call('macAllow', which); render(); }, true));
 const rules = () => [lab('Newer safety rules'), picks([['watch', 'Only note'], ['on', 'On']], S.rules, v => set('rules', v)),
-  el('p', { style: 'color:var(--fog);margin-bottom:12px' }, `With these, “just do it” counts for the request it was said in, and working on its own for good is turned on only here. ${S.rules === 'on' ? 'They are on.' : `For now they only note what they would have changed: ${S.watched || 0} time${S.watched === 1 ? '' : 's'} in the last 7 days.`}`)];
+  el('p', { style: 'color:var(--fog);margin-bottom:12px' }, `With these, “just do it” counts for the request it was said in, working on its own for good is turned on only here, keys, passwords and card numbers stay on this device, and a request that runs in circles is stopped. ${S.rules === 'on' ? 'They are on.' : `For now they only note what they would have changed: ${S.watched || 0} time${S.watched === 1 ? '' : 's'} in the last 7 days.`}`)];
 function reach() {
   if (S.platform === 'android') return group(null, 'It looks at the screen only when a request needs it, never fills in passwords, and asks before sending, paying or deleting.',
     toggle('actions', 'Use the phone', 'Media, volume, apps, timers and more'),
