@@ -141,14 +141,13 @@ Today this is true only for ways of working. A new ability still needs someone w
 ### Skills: Krys builds new abilities by itself
 
 - **What it is.** A skill is data: a name, when to use it, the steps, and sometimes a small script.
-- **Who writes it.** Krys writes it, with the tool `write_skill`. You see all of it and say yes. The night study can also offer a skill.
+- **Who writes it.** Krys writes it, with the tool `write_skill`. It is kept at once, with no question. The night study can also offer a skill.
 - **Where it is kept.** With your memories. So every device has it, and an update does not touch it.
 - **Any AI model can use it.** A skill is plain text. It does not need Claude.
-- **The script.** It is JavaScript. It runs in a closed box: no internet, no files, no screen. The same script runs on the computer and on the phone.
-- **How the box is tested.** A test script tries eight ways out: fetch, XHR, a socket, a beacon, a loaded script, a frame, leaving the page, and a direct call (WebRTC). None reaches the test server, on the computer and on the emulator.
-- **What a script can do.** It can use every tool of Krys, as often as it needs. Only `use_skill` is closed to it, because it would wait for itself.
-- **Limits that are left.** A script is stopped after 20 seconds of its own work, so it cannot hang Krys. Steps hold up to 6,000 characters and a script up to 20,000. Stop also stops a script.
-- **When it asks.** Before a skill is kept. It does not ask when you set "Only what matters".
+- **The script.** It is JavaScript. It runs in a worker of its own, so it does not hold up Krys. The same script runs on the computer and on the phone.
+- **What a script can do.** It can use every tool of Krys as often as it needs, work as long as it needs, and use `fetch`. Only `use_skill` is closed to it, because it would wait for itself.
+- **Stop.** Your Stop also stops a script.
+- **Where you see them.** Settings → Getting better → "Skills it taught itself". You can forget a skill there.
 - **Known small gap.** Two devices that are offline can each write a skill with the same name. Then both stay in the list.
 - **One door.** A script can ask Krys to use a tool: `krys.tool(name, arguments)`. That step asks you exactly as before.
 - **Where you see them.** Settings → Getting better → "Skills it taught itself". You can forget a skill there.

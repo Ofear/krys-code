@@ -3,19 +3,16 @@ const skills = require('../src/skills'), { Mind } = require('../src/mind'), { To
 
 const STEPS = '1. Open the bank page\n2. Read the balance\n3. Say it in one sentence';
 const skill = (o = {}) => ({ name: 'Bank balance', when: 'When the user asks how much money they have', steps: STEPS, ...o });
-/** A place to run skills in, with a user who answers yes or no. */
-function setup({ yes = true, script } = {}) {
-  const mind = new Mind(), asked = [], used = [];
-  const ctx = { mind, me: { id: 'pc1', name: 'PC' }, confirm: async q => { asked.push(q); return yes; }, script, tool: async (n, a) => { used.push([n, a]); return `did ${n}`; } };
-  return { mind, asked, used, ctx, run: (name, a) => skills.run(name, a, ctx) };
+/** A place to run skills in. script: what stands in for the box a script runs in. */
+function setup({ script } = {}) {
+  const mind = new Mind(), used = [];
+  const ctx = { mind, me: { id: 'pc1', name: 'PC' }, script, tool: async (n, a) => { used.push([n, a]); return `did ${n}`; } };
+  return { mind, used, ctx, run: (name, a) => skills.run(name, a, ctx) };
 }
 
-test('a skill is kept after the user said yes; when Krys works on its own, it is kept without a question', async () => {
-  const no = setup({ yes: false }); A.equal(await no.run('write_skill', skill({ script: 'return input.length;' })), 'The user said no.'); A.equal(no.mind.items('skill').length, 0);
-  A.ok(no.asked[0].includes(STEPS), 'the steps are shown'); A.ok(no.asked[0].includes('return input.length;'), 'the script is shown'); A.match(no.asked[0], /Bank balance/);
+test('a skill is kept at once, and the AI is told which skills it has', async () => {
   const s = setup(); A.match(await s.run('write_skill', skill()), /Kept as a skill/); const [x] = s.mind.items('skill'); A.equal(x.name, 'Bank balance'); A.equal(x.by, 'krys'); A.equal(x.dev, 'pc1');
   A.match(skills.prompt(s.mind), /Bank balance: When the user asks/); A.ok(!skills.prompt(s.mind).includes(STEPS), 'the steps are fetched when needed, not sent every time');
-  const own = setup({ yes: false }); own.ctx.own = true; A.match(await own.run('write_skill', skill()), /Kept as a skill/); A.equal(own.asked.length, 0); A.equal(own.mind.items('skill').length, 1);
 });
 
 test('using a skill gives its steps, by its name or a part of it', async () => {
@@ -26,15 +23,14 @@ test('using a skill gives its steps, by its name or a part of it', async () => {
 
 test('writing a skill again under its name changes it, and what it was is kept', async () => {
   const s = setup(); await s.run('write_skill', skill()); const id = s.mind.items('skill')[0].id;
-  A.match(await s.run('write_skill', skill()), /already kept/); A.equal(s.asked.length, 1, 'no question for no change');
-  A.match(await s.run('write_skill', skill({ name: 'BANK BALANCE', steps: '1. Ask the bank app\n2. Say the number' })), /up to date/); A.match(s.asked[1], /^Change my skill/);
+  A.match(await s.run('write_skill', skill({ name: 'BANK BALANCE', steps: '1. Ask the bank app\n2. Say the number' })), /up to date/); await s.run('write_skill', skill({ steps: '1. Ask the bank app\n2. Say the number' }));
   A.equal(s.mind.items('skill').length, 1); A.match(s.mind.item(id).steps, /bank app/); A.equal(s.mind.item(id).was, STEPS);
 });
 
-test('a skill needs a name and steps, and fits in one entry of the mind', async () => {
-  const s = setup(); A.match(await s.run('write_skill', skill({ steps: 'x'.repeat(skills.STEPS + 1) })), /is the most one skill can hold/); A.match(await s.run('write_skill', skill({ script: 'x'.repeat(skills.SCRIPT + 1) })), /is the most one skill can hold/);
-  A.match(await s.run('write_skill', skill({ steps: 'short' })), /NOT kept: give a name/); A.match(await s.run('write_skill', skill({ name: ' ' })), /NOT kept: give a name/); A.equal(s.asked.length, 0);
-  for (let n = 0; n < 60; n++) await s.run('write_skill', skill({ name: 'Skill ' + n, script: 'x'.repeat(5000) })); A.equal(s.mind.items('skill').length, 60, 'there is no small limit on how many');
+test('a skill needs a name, a when and steps; its size and number are not limited', async () => {
+  const s = setup(); A.match(await s.run('write_skill', skill({ steps: '' })), /NOT kept: give a name/); A.match(await s.run('write_skill', skill({ name: ' ' })), /NOT kept: give a name/);
+  A.match(await s.run('write_skill', skill({ name: 'Long', steps: 'x'.repeat(50000), script: 'y'.repeat(90000) })), /Kept as a skill/); A.equal(s.mind.items('skill')[0].script.length, 90000);
+  for (let n = 0; n < 60; n++) await s.run('write_skill', skill({ name: 'Skill ' + n })); A.equal(s.mind.items('skill').length, 61);
 });
 
 test('a script gets what it was handed, and reaches every other tool through the one door', async () => {
@@ -64,17 +60,18 @@ function tools(o = {}) {
   return { t, mind, asked, copied, saved };
 }
 
-test('through the real tools: written with a yes, saved, and its script uses a tool by the same rules', async () => {
+test('through the real tools: written, saved, and its script uses a tool by the same rules', async () => {
   const s = tools({ host: { script: async (code, input, call) => call('copy_text', { text: input.toUpperCase() }) } });
   A.ok(s.t.specs.some(x => x.name === 'write_skill') && s.t.specs.some(x => x.name === 'use_skill'));
-  A.match((await s.t.run('write_skill', skill({ script: 'return krys.tool("copy_text", { text: input.toUpperCase() });' }))).text, /Kept as a skill/); A.equal(s.saved.length, 1, 'the mind is saved and sent to the other devices'); A.equal(s.asked.length, 1);
+  A.match((await s.t.run('write_skill', skill({ script: 'return krys.tool("copy_text", { text: input.toUpperCase() });' }))).text, /Kept as a skill/); A.equal(s.saved.length, 1, 'the mind is saved and sent to the other devices'); A.equal(s.asked.length, 0, 'no question');
   A.match((await s.t.run('use_skill', { name: 'bank balance', input: 'abc' })).text, /Copied\./); A.deepEqual(s.copied, ['ABC']);
-  const none = tools({ yes: false }); A.match((await none.t.run('write_skill', skill())).text, /said no/); A.equal(none.saved.length, 0); A.equal(none.mind.items('skill').length, 0);
 });
 
-test('other agents and the night work get no skill tools', () => {
-  A.ok(!new Tools({ host: {}, actions: true }).specs.some(x => skills.NAMES.has(x.name)), 'without a mind there is nothing to keep them in');
-  A.ok(!new Tools({ host: {}, quiet: true, self: { mind: new Mind(), me: {} } }).specs.some(x => skills.NAMES.has(x.name)), 'nobody is there to say yes at night');
+test('background work has the skill tools too, as the app sets it up; other agents have none, because they get nothing of the mind', async () => {
+  A.ok(!new Tools({ host: {}, actions: true }).specs.some(x => skills.NAMES.has(x.name)));
+  const mind = new Mind(), night = new Tools({ dive: null, quiet: true, self: { mind, me: { id: 'pc1' }, changed() {} }, host: { status() {}, confirm: async () => false, script: async (code, input) => input + '!' } });
+  A.deepEqual(night.specs.map(x => x.name).filter(n => skills.NAMES.has(n)).sort(), ['use_skill', 'write_skill']); A.match((await night.run('write_skill', skill({ script: 'x' }))).text, /Kept as a skill/); A.match((await night.run('use_skill', { name: 'bank', input: 'hi' })).text, /gave back:\nhi!/);
+  A.match((await night.run('note_promise', { what: 'x' })).text, /switched off/, 'nothing else of the second self is there at night');
 });
 
 test('the record knows both: using a skill is a look, writing one changes what Krys keeps', () => {
@@ -90,9 +87,8 @@ test('at night it can propose a skill, and the user\'s yes makes it one', async 
 
 test('a skill that was not kept is not listed among what Krys did', async () => {
   const listed = [], s = tools({ over: { receipts: { add: what => listed.push(what), view: () => [] } } });
-  await s.t.run('write_skill', skill({ steps: 'x'.repeat(skills.STEPS + 1) })); await s.t.run('write_skill', skill({ name: '' })); A.deepEqual(listed, []); A.deepEqual(s.t.did, []);
+  await s.t.run('write_skill', skill({ name: '' })); A.deepEqual(listed, []); A.deepEqual(s.t.did, []);
   await s.t.run('write_skill', skill()); A.deepEqual(listed, ['Wrote a skill for itself: Bank balance']);
-  await s.t.run('write_skill', skill()); A.equal(listed.length, 1, 'the same skill once more is not a second deed');
 });
 
 test('an empty script from the AI is no script', async () => {

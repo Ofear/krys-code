@@ -804,21 +804,22 @@ public final class CompanionService extends Service implements RecognitionListen
     private void news(String title, String text, String copy, boolean silent) { news(title, text, copy, silent, false); }
     private void news(String title, String text, String copy, boolean silent, boolean kept) {
         title = Lang.in(title, tongue());
-        final org.json.JSONObject n = brain.mind.keep("note", Tasks.o("title", cut(title, 200), "text", cut(text, 4000), "copy", copy == null ? "" : cut(copy, 4000), "dev", prefs.sp.getString("me", ""), "name", Brain.DEVICE, "seen", 0, "calm", silent ? 1 : 0));
-        List<org.json.JSONObject> l = brain.mind.items("note"); Collections.sort(l, (a, b) -> Long.compare(b.optLong("at"), a.optLong("at"))); for (int i = 60; i < l.size(); i++) brain.mind.drop(l.get(i).optString("id"));
+        final org.json.JSONObject n = brain.mind.keep("note", Tasks.o("title", title, "text", text, "copy", copy == null ? "" : copy, "dev", prefs.sp.getString("me", ""), "name", Brain.DEVICE, "seen", 0, "calm", silent ? 1 : 0));
+        List<org.json.JSONObject> l = brain.mind.items("note"), read = new ArrayList<>(); for (org.json.JSONObject x : l) if (x.optLong("seen") > 0) read.add(x); // the oldest read ones make room before the mind's own 300 would drop one that was not read
+        Collections.sort(read, (a, b) -> Long.compare(a.optLong("at"), b.optLong("at"))); for (int i = 0; i < Math.min(read.size(), l.size() - 280); i++) brain.mind.drop(read.get(i).optString("id"));
         told(n.optString("id"));
-        if (kept) brain.changed(); else brain.said("(nothing was asked; you brought this up yourself)", cut(title + ". " + text, 3000));
+        if (kept) brain.changed(); else brain.said("(nothing was asked; you brought this up yourself)", title + ". " + text);
         main.post(() -> bringUp(n));
     }
     private static String cut(String s, int n) { return s.length() > n ? s.substring(0, n) : s; }
     /** True the first time a note is met on this phone. */
-    private boolean told(String id) { String was = prefs.sp.getString("toldNotes", ""); if (was.contains(id)) return false; prefs.sp.edit().putString("toldNotes", cut(id + " " + was, 700)).apply(); return true; }
+    private boolean told(String id) { String was = prefs.sp.getString("toldNotes", ""); if (was.contains(id)) return false; prefs.sp.edit().putString("toldNotes", cut(id + " " + was, 6000)).apply(); return true; } // room for every message the mind can hold
     /** What another device had to say while the user was not there to see it. */
     private void deliver() {
         NotificationManager m = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         for (android.service.notification.StatusBarNotification s : m.getActiveNotifications()) { org.json.JSONObject n = s.getTag() == null || s.getId() != 7 ? null : brain.mind.item(s.getTag()); if (n != null && n.optLong("seen") > 0) m.cancel(s.getTag(), 7); } // read on another device
         for (final org.json.JSONObject n : brain.mind.items("note")) {
-            if (n.optString("dev").equals(prefs.sp.getString("me", "")) || n.optLong("seen") > 0 || now() - n.optLong("at") > 86400000L || !told(n.optString("id"))) continue;
+            if (n.optString("dev").equals(prefs.sp.getString("me", "")) || n.optLong("seen") > 0 || !told(n.optString("id"))) continue;
             main.post(() -> bringUp(n));
         }
     }
@@ -826,10 +827,10 @@ public final class CompanionService extends Service implements RecognitionListen
     /** Shows, says or leaves it, as the user chose and as the phone allows: Do not disturb, silent mode, a call and a locked screen all keep Krys quiet. */
     private void bringUp(org.json.JSONObject n) {
         if (gone) return;
+        if (cardShown && answeredAt > 0 && android.os.SystemClock.elapsedRealtime() - answeredAt < 12000) { main.postDelayed(() -> { if (brain.mind.item(n.optString("id")) != null) bringUp(n); }, 12000); return; }
         String title = n.optString("title"), text = n.optString("text"), how = prefs.sp.getString("tellMe", "speak"); boolean calm = n.optInt("calm") != 0;
         if (talk != null && !calm) { talk.line.tell("commentary", "Bring this up when there is a pause: " + cut(title + ". " + text, 1500), null); seen(n); return; }
         if (how.equals("quiet")) { message(n, true); return; }
-        if (cardShown && answeredAt > 0 && android.os.SystemClock.elapsedRealtime() - answeredAt < 12000) { main.postDelayed(() -> { if (brain.mind.item(n.optString("id")) != null) bringUp(n); }, 12000); return; }
         boolean lit = ((PowerManager) getSystemService(POWER_SERVICE)).isInteractive() && !((KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isKeyguardLocked();
         boolean busy = talk != null || working != null || state != Figure.IDLE && state != Figure.ERROR || asking || reading || writing() || ScreenService.lesson != null;
         boolean still = ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).getCurrentInterruptionFilter() > NotificationManager.INTERRUPTION_FILTER_ALL || System.currentTimeMillis() < prefs.sp.getLong("holdUntil", 0);
@@ -892,7 +893,6 @@ public final class CompanionService extends Service implements RecognitionListen
     }
     private String taskTool(String action, String id) {
         if (action.equals("list") || id.isEmpty()) return brain.tasks().words();
-        if (action.equals("again") && !brain.tasks().own(brain.mind.item(id))) return "Only the user can start that one again, with the button on the Tasks page. Tell them so.";
         return !brain.tasks().act(id, action.equals("remove") ? "drop" : "again") ? "There is no such task, or it is being done right now." : action.equals("remove") ? "Taken off the list." : "It is in the queue again.";
     }
 
@@ -1301,7 +1301,7 @@ public final class CompanionService extends Service implements RecognitionListen
 
     private String phone() {
         if (!prefs.actions()) return " You can't control the phone or see its screen.";
-        return " You are complete here on the phone: search, look things up, write, use its apps, take on goals and keep the queue by yourself, whether or not a computer is on. Use another device only when the user names it, or when something is only there, such as its files or programs; if it does not answer, do what you can here and say what is left. You can control the phone with your tools" + (ScreenService.live != null
+        return " You are complete here on the phone: search, look things up, write, use its apps, take on goals and keep the queue by yourself, whether or not a computer is on. If another device does not answer, do what you can here and say what is left. You can control the phone with your tools" + (ScreenService.live != null
                 ? ", and read and use whatever is on its screen. When a question is about something on the screen, look before answering. For a task, work "
                 + "step by step, check the screen after each step, and carry on until it is done or you need the user. "
                 + "The screen shows only part of a page, a list or an app. If what you need is not in view, never conclude that it does not exist: look for it. Use scroll with until to search a long page or list by its words. Scroll down, then back up, and sideways through rows of cards, tabs, wide tables and maps. Pages such as YouTube load more as you go, so scroll again after new things appear. Use the page's or app's own search or menu when that is quicker. Stop when you find it, when nothing new appears in any direction, or after about fifteen scrolls; then say where you looked and that you did not find it there, not that it does not exist. For questions about a whole page or list, scroll through it first. "
@@ -1440,7 +1440,6 @@ public final class CompanionService extends Service implements RecognitionListen
         tools.words = far == null ? q : far.said(); // never the task itself: the other device's AI wrote it
         if (far != null) tools.fromAfar();
         tools.origin = far != null ? "device" : alone && item.optInt("ai") != 0 ? "queue" : alone && item.optString("said").isEmpty() ? "self" : "user"; tools.task = "t" + System.nanoTime();
-        if (alone) { if (far == null) tools.words = item.optString("said"); if (item.optInt("ai") != 0) tools.fromAfar(); } // what the AI wrote is not the user speaking
         if (far == null && reach != null && prefs.actions()) { List<String> n = new ArrayList<>(); for (Reach.Device d : reach.devices) n.add(d.name); tools.devices = n.toArray(new String[0]); }
         final boolean search = provider.search && prefs.on("search", true);
         final ChatClient c = new ChatClient(provider, base);

@@ -240,7 +240,7 @@ public final class SettingsActivity extends Activity {
         List<JSONObject> l = new ArrayList<>(); String me = prefs.sp.getString("me", "");
         for (JSONObject n : brain.mind.items("note")) l.add(new JSONObject().put("id", n.optString("id")).put("t", n.optLong("at")).put("title", n.optString("title")).put("text", n.optString("text")).put("copy", n.optString("copy")).put("from", n.optString("dev").equals(me) ? "" : n.optString("name")).put("fresh", n.optLong("seen") == 0));
         JSONArray old = CompanionService.news(prefs.sp), o = new JSONArray(); for (int i = 0; i < old.length(); i++) l.add(old.getJSONObject(i));
-        Collections.sort(l, (x, y) -> Long.compare(y.optLong("t"), x.optLong("t"))); for (JSONObject n : l.subList(0, Math.min(40, l.size()))) o.put(n); return o;
+        Collections.sort(l, (x, y) -> Long.compare(y.optLong("t"), x.optLong("t"))); for (JSONObject n : l) o.put(n); return o;
     }
     private static Links.Server named(Links l, String n) { for (Links.Server s : new ArrayList<>(l.servers)) if (s.name.equals(n)) return s; return null; }
 
@@ -359,7 +359,7 @@ public final class SettingsActivity extends Activity {
         long q = prefs.sp.getLong("seenQuiet", 0);
         return !prefs.on("seen", false) ? "Off" : q > System.currentTimeMillis() ? "Paused until " + android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date(q)) : brain.screens == null ? "The phone’s key store can’t be opened, so nothing can be kept safely" : ScreenService.live == null ? "Not saving anything. Krys needs screen access for this" : "";
     }
-    private JSONArray tasks() { JSONArray o = new JSONArray(); List<JSONObject> l = brain.tasks().list(); for (JSONObject t : l.subList(0, Math.min(80, l.size()))) o.put(t); return o; }
+    private JSONArray tasks() { JSONArray o = new JSONArray(); List<JSONObject> l = brain.tasks().list(); for (JSONObject t : l) o.put(t); return o; }
     private JSONObject state() throws JSONException {
         JSONArray ps = new JSONArray();
         for (Provider p : Provider.ALL) ps.put(new JSONObject().put("id", p.id).put("name", p.name).put("search", p.search).put("custom", p.custom()).put("keyHint", p.keyHint)

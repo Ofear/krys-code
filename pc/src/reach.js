@@ -55,7 +55,7 @@ class Reach {
       const say = s => { state.status = String(s).slice(0, 300); dirty = true; };
       const ask = (text, always) => new Promise(ok => { const k = String(++n); state.ask = { n: k, text: String(text).slice(0, 1200), always: always || '' }; dirty = true; waiting.set(k, v => { delete state.ask; dirty = true; ok(v); }); stop.signal.addEventListener('abort', () => ok(false), { once: true }); });
       let r; try { r = await this.work({ q: String(j.q).slice(0, 4000), said: String(j.said || '').slice(0, 2000), from: String(j.name || 'another device').slice(0, 40), say, ask, signal: stop.signal }); } catch (e) { r = { failed: e.message }; }
-      over = true; await p; state = { v: 1, id: j.id, state: r.failed ? 'failed' : 'done', text: String(r.failed || r.text || '').slice(0, 12000), ...(r.pic && !r.failed ? { pic: r.pic } : {}), ...(r.did?.length ? { did: r.did.slice(0, 20) } : {}), ...(film ? { film } : {}) }; await this.at.write(mine, this.put(this.signed(state))).catch(() => {});
+      over = true; await p; state = { v: 1, id: j.id, state: r.failed ? 'failed' : 'done', text: String(r.failed || r.text || '').slice(0, 12000), ...(r.pic && !r.failed ? { pic: r.pic } : {}), ...(r.did?.length ? { did: r.did } : {}), ...(film ? { film } : {}) }; await this.at.write(mine, this.put(this.signed(state))).catch(() => {});
     } catch { over = true; } finally { this.busy = false; if (watch) this.watched(''); if (film) setTimeout(() => this.del(film), 30000).unref?.(); setTimeout(() => mine && this.del(mine), 90000).unref?.(); }
   }
 
@@ -77,7 +77,7 @@ class Reach {
         if (!b) { if (Date.now() - heard > this.wait) return `NOT done: ${name} didn't answer. It may be off, asleep or offline.`; continue; }
         if (b.film) film = String(b.film); if (b.view && !offered && b.state === 'working') { offered = true; viewable(eye); }
         if ((b.state === 'done' || b.state === 'failed') && !theirs(b)) return `UNSURE: an answer came, but it is not signed by the ${name} known here, so it may or may not have been done. Do not ask for it again. Tell the user, and that the devices are under Your devices in the settings.`;
-        if (Array.isArray(b.did)) did(b.did.slice(0, 20).map(x => String(x).slice(0, 200)));
+        if (Array.isArray(b.did)) did(b.did.map(String));
         if (b.state === 'done') return typeof b.pic === 'string' && b.pic.length < 4e6 ? { text: `On ${name}: ${b.text}`, pic: b.pic } : `On ${name}: ${b.text}`; if (b.state === 'failed') return `NOT done. ${name} says: ${b.text}`;
         if (b.ask && b.ask.n !== asked) { asked = b.ask.n; const v = await confirm(`On your ${name}: ${b.ask.text}`, b.ask.always); a.answers[asked] = v; await save(); }
         else if (b.status && b.status !== last) status(`${name}: ${last = b.status}`);

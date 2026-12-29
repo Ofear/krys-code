@@ -90,7 +90,7 @@ public final class ChatClient {
     }
     /** Where the time of this answer went, one line for each request to the AI and each tool: the numbers only, never what was said. */
     private JSONArray steps = new JSONArray(); private long sentAt; private int webs;
-    private void step(JSONObject s, String key, long ms) { try { if (key.equals("ai") && webs > 0) { s.put("web", webs); webs = 0; } if (steps.length() < 80) steps.put(s.put(key, ms)); } catch (JSONException e) { /* never */ } }
+    private void step(JSONObject s, String key, long ms) { try { if (key.equals("ai") && webs > 0) { s.put("web", webs); webs = 0; } steps.put(s.put(key, ms)); } catch (JSONException e) { /* never */ } }
 
     public String ask(String key, String model, String system, boolean search, String question, Tools t, final Listener l)
             throws IOException, JSONException {
@@ -245,7 +245,7 @@ public final class ChatClient {
         acted = true; used[7]++;
         long from = System.nanoTime();
         Result r = tools == null ? new Result("Not available.", null) : tools.run(name, args == null ? new JSONObject() : args);
-        try { step(new JSONObject().put("tool", name.length() > 40 ? name.substring(0, 40) : name), "ms", (System.nanoTime() - from) / 1000000); } catch (JSONException e) { /* never */ }
+        try { step(new JSONObject().put("tool", name), "ms", (System.nanoTime() - from) / 1000000); } catch (JSONException e) { /* never */ }
         if (cancelled) throw new InterruptedIOException("cancelled");
         return r;
     }

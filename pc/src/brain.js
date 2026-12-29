@@ -33,7 +33,7 @@ class Brain {
   /** Keeps an exchange. */
   said(q, a, did) { this.mind.heardName(q); this.keepOld(this.mind.add(q, a, this.device, { did })); }
   /** A request that never got its answer: kept for the user to find, but not part of the conversation. how: failed or stopped. */
-  unanswered(q, how, did = []) { this.keepOld({ id: require('node:crypto').randomBytes(6).toString('hex'), t: Date.now(), d: this.device, q: String(q).slice(0, 4000), a: '', s: how, ...(did.length ? { did: did.slice(0, 20) } : {}) }); }
+  unanswered(q, how, did = []) { this.keepOld({ id: require('node:crypto').randomBytes(6).toString('hex'), t: Date.now(), d: this.device, q: String(q), a: '', s: how, ...(did.length ? { did } : {}) }); }
   keepOld(t) { this.old.add([t]); this.unsaved.add(new Date(t.t).toISOString().slice(0, 7)); this.saveHistory(); this.changed(); }
   wipeHistory() { this.mind.set('wiped', this.mind.now()); this.mind.newChat(); this.gather(); this.saveHistory(true); this.changed(); }
 

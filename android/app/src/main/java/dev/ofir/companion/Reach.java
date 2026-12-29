@@ -210,7 +210,7 @@ public final class Reach {
                 if (!b.optString("film").isEmpty()) eye.film = b.optString("film");
                 if (st.equals("working") && b.optInt("view") != 0 && !offered) { offered = true; host.viewable(eye); }
                 if (st.equals("done") && b.optString("pic").length() > 0 && b.optString("pic").length() < 4000000) host.pic(b.optString("pic"));
-                if (st.equals("done") && b.optJSONArray("did") != null) { List<String> l = new ArrayList<>(); JSONArray x = b.optJSONArray("did"); for (int i = 0; i < Math.min(20, x.length()); i++) l.add(cut(x.optString(i), 200)); host.did(l); }
+                if (st.equals("done") && b.optJSONArray("did") != null) { List<String> l = new ArrayList<>(); JSONArray x = b.optJSONArray("did"); for (int i = 0; i < x.length(); i++) l.add(x.optString(i)); host.did(l); }
                 if (st.equals("done")) return "On " + name + ": " + b.optString("text");
                 if (st.equals("failed")) return "NOT done. " + name + " says: " + b.optString("text");
                 JSONObject k = b.optJSONObject("ask");

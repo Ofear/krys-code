@@ -23,13 +23,13 @@ class Chat {
     this.step({ ai: ms, in: input, cached, out: u.output_tokens ?? u.completion_tokens ?? 0, think: (u.output_tokens_details || u.completion_tokens_details || {}).reasoning_tokens || 0 });
   }
   /** Where the time of this answer went, one line for each request to the AI and each tool: the numbers only, never what was said. */
-  step(s) { if (s.ai !== undefined && this.webs) { s.web = this.webs; this.webs = 0; } if (this.used.steps.length < 80) this.used.steps.push(s); }
+  step(s) { if (s.ai !== undefined && this.webs) { s.web = this.webs; this.webs = 0; } this.used.steps.push(s); }
   async ask_({ key, model, system, search, question, images = [], tools, onText = () => {}, onSearch = () => {}, signal }) {
     this.sent = JSON.stringify(this.history).length;
     const run = async withTools => {
       const cx = { key, model, system, search: search && this.provider.search, tools: withTools, signal, answer: '', acted: false,
         onSearch, add: s => { if (s) { cx.answer += s; onText(s); } }, gap: () => { if (cx.answer && !/\s$/.test(cx.answer)) cx.add(' '); } };
-      cx.run = async (name, args) => { signal?.throwIfAborted(); cx.acted = true; this.used.tools++; const from = performance.now(); try { return await withTools.run(name, args); } finally { this.step({ tool: String(name).slice(0, 40), ms: Math.round(performance.now() - from) }); signal?.throwIfAborted(); } };
+      cx.run = async (name, args) => { signal?.throwIfAborted(); cx.acted = true; this.used.tools++; const from = performance.now(); try { return await withTools.run(name, args); } finally { this.step({ tool: String(name), ms: Math.round(performance.now() - from) }); signal?.throwIfAborted(); } };
       try { return [await this[this.provider.format]([...this.history, { role: 'user', content: images.length ? this.shown(question, images) : question }], cx), cx]; }
       catch (e) { e.acted = cx.acted; throw e; }
     };

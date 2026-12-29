@@ -21,12 +21,12 @@ function step({ what, app, title, enter }) {
   for (const [k, d] of Object.entries(KINDS)) if (d.is.test(what) || (k === 'send' && enter)) return { key: `${k}@${same(app)}`, label: d.label(app), kind: k, app, sure: !!title };
   return null;
 }
-/** What a yes to this command covers, or null when it must always be asked. again: one yes counts until the request is done. Project work counts only inside its folder; any other command only word for word, in the same place. */
-function command(all, in_) { const { c, folder } = cli.within(all, in_); return cli.calm(all) && !cli.programs(all) ? { key: 'run:calm', label: 'commands that only look, open or arrange things', kind: 'run', again: true }
-  : cli.work(c) && cli.project(folder) ? { key: 'run:work@' + cli.project(folder), label: `ordinary project work in ${cli.project(folder).split(/[\\/]/).at(-1)}: its own programs, builds and tests`, kind: 'run', again: true }
-  : c.length < 200 && !cli.weighty(c) ? { key: `run:${folder ? folder + ': ' : ''}${c}`, label: `running exactly “${c.length > 60 ? c.slice(0, 60) + '…' : c}”`, kind: 'run' } : null; }
+/** What a yes to this command covers. again: one yes counts until the request is done. Project work counts in its folder and deeper; any other command word for word. */
+function command(all, in_) { const { c, folder } = cli.within(all, in_); return cli.calm(all) ? { key: 'run:calm', label: 'commands that only look, open or arrange things', kind: 'run', again: true }
+  : cli.work(c) && cli.place(folder) ? { key: 'run:work@' + cli.place(folder), label: `ordinary project work in ${cli.place(folder).split(/[\\/]/).at(-1)}: its own programs, builds and tests`, kind: 'run', again: true }
+  : c.length < 200 ? { key: `run:${c}`, label: `running exactly “${c.length > 60 ? c.slice(0, 60) + '…' : c}”`, kind: 'run' } : null; }
 /** Does a permission for one thing cover another? The same thing, or project work deeper in the same folder. */
-const covers = (key, wanted) => key === wanted || key.startsWith('run:work@') && (wanted.startsWith(key + '/') || wanted.startsWith(key + '\\'));
+const covers = (key, wanted) => key === wanted || key.startsWith('run:work@') && (wanted.startsWith(key.replace(/[\\/]$/, '') + '/') || wanted.startsWith(key.replace(/[\\/]$/, '') + '\\'));
 const service = (server, tool) => tool.annotations?.destructiveHint === true || NEVER.test(tool.name.replace(/[_-]/g, ' ')) || NEVER.test(tool.title || '') ? null
   : { key: `tool:${server.name}/${tool.name}`, label: `${server.name}: ${tool.title || tool.name.replace(/[_-]/g, ' ')}`, kind: 'tool', words: (server.name + ' ' + tool.name + ' ' + (tool.title || '')).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [] };
 const CONTROL = { key: 'control', label: 'using the mouse and keyboard for what you ask', kind: 'control' };

@@ -155,7 +155,7 @@ public final class Life {
         List<JSONObject> n = new ArrayList<>();
         for (JSONObject x : mind.items("night")) if (x.optString("result").isEmpty()) n.add(x);
         List<JSONObject> t = new ArrayList<>(); for (JSONObject x : mind.items("task")) if (x.optString("state").matches("working|waiting|queued")) t.add(x);
-        add(b, "Requests that are not finished (my_tasks shows them all):", t, 12);
+        add(b, "Requests that are not finished (my_tasks shows them all):", t, Integer.MAX_VALUE);
         add(b, "Open promises the user made:", byDue(mind.items("promise")), 25);
         add(b, "Standing tasks:", mind.items("watch"), 20);
         add(b, "On the list for tonight:", n, 20);

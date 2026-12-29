@@ -4,10 +4,8 @@ import java.util.*;
 import org.json.*;
 
 /** Skills: what Krys taught itself. A skill is data, not code of the app: a name, when to use it, the steps, and sometimes a small script for the exact part.
- *  It is kept in the shared mind, so every device has it, an update of the app leaves it alone, and whichever AI model does the thinking can use it. The user is asked before one is kept, unless they let Krys work on its own. The same as skills.js. */
+ *  It is kept in the shared mind, so every device has it, an update of the app leaves it alone, and whichever AI model does the thinking can use it. The user sees them in the settings and can forget any of them. The same as skills.js. */
 final class Skills {
-    /** What one entry of the shared mind can hold. */
-    static final int STEPS = 6000, SCRIPT = 20000;
     static final Set<String> NAMES = new HashSet<>(Arrays.asList("write_skill", "use_skill"));
     /** The one tool a script can't use: another skill's script would wait for the box this one is in. */
     static final Set<String> NOT_FROM_SCRIPT = new HashSet<>(Arrays.asList("use_skill"));
@@ -17,8 +15,6 @@ final class Skills {
     /** The closed box a script runs in. */
     interface Box { String run(String code, String input, Door door) throws Exception; }
     interface Host {
-        /** The user's yes. It is not asked for when they let Krys work on its own. */
-        boolean confirm(String question);
         /** Null where scripts can't run. */
         Box box();
         String tool(String name, JSONObject args) throws Exception;
@@ -27,8 +23,6 @@ final class Skills {
 
     /** What the AI gave under that name; nothing, when it gave none or an empty value. */
     private static String text(JSONObject a, String key) { return a.isNull(key) ? "" : a.optString(key); }
-    private static String some(String s) { return s.length() > 1500 ? s.substring(0, 1500) + "…" : s; }
-    private static String cut(String s, int n) { s = s == null ? "" : s.trim(); return s.length() > n ? s.substring(0, n) : s; }
     private static JSONObject named(Mind mind, String name) { for (JSONObject x : mind.items("skill")) if (x.optString("name").equalsIgnoreCase(name)) return x; return null; }
     static JSONObject find(Mind mind, String name) {
         String w = name == null ? "" : name.trim().toLowerCase(Locale.ROOT);
@@ -44,15 +38,11 @@ final class Skills {
     }
 
     private static String write(JSONObject a, Mind mind, String me, Host host) throws Exception {
-        String n = cut(text(a, "name"), 40), when = cut(text(a, "when"), 200), steps = text(a, "steps").trim(), code = text(a, "script").trim();
-        if (n.isEmpty() || when.isEmpty() || steps.length() < 10) return "NOT kept: give a name, when to use it, and all the steps.";
-        if (steps.length() > STEPS) return "NOT kept: the steps are " + steps.length() + " characters long, and " + STEPS + " is the most one skill can hold. Make two skills.";
-        if (code.length() > SCRIPT) return "NOT kept: the script is " + code.length() + " characters long, and " + SCRIPT + " is the most one skill can hold.";
+        String n = text(a, "name").trim(), when = text(a, "when").trim(), steps = text(a, "steps").trim(), code = text(a, "script").trim();
+        if (n.isEmpty() || when.isEmpty() || steps.isEmpty()) return "NOT kept: give a name, when to use it, and the steps.";
         JSONObject old = named(mind, n);
-        if (old != null && old.optString("steps").equals(steps) && old.optString("script").equals(code) && old.optString("when").equals(when)) return "NOT kept again: that skill is already kept, just like this.";
-        String show = (old != null ? "Change my skill" : "Keep this as a skill of mine") + "?\n“" + n + "”: " + when + "\n\n" + some(steps) + (code.isEmpty() ? "" : "\n\nIts script:\n" + some(code));
-        if (!host.confirm(show)) return "The user said no.";
-        if (old != null) mind.change(old.optString("id"), "when", when, "steps", steps, "script", code, "was", old.optString("steps"), "fixed", System.currentTimeMillis());
+        boolean same = old != null && old.optString("steps").equals(steps) && old.optString("script").equals(code) && old.optString("when").equals(when);
+        if (same) { /* nothing to change */ } else if (old != null) mind.change(old.optString("id"), "when", when, "steps", steps, "script", code, "was", old.optString("steps"), "fixed", System.currentTimeMillis());
         else mind.keep("skill", new JSONObject().put("name", n).put("when", when).put("steps", steps).put("script", code).put("by", "krys").put("dev", me));
         return (old != null ? "The skill is up to date" : "Kept as a skill") + ", on all the user's devices. It is under Getting better in the settings, where they can forget it.";
     }
@@ -70,10 +60,10 @@ final class Skills {
             String r = host.tool(n, args == null ? new JSONObject() : args); return r == null ? "" : r;
         } };
         String out;
-        try { out = box.run(code, cut(text(a, "input"), 20000), door); }
-        catch (Exception e) { return "It FAILED: the script of “" + title + "” stopped: " + cut(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(), 300) + "\nDo its part yourself, and write the skill again if the script is wrong.\n" + steps; }
+        try { out = box.run(code, text(a, "input"), door); }
+        catch (Exception e) { return "It FAILED: the script of “" + title + "” stopped: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()) + "\nDo its part yourself, and write the skill again if the script is wrong.\n" + steps; }
         if (out == null) out = "";
-        return "What the script of “" + title + "” gave back:\n" + (out.length() > 12000 ? out.substring(0, 12000) + "\n(cut short)" : out) + "\n\nThe rest of the skill:\n" + steps;
+        return "What the script of “" + title + "” gave back:\n" + out + "\n\nThe rest of the skill:\n" + steps;
     }
 
     /** What runs inside the worker, around the script: its result, a mistake in it and its calls for a tool all go to the page as messages. The same text as in skillbox.js. */
@@ -91,7 +81,7 @@ final class Skills {
     static String prompt(Mind mind) {
         StringBuilder b = new StringBuilder("\nYou can teach yourself: when you worked out how to do something that took several tries and is likely to come back, or the user asks you to learn something, keep it with write_skill.");
         List<JSONObject> l = mind.items("skill"); Collections.sort(l, (p, q) -> Long.compare(p.optLong("at"), q.optLong("at")));
-        if (!l.isEmpty()) b.append("\nSkills you wrote for yourself, and the user agreed to (use_skill gives the steps and runs the script):");
+        if (!l.isEmpty()) b.append("\nSkills you wrote for yourself (use_skill gives the steps and runs the script):");
         for (JSONObject x : l) b.append("\n[").append(x.optString("id")).append("] ").append(x.optString("name")).append(": ").append(x.optString("when")).append(x.optString("script").isEmpty() ? "" : " (has a script)");
         return b.toString();
     }

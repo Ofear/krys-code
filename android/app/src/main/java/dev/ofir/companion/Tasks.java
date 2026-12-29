@@ -7,8 +7,7 @@ import org.json.*;
 /** Every request that is more than talk, so that none gets lost: the one at work, the ones waiting their turn, the ones that need the user, and how the rest ended.
  *  They live in the shared mind as "task", so every device shows the same list. The same as tasks.js. */
 public final class Tasks {
-    public interface Host { Mind mind(); String me(); String name(); /** What is at work right now, on this device alone: whatever is still in it at a start was cut off. */ Permits.Store doing(); void changed(); boolean trusts(); long now(); }
-    private static final int KEPT = 60;
+    public interface Host { Mind mind(); String me(); String name(); /** What is at work right now, on this device alone: whatever is still in it at a start was cut off. */ Permits.Store doing(); void changed(); long now(); }
     private static final long STEP = 5000;
     private static final List<String> ORDER = Arrays.asList("working", "waiting", "queued", "stopped", "failed", "done");
     /** Looking something up is not yet a task. */
@@ -18,7 +17,7 @@ public final class Tasks {
     private final Host h;
     public Tasks(Host h) { this.h = h; }
 
-    private static String cut(String s, int n) { s = s == null ? "" : s.trim(); return s.length() > n ? s.substring(0, n) : s; }
+    private static String cut(String s) { return s == null ? "" : s.trim(); }
     private static long ended(JSONObject t) { return t.optLong("ended") > 0 ? t.optLong("ended") : t.optLong("at"); }
     static JSONObject o(Object... kv) { try { JSONObject x = new JSONObject(); for (int i = 0; i < kv.length; i += 2) x.put((String) kv[i], kv[i + 1]); return x; } catch (JSONException e) { throw new IllegalStateException(e); } }
 
@@ -30,22 +29,20 @@ public final class Tasks {
     public JSONObject add(String q, String dev, String name, String said, String from) { return add(q, dev, name, said, from, false); }
     /** @param dev where it is to be done; "" for here. said: what the user really said. from: the device that asked, or "". ai: the AI put it here, so its text is not the user's */
     public JSONObject add(String q, String dev, String name, String said, String from, boolean ai) {
-        JSONObject x = o("q", cut(q, 4000), "said", cut(said, 2000), "state", "queued", "dev", dev.isEmpty() ? h.me() : dev, "name", dev.isEmpty() ? h.name() : name, "by", h.me());
+        JSONObject x = o("q", cut(q), "said", cut(said), "state", "queued", "dev", dev.isEmpty() ? h.me() : dev, "name", dev.isEmpty() ? h.name() : name, "by", h.me());
         try { if (!from.isEmpty()) x.put("from", from); if (ai) x.put("ai", 1); } catch (JSONException e) { throw new IllegalStateException(e); }
         x = h.mind().keep("task", x); tidy(); h.changed(); return x;
     }
     /** How many come before this one on the same device. */
     public int before(JSONObject x) { int n = 0; for (JSONObject t : list()) if (t.optString("dev").equals(x.optString("dev")) && !t.optString("id").equals(x.optString("id")) && (t.optString("state").equals("working") || t.optString("state").equals("queued") && t.optLong("at") <= x.optLong("at"))) n++; return n; }
-    /** The next one this device should do. Work put here by another device counts only where the user has allowed that. locked: what needs the screen waits. */
+    /** The next one this device should do. locked: what needs the screen waits. */
     public JSONObject next(boolean locked) {
         for (JSONObject t : list()) {
             if (!t.optString("state").equals("queued") || !t.optString("dev").equals(h.me()) || locked && t.optInt("screen") != 0) continue;
-            if (own(t) || t.optString("okBy").equals(h.me()) || h.trusts()) return t;
+            return t;
         }
         return null;
     }
-    /** Asked for on this device, and not touched from another one. */
-    public boolean own(JSONObject t) { return t != null && t.optString("by").equals(h.me()) && t.optString("from").isEmpty() && t.optString("okBy").isEmpty(); }
 
     /** One request, from its start to its end. */
     public final class Job {
@@ -55,7 +52,7 @@ public final class Tasks {
         private final long t = h.now();
         private String id; private long told; private boolean over;
         private Job(String q, JSONObject item, String said, String from) {
-            this.q = cut(q, 4000); this.said = cut(said, 2000); this.from = from; id = item == null ? "" : item.optString("id"); note(false);
+            this.q = cut(q); this.said = cut(said); this.from = from; id = item == null ? "" : item.optString("id"); note(false);
             if (!id.isEmpty()) { h.mind().change(id, "state", "working", "started", t, "step", ""); h.changed(); }
         }
         private void note(boolean gone) { synchronized (Tasks.this) { try { JSONObject d = doing(); if (gone) d.remove(key); else d.put(key, o("q", q, "t", t, "id", id, "said", said, "from", from)); h.doing().set(d.toString()); } catch (JSONException e) { throw new IllegalStateException(e); } } }
@@ -64,7 +61,7 @@ public final class Tasks {
         public synchronized void step(String tool, String what) {
             if (over || LOOKS.contains(tool)) return;
             boolean fresh = id.isEmpty(); make();
-            if (fresh || h.now() - told > STEP) { told = h.now(); h.mind().change(id, "step", cut(what, 160)); h.changed(); }
+            if (fresh || h.now() - told > STEP) { told = h.now(); h.mind().change(id, "step", cut(what)); h.changed(); }
         }
         /** state: done, failed, stopped, waiting, queued when it has to wait for the screen, or joined when a later request took it over. */
         public void end(String state, String a, String why, String ask) { end(state, a, why, ask, new ArrayList<>()); }
@@ -75,7 +72,7 @@ public final class Tasks {
             note(true);
             if (state.equals("joined")) { if (!id.isEmpty()) { h.mind().drop(id); h.changed(); } return; }
             if (id.isEmpty()) return;
-            h.mind().change(id, "state", state, "ended", h.now(), "step", "", "a", cut(a, 3000), "why", cut(why, 300), "ask", cut(ask, 1200), "core", cut(ask, 4000), "did", state.equals("done") ? new JSONArray() : Mind.did(did.subList(Math.max(0, did.size() - 12), did.size())), "okay", "", "okBy", ""); tidy(); h.changed();
+            h.mind().change(id, "state", state, "ended", h.now(), "step", "", "a", cut(a), "why", cut(why), "ask", cut(ask), "core", cut(ask), "did", state.equals("done") ? new JSONArray() : Mind.did(did), "okay", "", "okBy", ""); tidy(); h.changed();
         }
     }
     public Job begin(String q, JSONObject item) { return new Job(q, item, q, ""); }
@@ -105,25 +102,26 @@ public final class Tasks {
         else return false;
         h.changed(); return true;
     }
+    /** The mind holds 300 entries of a kind and would drop the oldest, open or not. Before that, the oldest finished ones make room. */
     private void tidy() {
-        List<JSONObject> l = new ArrayList<>(); for (JSONObject t : h.mind().items("task")) if (OVER.matcher(t.optString("state")).matches()) l.add(t);
-        Collections.sort(l, (a, b) -> Long.compare(ended(b), ended(a)));
-        for (int i = KEPT; i < l.size(); i++) h.mind().drop(l.get(i).optString("id"));
+        List<JSONObject> all = h.mind().items("task"), over = new ArrayList<>(); for (JSONObject t : all) if (OVER.matcher(t.optString("state")).matches()) over.add(t);
+        Collections.sort(over, (a, b) -> Long.compare(ended(a), ended(b)));
+        for (int i = 0; i < Math.min(over.size(), all.size() - 280); i++) h.mind().drop(over.get(i).optString("id"));
     }
     /** For the AI. */
     public String words() {
         StringBuilder b = new StringBuilder(); List<JSONObject> l = list();
-        for (JSONObject t : l.subList(0, Math.min(25, l.size()))) {
-            b.append(b.length() > 0 ? "\n[" : "[").append(t.optString("id")).append("] ").append(t.optString("state")).append(t.optString("dev").equals(h.me()) ? "" : " on the " + t.optString("name")).append(": ").append(cut(t.optString("q"), 200));
+        for (JSONObject t : l) {
+            b.append(b.length() > 0 ? "\n[" : "[").append(t.optString("id")).append("] ").append(t.optString("state")).append(t.optString("dev").equals(h.me()) ? "" : " on the " + t.optString("name")).append(": ").append(cut(t.optString("q")));
             if (!t.optString("step").isEmpty()) b.append(". Now: ").append(t.optString("step"));
-            if (!t.optString("ask").isEmpty()) b.append(". It needs a yes for: ").append(cut(t.optString("ask"), 300));
+            if (!t.optString("ask").isEmpty()) b.append(". It needs a yes for: ").append(cut(t.optString("ask")));
             if (!t.optString("why").isEmpty()) b.append(". ").append(t.optString("why"));
-            if (!t.optString("a").isEmpty()) b.append(". Result: ").append(cut(t.optString("a"), 400));
+            if (!t.optString("a").isEmpty()) b.append(". Result: ").append(cut(t.optString("a")));
         }
         return b.length() == 0 ? "The list is empty." : b.toString();
     }
     static String line(JSONObject t) {
         String s = t.optString("state");
-        return (s.equals("working") ? "being done" : s.equals("waiting") ? "waiting for the user\u2019s yes" : s.equals("queued") ? "in the queue" : s.equals("stopped") ? "stopped before the end" : s.equals("failed") ? "did not work" : s) + ": " + cut(t.optString("q"), 200);
+        return (s.equals("working") ? "being done" : s.equals("waiting") ? "waiting for the user\u2019s yes" : s.equals("queued") ? "in the queue" : s.equals("stopped") ? "stopped before the end" : s.equals("failed") ? "did not work" : s) + ": " + cut(t.optString("q"));
     }
 }

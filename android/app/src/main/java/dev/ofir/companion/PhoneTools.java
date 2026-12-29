@@ -137,7 +137,7 @@ final class PhoneTools implements ChatClient.Tools {
 
     static boolean pictures() { return Build.VERSION.SDK_INT >= 30; }
     public JSONArray specs() throws JSONException {
-        if (quiet) { JSONArray a = new JSONArray(), all = ToolSpecs.build(false, false, false); if (hasSeen()) ToolSpecs.screens(all); for (int i = 0; i < all.length(); i++) if (all.getJSONObject(i).optString("name").matches("recall|search_screen_memory|my_usage")) a.put(all.get(i)); for (Links.Tool t : links().tools()) if (t.reads && !t.server.ask.equals("always") && a.length() < 60) a.put(new JSONObject().put("name", t.name).put("description", first(t.about, 900)).put("parameters", t.schema)); return a; }
+        if (quiet) { JSONArray a = new JSONArray(), all = ToolSpecs.build(false, false, false); if (hasSeen()) ToolSpecs.screens(all); for (int i = 0; i < all.length(); i++) if (all.getJSONObject(i).optString("name").matches("recall|search_screen_memory|my_usage|use_skill|write_skill")) a.put(all.get(i)); for (Links.Tool t : links().tools()) if (t.reads && !t.server.ask.equals("always") && a.length() < 60) a.put(new JSONObject().put("name", t.name).put("description", first(t.about, 900)).put("parameters", t.schema)); return a; }
         JSONArray a = ToolSpecs.build(actions, ScreenService.live != null, pictures()); if (hasSeen()) ToolSpecs.screens(a); if (actions) { ToolSpecs.links(a, links()); ToolSpecs.own(a, ScreenService.live != null && standing, devices); if (standing) ToolSpecs.self(a, ScreenService.live != null, Notices.on(c)); } if (!files.isEmpty()) Files.spec(a); return a; }
 
     private static Links links;
@@ -243,7 +243,7 @@ final class PhoneTools implements ChatClient.Tools {
             if (!quiet && Broker.wantsSecond(action, broker(c).strict())) { String step = told(name, a).isEmpty() ? name + " " + first(a.toString(), 300) : told(name, a);
                 if (!host.second(words, step)) { broker(c).noted("second", name); if (!yes("This step does not seem to belong to what you asked. Do it anyway?\n" + first(step, 300))) { broker(c).see(action, "The user said no.", ""); return say("The user said no. Don't try another way round."); } } }
             if (quiet) {
-                boolean known = name.matches("recall|search_screen_memory|my_usage"); for (Links.Tool t : links().tools()) if (t.name.equals(name) && t.reads) known = true;
+                boolean known = name.matches("recall|search_screen_memory|my_usage|use_skill|write_skill"); for (Links.Tool t : links().tools()) if (t.name.equals(name) && t.reads) known = true;
                 ChatClient.Result q = known ? act(name, a) : say("Only looking is possible now."); broker(c).see(action, q.text, ""); String covered = broker(c).shown(action, q.text); return covered.equals(q.text) ? q : new ChatClient.Result(covered, q.jpeg);
             }
             Object was = before(name);
@@ -331,7 +331,6 @@ final class PhoneTools implements ChatClient.Tools {
         final Brain b = Brain.get(c);
         if (Skills.NAMES.contains(name)) {
             String done = Skills.run(name, a, b.mind, new Prefs(c).sp.getString("me", ""), new Skills.Host() {
-                public boolean confirm(String q) { return own || yes(q); }
                 public Skills.Box box() { return host.skillBox(); }
                 public String tool(String n, JSONObject x) { String r = run(n, x).text; how = ""; return r; }
                 public boolean stopped() { return host.stopped(); }
@@ -348,8 +347,8 @@ final class PhoneTools implements ChatClient.Tools {
             return say(done);
         }
         switch (name) {
-            case "queue_task": if (sawScreen && !own && !yes(told(name, a) + "?")) return say("The user said no."); return say(host.queue(a.optString("task").trim(), a.optString("device").trim(), words));
-            case "my_tasks": if (a.optString("action").matches("remove|again") && sawScreen && !own && !yes((a.optString("action").equals("again") ? "Do this task again" : "Take this task off the list") + "? \u201c" + first(b.mind.item(a.optString("id")) == null ? a.optString("id") : b.mind.item(a.optString("id")).optString("q"), 200) + "\u201d")) return say("The user said no."); return say(host.tasks(a.optString("action", "list"), a.optString("id").trim()));
+            case "queue_task": return say(host.queue(a.optString("task").trim(), a.optString("device").trim(), words));
+            case "my_tasks": return say(host.tasks(a.optString("action", "list"), a.optString("id").trim()));
             case "what_i_did": {
                 JSONArray l = receipts(c).view(25); StringBuilder o = new StringBuilder();
                 for (int i = 0; i < l.length(); i++) { JSONObject x = l.getJSONObject(i); o.append(i > 0 ? "\n[" : "[").append(x.optString("id")).append("] ").append(Life.day(x.optLong("t"))).append(": ").append(x.optString("what")).append(x.has("undone") ? " (undone)" : x.optBoolean("can") ? " (can be undone)" : ""); }

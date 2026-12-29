@@ -178,7 +178,7 @@ final class Brain {
     void said(String q, String a, List<String> did) { mind.heardName(q); old.add(Collections.singletonList(mind.add(q, a, DEVICE, did)), 0); changed(); }
     /** A request that never got its answer: kept for the user to find, but not part of the conversation. how: failed or stopped. */
     void unanswered(String q, String how, List<String> did) {
-        try { JSONObject t = new JSONObject().put("id", UUID.randomUUID().toString().replace("-", "").substring(0, 12)).put("t", System.currentTimeMillis()).put("d", DEVICE).put("q", q.length() > 4000 ? q.substring(0, 4000) : q).put("a", "").put("s", how); if (!did.isEmpty()) t.put("did", Mind.did(did)); old.add(Collections.singletonList(t), 0); } catch (JSONException e) { throw new IllegalStateException(e); }
+        try { JSONObject t = new JSONObject().put("id", UUID.randomUUID().toString().replace("-", "").substring(0, 12)).put("t", System.currentTimeMillis()).put("d", DEVICE).put("q", q).put("a", "").put("s", how); if (!did.isEmpty()) t.put("did", Mind.did(did)); old.add(Collections.singletonList(t), 0); } catch (JSONException e) { throw new IllegalStateException(e); }
         changed();
     }
     private Tasks tasks;
@@ -187,7 +187,7 @@ final class Brain {
         if (tasks == null) tasks = new Tasks(new Tasks.Host() {
             public Mind mind() { return mind; } public String me() { return prefs.sp.getString("me", ""); } public String name() { return DEVICE; } public long now() { return System.currentTimeMillis(); }
             public Permits.Store doing() { return new Permits.Store() { public String get() { return prefs.sp.getString("doing", ""); } public void set(String v) { prefs.sp.edit().putString("doing", v).commit(); } }; }
-            public void changed() { Brain.this.changed(); } public boolean trusts() { return prefs.sp.getBoolean("reach", false); } });
+            public void changed() { Brain.this.changed(); } });
         return tasks;
     }
     void wipeHistory() { mind.set("wiped", System.currentTimeMillis(), 0); mind.newChat(); gather(); written.clear(); changed(); }

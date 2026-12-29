@@ -26,7 +26,7 @@ class History {
 
   /** One page for the user to read, newest first. before: only older than this. device: only from there. query: only what matches. */
   page({ query = '', before = Infinity, device = '', max = 30 } = {}) {
-    const all = (String(query).trim() ? this.search([query], { max: 400 }) : this.all()).filter(x => x.t < before && (!device || x.d === device)).sort((a, b) => b.t - a.t), devices = [...new Set(this.all().map(x => x.d))].filter(Boolean).sort();
+    const all = (String(query).trim() ? this.search([query], { max: Infinity }) : this.all()).filter(x => x.t < before && (!device || x.d === device)).sort((a, b) => b.t - a.t), devices = [...new Set(this.all().map(x => x.d))].filter(Boolean).sort();
     return { list: all.slice(0, max), more: all.length > max, devices, total: this.size };
   }
 

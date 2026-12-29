@@ -91,7 +91,7 @@ public final class Mind {
         try { JSONObject t = new JSONObject().put("id", id(6)).put("t", now()).put("d", device).put("q", cut(q, 4000)).put("a", cut(a, 4000)); if (did != null && !did.isEmpty()) t.put("did", did(did)); d.getJSONArray("turns").put(t); tidy(); return t; }
         catch (JSONException e) { throw new IllegalStateException(e); }
     }
-    static JSONArray did(List<String> l) { JSONArray a = new JSONArray(); for (String x : l.subList(0, Math.min(20, l.size()))) a.put(cut(x, 200)); return a; }
+    static JSONArray did(List<String> l) { JSONArray a = new JSONArray(); for (String x : l) a.put(x); return a; }
     public synchronized void newChat() { try { d.put("cleared", now()); tidy(); } catch (JSONException e) { throw new IllegalStateException(e); } }
 
     private List<JSONObject> recent() { List<JSONObject> t = turns(); return t.subList(Math.max(0, t.size() - SEND), t.size()); }
