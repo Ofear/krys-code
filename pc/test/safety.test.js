@@ -90,7 +90,7 @@ test('a command Krys runs by itself is held by the system: private folders are n
 test('before work in a project there is a point to come back to, and going back keeps what is new', async () => {
   const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { execFileSync } = require('node:child_process'), box = require('../src/box'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'krys-point-')), git = (...a) => execFileSync('git', a, { cwd: d, stdio: 'pipe' }).toString().trim(), read = f => fs.readFileSync(path.join(d, f), 'utf8'), write = (f, t) => fs.writeFileSync(path.join(d, f), t);
   try {
-    git('init', '-q'); git('config', 'user.email', 'test@example.com'); git('config', 'user.name', 'Test'); fs.mkdirSync(path.join(d, 'app')); write('a.txt', 'one\n'); write('app/b.txt', 'one\n'); git('add', '.'); git('commit', '-qm', 'first');
+    git('init', '-q'); git('config', 'user.email', 'test@example.com'); git('config', 'user.name', 'Test'); git('config', 'core.autocrlf', 'false'); fs.mkdirSync(path.join(d, 'app')); write('a.txt', 'one\n'); write('app/b.txt', 'one\n'); git('add', '.'); git('commit', '-qm', 'first');
     write('a.txt', 'mine, outside the project\n'); write('app/b.txt', 'two, not yet committed\n'); write('app/staged.txt', 'staged\n'); git('add', 'app/staged.txt');
     const state = () => [git('status', '--porcelain'), git('rev-parse', 'HEAD'), git('stash', 'list')].join('|'), was = state(), p = await box.point(path.join(d, 'app'));
     assert.ok(p && /^[0-9a-f]{40}$/.test(p.at) && p.dir === 'app'); assert.strictEqual(state(), was, 'taking the point moves nothing: not the files, not what is staged, not the stash list'); assert.match(git('for-each-ref', 'refs/krys'), /refs\/krys\/\d+/);
