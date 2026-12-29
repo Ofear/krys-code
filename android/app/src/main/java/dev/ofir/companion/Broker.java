@@ -28,7 +28,8 @@ public final class Broker {
     }
     /** What must not leave this phone or reach an AI by accident: keys, passwords and card numbers. Returns what kind was found, or "". */
     private static final java.util.regex.Pattern KEYS = java.util.regex.Pattern.compile("-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[^-]*-----END [A-Z ]*PRIVATE KEY-----)?|\\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|xox[abprs]-[A-Za-z0-9-]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,})"),
-        PASS = java.util.regex.Pattern.compile("(?i)(?<![A-Za-z])(?:pass(?:word|wd|code)?|secret|api[_-]?key|(?:access|auth|api|bearer|refresh|session|secret)[_-]?token|סיסמ[הא])[\"']?\\s*[:=]\\s*(?:\"[^\"\\n]{6,}\"|'[^'\\n]{6,}'|[^\\s\"',;]{6,})|://[^\\s/:@\"',]+:[^\\s/@\"',]{4,}@"),
+        NAMED = java.util.regex.Pattern.compile("(?i)((?<![A-Za-z])(?:pass(?:word|wd|code)?|secret|api[_-]?key|(?:access|auth|api|bearer|refresh|session|secret)[_-]?token|סיסמ[הא])[\"']?\\s*[:=]\\s*)(?:\"[^\"\\n]{6,}\"|'[^'\\n]{6,}'|[^\\s\"',;]{6,})"),
+        INLINK = java.util.regex.Pattern.compile("(://[^\\s/:@\"',]+:)[^\\s/@\"',]{4,}@"),
         DIGITS = java.util.regex.Pattern.compile("(?<!\\d)\\d+(?:[ -]\\d+)*(?!\\d)"), CARDISH = java.util.regex.Pattern.compile("(?i)card|visa|master|amex|כרטיס|אשראי");
     private static boolean luhn(String d) { int s = 0; boolean alt = false; for (int i = d.length() - 1; i >= 0; i--, alt = !alt) { int n = d.charAt(i) - '0'; if (alt && (n *= 2) > 9) n -= 9; s += n; } return s % 10 == 0; }
     /** A card number inside a run of digits: 15 to 19 of them, in whole groups, that add up the way cards do. Returns where it starts and ends in the run, or null. */
@@ -45,16 +46,15 @@ public final class Broker {
             if (grouped || CARDISH.matcher(t.substring(Math.max(0, m.start() - 40), m.start())).find()) out.add(new int[] { m.start() + at[0], m.start() + at[1] }); }
         return out;
     }
-    public static String secret(String t) { if (t == null) t = ""; return KEYS.matcher(t).find() ? "key" : PASS.matcher(t).find() ? "password" : !cards(t).isEmpty() ? "card number" : ""; }
+    public static String secret(String t) { if (t == null) t = ""; return KEYS.matcher(t).find() ? "key" : (NAMED.matcher(t).find() || INLINK.matcher(t).find()) ? "password" : !cards(t).isEmpty() ? "card number" : ""; }
     /** The same text with every key, password and card number in it covered. */
     public static String cover(String text) {
-        java.util.regex.Matcher m = PASS.matcher(KEYS.matcher(text).replaceAll("[a key, kept from you]")); StringBuffer out = new StringBuffer();
-        while (m.find()) { String g = m.group(); m.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(g.contains("://") ? g.replaceAll(":[^:@]+@$", ":[kept from you]@") : g.replaceFirst("(?s)([:=]\\s*).*$", "$1[kept from you]"))); } m.appendTail(out);
-        String t = out.toString(); List<int[]> l = cards(t); for (int i = l.size() - 1; i >= 0; i--) t = t.substring(0, l.get(i)[0]) + "[a card number, kept from you]" + t.substring(l.get(i)[1]); return t;
+        String t = INLINK.matcher(NAMED.matcher(KEYS.matcher(text).replaceAll("[a key, kept from you]")).replaceAll("$1[kept from you]")).replaceAll("$1[kept from you]@");
+        List<int[]> l = cards(t); for (int i = l.size() - 1; i >= 0; i--) t = t.substring(0, l.get(i)[0]) + "[a card number, kept from you]" + t.substring(l.get(i)[1]); return t;
     }
     /** How it ended, from what the AI was told. */
     public static String ended(String text) {
-        return text.startsWith("The user said no") ? "no" : text.matches("(?s)^(?:NOT |That didn't work|It FAILED|That is Krys|Passwords are|Nobody is there|That is switched off|Only looking|Android refused|The Krys app).*") ? "stopped" : "done";
+        return text.startsWith("The user said no") ? "no" : text.startsWith("UNSURE") ? "unsure" : text.matches("(?s)^(?:NOT |That didn't work|It FAILED|That is Krys|Passwords are|Nobody is there|That is switched off|Only looking|Android refused|The Krys app).*") ? "stopped" : "done";
     }
 
     private final Permits.Store store; private final Rules rules; private final int most, same; private final Map<String, Integer> n = new HashMap<>(); private JSONArray l; private long saved;
@@ -67,7 +67,7 @@ public final class Broker {
     public synchronized String over(JSONObject action, JSONObject a) {
         String task = action.optString("task"), tool = action.optString("tool"); if (task.isEmpty()) return null;
         String args = a == null ? "{}" : a.toString(); if (n.size() > 4000) n.clear();
-        int total = up(task + ":"), again = action.optString("kind").matches("look|hands") ? 0 : up(task + ":" + tool + args.substring(0, Math.min(400, args.length())));
+        int total = action.optString("kind").equals("look") ? (n.containsKey(task + ":") ? n.get(task + ":") : 0) : up(task + ":"), again = action.optString("kind").matches("look|hands") ? 0 : up(task + ":" + tool + args.substring(0, Math.min(400, args.length())));
         if (total <= most && again <= same) return null;
         if (total == most + 1 || again == same + 1) rules.noted("limit", tool);
         return rules.strict() ? "NOT done: this request has already taken " + (total > most ? (total - 1) + " steps" : "the same step " + (again - 1) + " times") + ". Stop, and tell the user where it stands." : null;

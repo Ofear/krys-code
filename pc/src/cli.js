@@ -119,7 +119,7 @@ function run(command, { folder, signal, ms = 120000, box = null } = {}) {
   return fullPath().then(PATH => new Promise(done => {
     const env = { ...cleanEnv(), PATH, PAGER: 'cat', GIT_PAGER: 'cat', GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1' };
     const o = { cwd: folder ? folder.replace(/^~(?=$|[\\/])/, os.homedir()) : os.homedir(), env, windowsHide: true, detached: !WIN, stdio: ['ignore', 'pipe', 'pipe'] };
-    const held = box && !WIN ? require('./box').wrap(command, { ...box, cwd: o.cwd }) : null;
+    const held = box && !WIN ? require('./box').wrap(command, { ...box, cwd: o.cwd }) : null; if (held && box.kind === 'work') for (const k of require('./box').ROADS) delete env[k];
     const p = WIN ? spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], o) : held ? spawn(held.file, held.args, o) : spawn('/bin/bash', ['-c', command], o);
     let out = '', cut = 0, why = ''; const add = d => { out += d; if (out.length > 60000) { cut += out.length - 40000; out = out.slice(-40000); } }; p.stdout.on('data', add); p.stderr.on('data', add);
     const kill = w => { why = w; try { WIN ? spawn('taskkill', ['/pid', p.pid, '/t', '/f'], { windowsHide: true }) : process.kill(-p.pid, 'SIGKILL'); } catch { /* gone */ } }, t = setTimeout(() => kill(`Stopped after ${ms / 1000} seconds.`), ms), ab = () => kill('The user stopped it.'); signal?.addEventListener('abort', ab, { once: true });

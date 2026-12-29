@@ -30,7 +30,7 @@ test('the broker keeps a record of each action, and sees a request that runs in 
   const notes = []; let strict = false; const b = new Broker({ strict: () => strict, noted: (r, w) => notes.push(r + ':' + w), most: 5, same: 3 }), act = n => describe(n, { task: 't1', origin: 'device', seen: true });
   for (let i = 0; i < 3; i++) assert.strictEqual(b.over(act('run_command'), { x: 1 }), null);
   assert.strictEqual(b.over(act('run_command'), { x: 1 }), null, 'while the newer rules only note, nothing is stopped'); assert.deepStrictEqual(notes, ['limit:run_command']);
-  strict = true; assert.match(b.over(act('run_command'), { x: 1 }), /the same step 4 times/); assert.match(b.over(act('see_screen'), {}), /5 steps/);
+  strict = true; assert.match(b.over(act('run_command'), { x: 1 }), /the same step 4 times/); assert.strictEqual(b.over(act('see_screen'), {}), null, 'looking is never what stops a request'); assert.match(b.over(act('remember'), { fact: 'a' }), /5 steps/);
   assert.strictEqual(b.over(describe('run_command', { task: 't2' }), { x: 1 }), null, 'another request starts from nothing');
   b.see(act('use_device'), 'On Phone: done', 'You said yes'); const l = b.list()[0];
   assert.deepStrictEqual([l.tool, l.kind, l.level, l.out, l.origin, l.seen, l.task, l.how, l.end], ['use_device', 'device', 3, true, 'device', true, 't1', 'You said yes', 'done']);
@@ -88,12 +88,27 @@ test('a command Krys runs by itself is held by the system: private folders are n
   } finally { for (const d of [project, own]) fs.rmSync(d, { recursive: true, force: true }); fs.rmSync(out, { force: true }); }
 });
 test('before work in a project there is a point to come back to, and going back keeps what is new', async () => {
-  const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { execFileSync } = require('node:child_process'), box = require('../src/box'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'krys-point-')), git = (...a) => execFileSync('git', a, { cwd: d, stdio: 'pipe' }).toString().trim();
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { execFileSync } = require('node:child_process'), box = require('../src/box'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'krys-point-')), git = (...a) => execFileSync('git', a, { cwd: d, stdio: 'pipe' }).toString().trim(), read = f => fs.readFileSync(path.join(d, f), 'utf8'), write = (f, t) => fs.writeFileSync(path.join(d, f), t);
   try {
-    git('init', '-q'); git('config', 'user.email', 'test@example.com'); git('config', 'user.name', 'Test'); fs.writeFileSync(path.join(d, 'a.txt'), 'one\n'); git('add', '.'); git('commit', '-qm', 'first'); fs.writeFileSync(path.join(d, 'a.txt'), 'two, not yet committed\n');
-    const p = await box.point(d); assert.ok(p && /^[0-9a-f]{40}$/.test(p.at)); assert.strictEqual(fs.readFileSync(path.join(d, 'a.txt'), 'utf8'), 'two, not yet committed\n', 'taking the point moves nothing'); assert.match(git('for-each-ref', 'refs/krys'), /refs\/krys\/\d+/);
-    fs.writeFileSync(path.join(d, 'a.txt'), 'broken by a run\n'); fs.writeFileSync(path.join(d, 'new.txt'), 'made by the run\n');
-    assert.match(await box.back(p), /as they were before/); assert.strictEqual(fs.readFileSync(path.join(d, 'a.txt'), 'utf8'), 'two, not yet committed\n'); assert.ok(fs.existsSync(path.join(d, 'new.txt')));
-    assert.strictEqual(await box.point(os.tmpdir()), null, 'a folder git does not keep has no point'); assert.match(await box.back({ top: d, at: 'x' }), /can't be found/);
+    git('init', '-q'); git('config', 'user.email', 'test@example.com'); git('config', 'user.name', 'Test'); fs.mkdirSync(path.join(d, 'app')); write('a.txt', 'one\n'); write('app/b.txt', 'one\n'); git('add', '.'); git('commit', '-qm', 'first');
+    write('a.txt', 'mine, outside the project\n'); write('app/b.txt', 'two, not yet committed\n'); write('app/staged.txt', 'staged\n'); git('add', 'app/staged.txt');
+    const state = () => [git('status', '--porcelain'), git('rev-parse', 'HEAD'), git('stash', 'list')].join('|'), was = state(), p = await box.point(path.join(d, 'app'));
+    assert.ok(p && /^[0-9a-f]{40}$/.test(p.at) && p.dir === 'app'); assert.strictEqual(state(), was, 'taking the point moves nothing: not the files, not what is staged, not the stash list'); assert.match(git('for-each-ref', 'refs/krys'), /refs\/krys\/\d+/);
+    assert.strictEqual(await box.moved(p), false, 'nothing changed yet, so there is nothing to go back from');
+    write('app/b.txt', 'broken by a run\n'); write('app/new.txt', 'made by the run\n'); write('a.txt', 'mine, changed again after the point\n'); assert.strictEqual(await box.moved(p), true);
+    assert.match(await box.back(p), /as they were before.*a moment ago is kept too/); assert.strictEqual(read('app/b.txt'), 'two, not yet committed\n'); assert.ok(fs.existsSync(path.join(d, 'app/new.txt')));
+    assert.strictEqual(read('a.txt'), 'mine, changed again after the point\n', 'the rest of a bigger repository is not touched'); assert.match(git('status', '--porcelain'), /^A  app\/staged\.txt$/m, 'what was staged stays staged');
+    // no sure point: no point at all
+    fs.writeFileSync(path.join(d, '.git/index.lock'), ''); assert.strictEqual(await box.point(path.join(d, 'app')), null, 'git is busy: no point, rather than a wrong one'); fs.rmSync(path.join(d, '.git/index.lock'));
+    assert.strictEqual(await box.point(path.join(d, 'app'), () => false), null, 'a repository that is not a project, such as a home folder kept in git, is left alone'); assert.strictEqual(await box.point(os.tmpdir()), null, 'a folder git does not keep has no point');
+    await assert.rejects(box.back({ top: d, at: 'x' }), /can't be found/); await assert.rejects(box.back({ top: d, dir: 'app', at: '0'.repeat(40) }), /can't be found/, 'a point that is gone is said to be gone, never "done"');
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+test('a project’s own programs get no road out of the box', { skip: require('../src/box').way() !== 'bwrap' && 'checked where bubblewrap is' }, async () => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), project = fs.mkdtempSync(path.join(os.homedir(), '.krys-box-')), was = { ...process.env }; Object.assign(process.env, { DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1/bus', SSH_AUTH_SOCK: '/tmp/agent', DISPLAY: ':0' });
+  try {
+    const r = await cli.run('echo "[$DBUS_SESSION_BUS_ADDRESS$SSH_AUTH_SOCK$DISPLAY]"; ls -A "$XDG_RUNTIME_DIR" 2>/dev/null | wc -l; ls /tmp | wc -l', { folder: project, box: { kind: 'work', project } });
+    assert.ok(r.held); assert.match(r.text, /\[\]\n0\n0/, 'no session bus, no key agent, no display, and an empty run folder and temp folder: ' + r.text);
+    const l = await cli.run('echo "[$DISPLAY]"', { box: { kind: 'look' } }); assert.match(l.text, /\[:0\]/, 'everyday commands still open and arrange windows');
+  } finally { for (const k of ['DBUS_SESSION_BUS_ADDRESS', 'SSH_AUTH_SOCK', 'DISPLAY']) if (was[k] === undefined) delete process.env[k]; else process.env[k] = was[k]; fs.rmSync(project, { recursive: true, force: true }); }
 });
