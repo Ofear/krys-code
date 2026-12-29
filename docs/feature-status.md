@@ -146,7 +146,9 @@ Today this is true only for ways of working. A new ability still needs someone w
 - **Any AI model can use it.** A skill is plain text. It does not need Claude.
 - **The script.** It is JavaScript. It runs in a closed box: no internet, no files, no screen. The same script runs on the computer and on the phone.
 - **How the box is tested.** A test script tries eight ways out: fetch, XHR, a socket, a beacon, a loaded script, a frame, leaving the page, and a direct call (WebRTC). None reaches the test server, on the computer and on the emulator.
-- **Limits.** 40 skills. Steps up to 2,000 characters, a script up to 3,000, so you can read all of it. A script may use 30 tools in one run. It is stopped after 20 seconds of its own work. Stop also stops a script.
+- **What a script can do.** It can use every tool of Krys, as often as it needs. Only `use_skill` is closed to it, because it would wait for itself.
+- **Limits that are left.** A script is stopped after 20 seconds of its own work, so it cannot hang Krys. Steps hold up to 6,000 characters and a script up to 20,000. Stop also stops a script.
+- **When it asks.** Before a skill is kept. It does not ask when you set "Only what matters".
 - **Known small gap.** Two devices that are offline can each write a skill with the same name. Then both stay in the list.
 - **One door.** A script can ask Krys to use a tool: `krys.tool(name, arguments)`. That step asks you exactly as before.
 - **Where you see them.** Settings → Getting better → "Skills it taught itself". You can forget a skill there.
@@ -166,15 +168,40 @@ Krys counts its time on each device. These are the numbers from this computer, 2
 
 So the time is mostly: seconds per AI step × number of steps.
 
-**Fixed now:**
+### Speed tests with real AI calls (2026-12-29, about 60 calls)
 
-1. The first part of the instructions no longer changes with each question. The AI service can reuse it. Before, the first step of every question reused nothing.
-2. Krys keeps a list for each answer: every AI step and every tool, with its seconds. It is on the Usage page, under "Where the … went, step by step". Krys can read it too.
+The test sent requests of the same size as Krys' real ones (17,400 tokens) to your model, `gpt-6.1-terra`.
 
-**Not fixed yet. These need your choice:**
+| What was tried | First word after | All |
+|---|---|---|
+| As Krys sends it today | 1.4–1.9 s | 1.9–2.3 s |
+| The same, after 100 seconds of rest | 2.4 s | 2.7 s |
+| Without the web search tool | 1.1–1.4 s (one time 2.3 s) | 1.4–1.7 s |
+| With no thinking | 1.4–1.5 s | 1.9–2.0 s |
+| Model `gpt-6-luna` | 0.9–1.0 s | 1.3–1.4 s |
+| `gpt-6-luna` without the web search tool | 0.56 s | 0.7–1.0 s |
+| One step with a tool: `gpt-6.1-terra` | 1.1 s | 1.1 s |
+| One step with a tool: `gpt-6-luna` | 0.5 s | 0.5 s |
+| A screenshot, detail high or low | about 1.0 s both | 1.1–1.4 s |
 
-- A small fast model for simple steps (your "system one" idea).
-- Reading the screen as text instead of pictures, as in the project you sent (`browser-use/jev-ultrafast`). That project works only inside Chrome. It is fast for three reasons: no screenshots, a small model, and short waits.
+What the numbers say:
+
+1. **The AI itself needs about 2 seconds for one step, not 4.** In Krys' own numbers one step is 4 seconds, because they also hold the time of the tools and the time Krys waits for your yes.
+2. **The web search tool costs 4,400 tokens and about 0.4 seconds in every step.** It is sent with every step, also when nothing is searched. That is one quarter of all tokens.
+3. **`gpt-6-luna` is about twice as fast.** In 6 answers to a small time question it was wrong once. `gpt-6.1-terra` said yes, the right answer, 16 times of 16.
+4. **Less thinking gives nothing.** The model already thinks very little.
+5. **Smaller pictures give nothing** for the time.
+6. **The new order of the instructions gave no gain in this test.** The AI service reused nothing between questions, in the old order and in the new one. I leave the new order in; it does no harm.
+
+**Built now:**
+
+1. Krys keeps a list for each answer: every AI step and every tool, with its seconds, and whether the web was searched in that step. It is on the Usage page, under "Where the … went, step by step". Krys can read it too. This list shows where the other seconds go.
+
+**Not built yet. These are your choices:**
+
+- A fast model (`gpt-6-luna`) for simple steps: about twice as fast, with more mistakes.
+- Send the web search tool only when a search is needed: every step gets 0.4 seconds faster and one quarter cheaper; a question that needs the web gets one step longer.
+- Reading the screen as text instead of pictures, as in `browser-use/jev-ultrafast`. That project works only inside Chrome.
 
 ### Can the code be made safe for the AI to edit?
 

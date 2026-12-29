@@ -131,7 +131,7 @@ class Tools {
     if (!this.specs.some(t => t.name === name)) return 'That is switched off in the settings.';
     if (this.quiet && name === 'run_command' && !cli.reads(String(a.command || ''))) return 'Nobody is there to allow that now. Only looking is possible.';
     if (this.self) {
-      if (skills.NAMES.has(name)) { const r = await skills.run(name, a, { mind: this.self.mind, me: this.self.me, confirm: q => this.host.confirm(q), script: this.host.script, signal: this.signal, tool: async (n, x) => { this.signal?.throwIfAborted(); return (await this.run(n, x)).text; } }); if (name === 'write_skill' && /^(?:Kept as a skill|The skill is up to date)/.test(r)) this.self.changed(); return r; }
+      if (skills.NAMES.has(name)) { const r = await skills.run(name, a, { mind: this.self.mind, me: this.self.me, confirm: q => this.host.confirm(q), own: this.own, script: this.host.script, signal: this.signal, tool: async (n, x) => { this.signal?.throwIfAborted(); return (await this.run(n, x)).text; } }); if (name === 'write_skill' && /^(?:Kept as a skill|The skill is up to date)/.test(r)) this.self.changed(); return r; }
       if (name === 'use_idea' && (this.sawScreen || !AGREES.test(this.words)) && !await this.host.confirm(`${a.yes === true ? 'Use' : 'Drop'} this idea for getting better? “${this.self.mind.item(a.id)?.title || a.id}”`)) return 'The user said no.';
       if (WRITES.has(name) && this.sawScreen && !this.own && !await this.host.confirm(`${this.told(name, a) || 'Change your lists'}?`)) return 'The user said no.';
       if (name === 'queue_task') return this.host.tasks.add(String(a.task || '').trim(), String(a.device || '').trim(), this.words);

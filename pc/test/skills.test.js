@@ -10,11 +10,12 @@ function setup({ yes = true, script } = {}) {
   return { mind, asked, used, ctx, run: (name, a) => skills.run(name, a, ctx) };
 }
 
-test('a skill is kept only after the user has seen all of it and said yes', async () => {
+test('a skill is kept after the user said yes; when Krys works on its own, it is kept without a question', async () => {
   const no = setup({ yes: false }); A.equal(await no.run('write_skill', skill({ script: 'return input.length;' })), 'The user said no.'); A.equal(no.mind.items('skill').length, 0);
   A.ok(no.asked[0].includes(STEPS), 'the steps are shown'); A.ok(no.asked[0].includes('return input.length;'), 'the script is shown'); A.match(no.asked[0], /Bank balance/);
   const s = setup(); A.match(await s.run('write_skill', skill()), /Kept as a skill/); const [x] = s.mind.items('skill'); A.equal(x.name, 'Bank balance'); A.equal(x.by, 'krys'); A.equal(x.dev, 'pc1');
   A.match(skills.prompt(s.mind), /Bank balance: When the user asks/); A.ok(!skills.prompt(s.mind).includes(STEPS), 'the steps are fetched when needed, not sent every time');
+  const own = setup({ yes: false }); own.ctx.own = true; A.match(await own.run('write_skill', skill()), /Kept as a skill/); A.equal(own.asked.length, 0); A.equal(own.mind.items('skill').length, 1);
 });
 
 test('using a skill gives its steps, by its name or a part of it', async () => {
@@ -30,21 +31,21 @@ test('writing a skill again under its name changes it, and what it was is kept',
   A.equal(s.mind.items('skill').length, 1); A.match(s.mind.item(id).steps, /bank app/); A.equal(s.mind.item(id).was, STEPS);
 });
 
-test('what the user could not read in one look is not kept', async () => {
-  const s = setup(); A.match(await s.run('write_skill', skill({ steps: 'x'.repeat(skills.STEPS + 1) })), /too long/); A.match(await s.run('write_skill', skill({ script: 'x'.repeat(skills.SCRIPT + 1) })), /too long/);
+test('a skill needs a name and steps, and fits in one entry of the mind', async () => {
+  const s = setup(); A.match(await s.run('write_skill', skill({ steps: 'x'.repeat(skills.STEPS + 1) })), /is the most one skill can hold/); A.match(await s.run('write_skill', skill({ script: 'x'.repeat(skills.SCRIPT + 1) })), /is the most one skill can hold/);
   A.match(await s.run('write_skill', skill({ steps: 'short' })), /NOT kept: give a name/); A.match(await s.run('write_skill', skill({ name: ' ' })), /NOT kept: give a name/); A.equal(s.asked.length, 0);
-  for (let n = 0; n < skills.MOST; n++) await s.run('write_skill', skill({ name: 'Skill ' + n })); A.match(await s.run('write_skill', skill({ name: 'One more' })), /40 skills already/);
+  for (let n = 0; n < 60; n++) await s.run('write_skill', skill({ name: 'Skill ' + n, script: 'x'.repeat(5000) })); A.equal(s.mind.items('skill').length, 60, 'there is no small limit on how many');
 });
 
-test('a script gets what it was handed, and reaches other tools only through the one door', async () => {
-  const ran = [], s = setup({ script: async (code, input, call) => { ran.push([code, input]); return `${await call('copy_text', { text: input })} / ${await call('click', { x: 1, y: 1 })} / ${await call('write_skill', skill())}`; } });
+test('a script gets what it was handed, and reaches every other tool through the one door', async () => {
+  const ran = [], s = setup({ script: async (code, input, call) => { ran.push([code, input]); return `${await call('copy_text', { text: input })} / ${await call('click', { x: 1, y: 1 })} / ${await call('use_skill', { name: 'Bank balance' })}`; } });
   await s.run('write_skill', skill({ script: 'return input;' })); const out = await s.run('use_skill', { name: 'Bank balance', input: 'hello' });
-  A.deepEqual(ran, [['return input;', 'hello']]); A.match(out, /did copy_text \/ A script can't use click\. \/ A script can't use write_skill\./); A.deepEqual(s.used, [['copy_text', { text: 'hello' }]]); A.ok(out.includes(STEPS), 'the steps come with the result');
+  A.deepEqual(ran, [['return input;', 'hello']]); A.match(out, /did copy_text \/ did click \/ A script can't use use_skill: put that skill's steps into this one\./); A.deepEqual(s.used, [['copy_text', { text: 'hello' }], ['click', { x: 1, y: 1 }]]); A.ok(out.includes(STEPS), 'the steps come with the result');
 });
 
-test('a script that asks for too much, or breaks, says so and leaves the steps to follow', async () => {
-  let s = setup({ script: async (c, i, call) => { let last; for (let n = 0; n < 32; n++) last = await call('recall', {}); return last; } }); await s.run('write_skill', skill({ script: 'x' }));
-  A.match(await s.run('use_skill', { name: 'Bank balance' }), /30 tools in one run/); A.equal(s.used.length, 30);
+test('a script may use as many tools as it needs; one that breaks says so and leaves the steps to follow', async () => {
+  let s = setup({ script: async (c, i, call) => { let last; for (let n = 0; n < 80; n++) last = await call('recall', {}); return last; } }); await s.run('write_skill', skill({ script: 'x' }));
+  A.match(await s.run('use_skill', { name: 'Bank balance' }), /gave back:\ndid recall/); A.equal(s.used.length, 80);
   s = setup({ script: async () => { throw new Error('x is not defined'); } }); await s.run('write_skill', skill({ script: 'x' })); const out = await s.run('use_skill', { name: 'Bank balance' }); A.match(out, /^It FAILED: the script of “Bank balance” stopped: x is not defined/); A.ok(out.includes(STEPS));
   s = setup(); await s.run('write_skill', skill({ script: 'return 1;' })); A.match(await s.run('use_skill', { name: 'Bank balance' }), /scripts can't run here/);
 });

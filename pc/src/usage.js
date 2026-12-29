@@ -8,7 +8,7 @@ const maker = { openai: 'openai', anthropic: 'anthropic', gemini: 'google' }, pl
 const nameOf = (provider, model) => (provider === 'openrouter' ? plain(model).replace(/:.*$/, '') : maker[provider] ? `${maker[provider]}/${plain(model)}` : '');
 
 /** The steps of one answer in words: how long the AI took each time, and how long each tool took. */
-const steps = l => l.map(s => s.tool ? `${s.tool} ${(s.ms / 1000).toFixed(1)} s` : `the AI ${(s.ai / 1000).toFixed(1)} s${s.in ? ` (${s.in} tokens in, ${s.cached} reused, ${s.out} out${s.think ? `, ${s.think} of them thinking` : ''})` : ''}`);
+const steps = l => l.map(s => s.tool ? `${s.tool} ${(s.ms / 1000).toFixed(1)} s` : `the AI ${(s.ai / 1000).toFixed(1)} s${s.in ? ` (${s.in} tokens in, ${s.cached} reused, ${s.out} out${s.think ? `, ${s.think} of them thinking` : ''})` : ''}${s.web ? `, with ${s.web} web search${s.web === 1 ? '' : 'es'} inside` : ''}`);
 
 class Usage {
   /** share(days): hands this device's last weeks to the shared mind. others(): what the other devices shared. */

@@ -13,7 +13,7 @@ class Chat {
   /** what: what it is for. meter gets the numbers of every answer, also of one that failed or was stopped. */
   async ask(o) {
     const m = this.used = { requests: 0, input: 0, cached: 0, output: 0, think: 0, start: 0, top: 0, first: 0, tools: 0, steps: [] }, t = performance.now(), onText = o.onText || (() => {}), len = x => typeof x === 'string' ? x.length : JSON.stringify(x || '').length; let failed = true;
-    try { const r = await this.ask_({ ...o, onText: d => { m.first ||= performance.now() - t; onText(d); } }); failed = false; return r; }
+    try { const r = await this.ask_({ ...o, onText: d => { m.first ||= performance.now() - t; onText(d); }, onSearch: () => { this.webs = (this.webs || 0) + 1; o.onSearch?.(); } }); failed = false; return r; }
     finally { try { if (m.requests || failed && !o.signal?.aborted) Chat.meter?.({ ...m, failed, what: o.what || 'other', provider: this.provider.id, model: o.model, ms: performance.now() - t, pictures: (o.images || []).length, parts: { instructions: Math.max(0, len(o.system) - (o.known || 0)), memory: o.known || 0, abilities: o.tools ? len(o.tools.specs) : 0, conversation: this.sent || 0, question: len(o.question) + (o.images || []).length * 4000 } }); } catch { /* counting must never break an answer */ } }
   }
   /** One request's own count, in whichever words this provider uses. */
@@ -23,7 +23,7 @@ class Chat {
     this.step({ ai: ms, in: input, cached, out: u.output_tokens ?? u.completion_tokens ?? 0, think: (u.output_tokens_details || u.completion_tokens_details || {}).reasoning_tokens || 0 });
   }
   /** Where the time of this answer went, one line for each request to the AI and each tool: the numbers only, never what was said. */
-  step(s) { if (this.used.steps.length < 80) this.used.steps.push(s); }
+  step(s) { if (s.ai !== undefined && this.webs) { s.web = this.webs; this.webs = 0; } if (this.used.steps.length < 80) this.used.steps.push(s); }
   async ask_({ key, model, system, search, question, images = [], tools, onText = () => {}, onSearch = () => {}, signal }) {
     this.sent = JSON.stringify(this.history).length;
     const run = async withTools => {
