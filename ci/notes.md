@@ -7,5 +7,9 @@ Krys 4.11.0
 - The phone works on goals by itself and no longer needs a computer for them.
 - Answers come in the language you just used, also in a live conversation. A copy button sits next to each answer, long words and what you type wrap onto new lines, and a bright ring shows when Krys is listening.
 - Security: a sentence such as “Don’t delete anything without asking” was taken for permission to work alone. It now means what it says.
+- On a computer Krys has a browser of its own, apart from yours, to read pages and look things up while you work. Nothing in it is logged in.
+- Before Krys changes a project that git keeps, it leaves a point to come back to. “What Krys did” can take the files back.
+- Safer by itself: programs Krys starts get no keys or tokens from your computer, Krys can’t press, type in or change its own settings, and every action passes one broker that keeps a record of it on the device.
+- Newer safety rules wait under Abilities and for now only note what they would change: “just do it” for one request only, working alone for good only from the settings, keys and passwords that stay on the device, each device known by its own key, and commands held by the system.
 
 Please update Krys on all your devices, so they show the same tasks and history.
