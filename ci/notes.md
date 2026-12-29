@@ -1,6 +1,10 @@
-Krys 4.10.1
+Krys 4.11.0
 
-- **Security, on the computer:** when Krys works on its own, it runs everyday commands without asking. Some commands could be written so that they slipped past that check, for example with misleading quotes. Those ways are closed. Please update.
-- Krys asks less while it works on a project. With "Only what matters" chosen under Abilities, it reads files and runs the project's own tests without a question. Deleting, installing and unknown programs still ask.
+- “Always allow” now covers a kind of work, not one exact command, and one yes counts until the request is done. Say “work on your own from now on” and it stays that way. Paying, deleting, installing, publishing, passwords and sending messages still ask every time.
+- Tasks: a list of what is being done, what comes next and what needs you. What fails, is stopped or is cut off stays there, and one press does it again. What you write while Krys works goes into the queue.
+- History: read and search everything you and Krys said, and what it did, from all your linked devices.
+- Krys tells you when a task is done, also on the phone when you have not opened the app. You choose: say it, show it, or only leave a message.
+- The phone works on goals by itself and no longer needs a computer for them.
+- Answers come in the language you just used, also in a live conversation. A copy button sits next to each answer, long words and what you type wrap onto new lines, and a bright ring shows when Krys is listening.
 
-The phone app has the same features as 4.10.0. Everything from 4.10.0 is included.
+Please update Krys on all your devices, so they show the same tasks and history.

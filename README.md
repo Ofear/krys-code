@@ -44,6 +44,7 @@ Leave it running, and say:
 - 🔔 **“Tell me when the build is done.”** And you stop checking.
 - 🤝 **“I promised Dana the numbers by Friday.”** A draft waits for you before it is due.
 - 🎓 **“Let me show you how I do it.”** It watches you do it once and writes down the steps. You read them and say yes. Next time, just say its name.
+- 📋 **“And after that, sort my downloads.”** It goes into the queue. Nothing gets lost, not even when Krys is closed in the middle: the list of tasks has it, on every device.
 
 ## Can I trust it with my screen?
 
@@ -142,6 +143,7 @@ Steps 3 and 4 repeat until the job is done. The yellow check is ordinary code on
 | Need your yes? | `guard.js`, `permit.js` | `Guard.java`, `Permits.java` |
 | Doing the step | `tools.js`, `deskdive.js`, `portal.js`, `mcp.js` | `PhoneTools.java`, `ScreenService.java`, `Links.java` |
 | Memory | `brain.js`, `mind.js`, `history.js` | `Brain.java`, `Mind.java`, `History.java` |
+| Tasks and goals | `tasks.js`, `ahead.js` | `Tasks.java`, `Goals.java` |
 | Google Drive and your other device | `sync.js`, `reach.js` | `Sync.java`, `Reach.java` |
 
 Krys also connects to MCP services and to other AI agents, works with a model on your own computer through any OpenAI-style address, and Claude on your computer can ask Krys for help.

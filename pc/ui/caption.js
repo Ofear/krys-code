@@ -14,7 +14,7 @@ host.on((n, o) => {
   if (n === 'said') { said(o); return; }
   if (n !== 'show') return;
   if (!note) { $('next').hidden = !o.next; $('next').textContent = o.next ? 'Still working. What you write now goes next in the queue. Click the crystal to stop.' : ''; }
-  $('copy').hidden = !o.text || o.asking || o.typing;
+  $('copy').hidden = !o.text || o.asking || o.typing || o.plain;
   $('watch').hidden = !o.watch; $('watch').textContent = o.watch ? 'Watch it on ' + o.watch : ''; $('watched').hidden = !o.watched; $('watched').textContent = o.watched ? 'Being watched from your ' + o.watched : '';
   proof = o.proof || ''; $('proof').hidden = !proof;
   $('text').textContent = o.text; $('text').hidden = !o.text;

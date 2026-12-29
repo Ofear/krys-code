@@ -477,7 +477,7 @@ public final class CompanionService extends Service implements RecognitionListen
         always.setVisibility(asking && !offer.isEmpty() ? View.VISIBLE : View.GONE);
         ((TextView) always.getChildAt(0)).setText("Always allow " + offer);
         input.setVisibility(typing ? View.VISIBLE : View.GONE);
-        copyBtn.setVisibility(typing || asking || text.isEmpty() ? View.GONE : View.VISIBLE);
+        copyBtn.setVisibility(typing || asking || text.isEmpty() || state == Figure.LISTENING && talk == null ? View.GONE : View.VISIBLE);
         next.setVisibility(typing && working != null && !asking ? View.VISIBLE : View.GONE); next.setText("Still working. What you write now goes next in the queue. Tap the crystal to stop.");
         int flags = typing ? WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL : WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
         boolean changed = cp.flags != flags;

@@ -105,7 +105,7 @@ function show(text, o = {}) {
   typing = !!o.typing; level.shown = text = inLang(text, tongue());
   if (!typing && !asking && !o.force && !eye_ && !captionsOn()) return hideCaption();
   const p = store.provider(), more = store.next(p) !== p;
-  emit(caption, 'show', { watch: eye_ && !typing && !watching_ ? eye_.name : '', watched: watchedBy, proof: !typing && !asking && !o.error ? lastProof : '', text, typing, muted: !store.get('speak'), asking: !!asking, next: typing && !!running && !asking, always: asking ? offer : '', who: p.name, model: store.model(p), more, error: !!o.error });
+  emit(caption, 'show', { watch: eye_ && !typing && !watching_ ? eye_.name : '', watched: watchedBy, proof: !typing && !asking && !o.error ? lastProof : '', text, typing, muted: !store.get('speak'), asking: !!asking, plain: state === 'listening' && !talk, next: typing && !!running && !asking, always: asking ? offer : '', who: p.name, model: store.model(p), more, error: !!o.error });
   placeCaption();
   if (linux) { if (!typing) letGo(); } else caption.setFocusable(typing);
   if (typing) { caption.show(); caption.focus(); } else if (!caption.isVisible()) caption.showInactive();
