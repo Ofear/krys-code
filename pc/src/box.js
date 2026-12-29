@@ -6,7 +6,8 @@ const { execFile, execFileSync } = require('node:child_process'), os = require('
 const PRIVATE = ['.ssh', '.gnupg', '.aws', '.kube', '.azure', '.netrc', '.npmrc', '.pypirc', '.git-credentials', '.password-store', '.docker/config.json', '.config/gh', '.config/gcloud', '.config/google-chrome', '.config/chromium', '.config/BraveSoftware', '.config/microsoft-edge', '.mozilla', '.local/share/keyrings', 'Library/Keychains', 'Library/Application Support/Google/Chrome', 'Library/Application Support/Firefox', 'Library/Cookies'];
 /** What builds and tests keep between runs. */
 const CACHES = ['.cache', '.npm/_cacache', '.npm/_logs', '.gradle/caches', '.gradle/daemon', '.gradle/native', '.m2/repository', '.cargo/registry', '.cargo/git', '.pnpm-store', '.local/share/pnpm/store', 'go/pkg', 'Library/Caches'];
-const real = p => { try { return fs.realpathSync(p); } catch { return ''; } }, here = l => [...new Set(l.map(p => real(path.resolve(os.homedir(), p))).filter(Boolean))];
+/** The system's own name for a place: on Windows a folder has a short and a long name, and git gives the long one. */
+const real = p => { try { return fs.realpathSync.native(p); } catch { return ''; } }, here = l => [...new Set(l.map(p => real(path.resolve(os.homedir(), p))).filter(Boolean))];
 let can; // null: not looked yet
 /** Which way of holding back works on this computer: 'bwrap', 'sandbox-exec' or ''. */
 function way() {
