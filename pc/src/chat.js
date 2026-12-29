@@ -12,21 +12,24 @@ class Chat {
 
   /** what: what it is for. meter gets the numbers of every answer, also of one that failed or was stopped. */
   async ask(o) {
-    const m = this.used = { requests: 0, input: 0, cached: 0, output: 0, think: 0, start: 0, top: 0, first: 0, tools: 0 }, t = performance.now(), onText = o.onText || (() => {}), len = x => typeof x === 'string' ? x.length : JSON.stringify(x || '').length; let failed = true;
+    const m = this.used = { requests: 0, input: 0, cached: 0, output: 0, think: 0, start: 0, top: 0, first: 0, tools: 0, steps: [] }, t = performance.now(), onText = o.onText || (() => {}), len = x => typeof x === 'string' ? x.length : JSON.stringify(x || '').length; let failed = true;
     try { const r = await this.ask_({ ...o, onText: d => { m.first ||= performance.now() - t; onText(d); } }); failed = false; return r; }
     finally { try { if (m.requests || failed && !o.signal?.aborted) Chat.meter?.({ ...m, failed, what: o.what || 'other', provider: this.provider.id, model: o.model, ms: performance.now() - t, pictures: (o.images || []).length, parts: { instructions: Math.max(0, len(o.system) - (o.known || 0)), memory: o.known || 0, abilities: o.tools ? len(o.tools.specs) : 0, conversation: this.sent || 0, question: len(o.question) + (o.images || []).length * 4000 } }); } catch { /* counting must never break an answer */ } }
   }
   /** One request's own count, in whichever words this provider uses. */
   count(u) {
-    const m = this.used; if (!u) { m.requests++; return; } const d = u.input_tokens_details || u.prompt_tokens_details || {}, cached = (d.cached_tokens || 0) + (u.cache_read_input_tokens || 0), input = (u.input_tokens ?? u.prompt_tokens ?? 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
+    const m = this.used, ms = Math.round(performance.now() - (this.sentAt || performance.now())); if (!u) { m.requests++; this.step({ ai: ms }); return; } const d = u.input_tokens_details || u.prompt_tokens_details || {}, cached = (d.cached_tokens || 0) + (u.cache_read_input_tokens || 0), input = (u.input_tokens ?? u.prompt_tokens ?? 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
     m.requests++; m.input += input; m.cached += cached; m.output += u.output_tokens ?? u.completion_tokens ?? 0; m.think += (u.output_tokens_details || u.completion_tokens_details || {}).reasoning_tokens || 0; m.start ||= input; m.top = Math.max(m.top, input);
+    this.step({ ai: ms, in: input, cached, out: u.output_tokens ?? u.completion_tokens ?? 0, think: (u.output_tokens_details || u.completion_tokens_details || {}).reasoning_tokens || 0 });
   }
+  /** Where the time of this answer went, one line for each request to the AI and each tool: the numbers only, never what was said. */
+  step(s) { if (this.used.steps.length < 80) this.used.steps.push(s); }
   async ask_({ key, model, system, search, question, images = [], tools, onText = () => {}, onSearch = () => {}, signal }) {
     this.sent = JSON.stringify(this.history).length;
     const run = async withTools => {
       const cx = { key, model, system, search: search && this.provider.search, tools: withTools, signal, answer: '', acted: false,
         onSearch, add: s => { if (s) { cx.answer += s; onText(s); } }, gap: () => { if (cx.answer && !/\s$/.test(cx.answer)) cx.add(' '); } };
-      cx.run = async (name, args) => { signal?.throwIfAborted(); cx.acted = true; this.used.tools++; const r = await withTools.run(name, args); signal?.throwIfAborted(); return r; };
+      cx.run = async (name, args) => { signal?.throwIfAborted(); cx.acted = true; this.used.tools++; const from = performance.now(); try { return await withTools.run(name, args); } finally { this.step({ tool: String(name).slice(0, 40), ms: Math.round(performance.now() - from) }); signal?.throwIfAborted(); } };
       try { return [await this[this.provider.format]([...this.history, { role: 'user', content: images.length ? this.shown(question, images) : question }], cx), cx]; }
       catch (e) { e.acted = cx.acted; throw e; }
     };
@@ -60,7 +63,7 @@ class Chat {
   async open(path, key, body, signal, headers = { 'content-type': 'application/json' }) {
     let r;
     try {
-      r = await fetch(this.base + path, { method: body ? 'POST' : 'GET', headers: { ...this.headers(key), ...(body ? headers : {}) }, redirect: 'error', signal,
+      this.sentAt = performance.now(); r = await fetch(this.base + path, { method: body ? 'POST' : 'GET', headers: { ...this.headers(key), ...(body ? headers : {}) }, redirect: 'error', signal,
         body: !body ? undefined : typeof body === 'string' || body instanceof Uint8Array ? body : JSON.stringify(body) });
     } catch (e) { if (signal?.aborted) throw e; throw new Error(`I can't reach ${this.provider.name} right now.`); }
     if (r.ok) return r;

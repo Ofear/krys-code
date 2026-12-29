@@ -20,3 +20,15 @@ test('money comes from list prices, unknown stays unknown, and devices add up', 
   u.flush(); const again = new Usage({ file: u.file }); assert.equal(again.d.last.top, 3000); assert.ok(!/Hello/.test(fs.readFileSync(u.file, 'utf8')));
 });
 test('old days leave, and only the last weeks are shared', () => { const got = [], u = make({ share: d => got.push(d), now: () => u?.t || Date.now() }); u.t = Date.now(); for (let i = 0; i < 45; i++) { u.t += 864e5; u.add({ what: 'ask', provider: 'openai', model: 'm', input: 5 }); } assert.equal(Object.keys(got.at(-1)).length, 35); });
+
+test('where the time of an answer went is kept step by step, in numbers only', () => {
+  const { steps } = require('../src/usage'), file = require('node:os').tmpdir() + '/use-steps-' + process.pid, u = new Usage({ file });
+  u.add({ what: 'ask', provider: 'openai', model: 'm', requests: 2, input: 200, cached: 90, output: 12, ms: 5200, first: 4100, start: 100, top: 110, parts: { instructions: 50, memory: 50 }, tools: 1,
+    steps: [{ ai: 2100, in: 100, cached: 0, out: 5, think: 2 }, { tool: 'run_command', ms: 900 }, { ai: 2200, in: 100, cached: 90, out: 7, think: 0 }] });
+  assert.equal(u.d.last.steps.length, 3); assert.equal(u.d.last.first, 4100);
+  assert.deepEqual(steps(u.d.last.steps), ['the AI 2.1 s (100 tokens in, 0 reused, 5 out, 2 of them thinking)', 'run_command 0.9 s', 'the AI 2.2 s (100 tokens in, 90 reused, 7 out)']);
+  assert.match(u.words(), /Where its 5\.2 seconds went, step by step: the AI 2\.1 s/); clearTimeout(u.timer); fs.rmSync(file, { force: true });
+  const c = new Chat({ id: 'openai', format: 'responses' }, ''); c.used = { requests: 0, input: 0, cached: 0, output: 0, think: 0, start: 0, top: 0, steps: [] }; c.sentAt = performance.now() - 50;
+  c.count({ input_tokens: 30, input_tokens_details: { cached_tokens: 10 }, output_tokens: 4 });
+  assert.equal(c.used.steps.length, 1); assert.ok(c.used.steps[0].ai >= 50 && c.used.steps[0].in === 30 && c.used.steps[0].cached === 10 && c.used.steps[0].out === 4, JSON.stringify(c.used.steps));
+});

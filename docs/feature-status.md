@@ -64,6 +64,9 @@ State of version 4.11.0 (2026-12-29).
 | 37 | Run commands | — | ✅ |
 | 38 | Other apps can ask Krys ("door") | ❌ | ✅ |
 | 39 | Connected tools (MCP) | 🟡 web tools only | ✅ web tools and local programs |
+| 40 | Skills it teaches itself (steps, kept with your memories) | ✅ built, not released yet | ✅ built, not released yet |
+| 41 | A skill's script runs in a closed box (no internet, no files) | ✅ built, not released yet | ✅ built, not released yet |
+| 42 | "Where the time went": each AI step and each tool, in seconds | 🟡 built; the page part is not checked on a phone yet | ✅ built, not released yet |
 
 ## What Android really misses
 
@@ -132,3 +135,54 @@ Limits today:
 ### "It needs to work on its own, even without Claude"
 
 Today this is true only for ways of working. A new ability still needs someone who writes code.
+
+## Built after 4.11.0 (2026-12-29, branch `next-4.12`, not released)
+
+### Skills: Krys builds new abilities by itself
+
+- **What it is.** A skill is data: a name, when to use it, the steps, and sometimes a small script.
+- **Who writes it.** Krys writes it, with the tool `write_skill`. You see all of it and say yes. The night study can also offer a skill.
+- **Where it is kept.** With your memories. So every device has it, and an update does not touch it.
+- **Any AI model can use it.** A skill is plain text. It does not need Claude.
+- **The script.** It is JavaScript. It runs in a closed box: no internet, no files, no screen. The same script runs on the computer and on the phone.
+- **How the box is tested.** A test script tries eight ways out: fetch, XHR, a socket, a beacon, a loaded script, a frame, leaving the page, and a direct call (WebRTC). None reaches the test server, on the computer and on the emulator.
+- **Limits.** 40 skills. Steps up to 2,000 characters, a script up to 3,000, so you can read all of it. A script may use 30 tools in one run. It is stopped after 20 seconds of its own work. Stop also stops a script.
+- **Known small gap.** Two devices that are offline can each write a skill with the same name. Then both stay in the list.
+- **One door.** A script can ask Krys to use a tool: `krys.tool(name, arguments)`. That step asks you exactly as before.
+- **Where you see them.** Settings → Getting better → "Skills it taught itself". You can forget a skill there.
+
+### Why Krys felt slow: what its own numbers say
+
+Krys counts its time on each device. These are the numbers from this computer, 27–29 December:
+
+| What | Number |
+|---|---|
+| One question, on average | about 10 seconds |
+| One AI step | about 4 seconds |
+| AI steps for one question | 2.5 |
+| First words | after 7–9 seconds |
+| Text sent with every AI step | about 13,500 tokens; half of it is the tool list |
+| A task sent from the phone to the computer | 20–23 AI steps, 146–270 seconds, 26–27 commands |
+
+So the time is mostly: seconds per AI step × number of steps.
+
+**Fixed now:**
+
+1. The first part of the instructions no longer changes with each question. The AI service can reuse it. Before, the first step of every question reused nothing.
+2. Krys keeps a list for each answer: every AI step and every tool, with its seconds. It is on the Usage page, under "Where the … went, step by step". Krys can read it too.
+
+**Not fixed yet. These need your choice:**
+
+- A small fast model for simple steps (your "system one" idea).
+- Reading the screen as text instead of pictures, as in the project you sent (`browser-use/jev-ultrafast`). That project works only inside Chrome. It is fast for three reasons: no screenshots, a small model, and short waits.
+
+### Can the code be made safe for the AI to edit?
+
+Yes, in three parts:
+
+1. **A small core the AI never edits:** asking you, keys, updates, sync, the rules.
+2. **Abilities as separate small parts,** each with its own tests and one clear way in.
+3. **A gate:** a change by the AI is a proposal. Tests run. You sign the new version. The old version stays, so going back is one step.
+
+Skills are the first step of this: new abilities that are data, outside the code.
+

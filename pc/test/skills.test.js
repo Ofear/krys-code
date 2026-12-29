@@ -32,7 +32,7 @@ test('writing a skill again under its name changes it, and what it was is kept',
 
 test('what the user could not read in one look is not kept', async () => {
   const s = setup(); A.match(await s.run('write_skill', skill({ steps: 'x'.repeat(skills.STEPS + 1) })), /too long/); A.match(await s.run('write_skill', skill({ script: 'x'.repeat(skills.SCRIPT + 1) })), /too long/);
-  A.match(await s.run('write_skill', skill({ steps: 'short' })), /Give a name/); A.match(await s.run('write_skill', skill({ name: ' ' })), /Give a name/); A.equal(s.asked.length, 0);
+  A.match(await s.run('write_skill', skill({ steps: 'short' })), /NOT kept: give a name/); A.match(await s.run('write_skill', skill({ name: ' ' })), /NOT kept: give a name/); A.equal(s.asked.length, 0);
   for (let n = 0; n < skills.MOST; n++) await s.run('write_skill', skill({ name: 'Skill ' + n })); A.match(await s.run('write_skill', skill({ name: 'One more' })), /40 skills already/);
 });
 
@@ -85,4 +85,33 @@ test('at night it can propose a skill, and the user\'s yes makes it one', async 
   const im = new Improver({ mind: () => mind, alike: () => false, changed() {}, ready: () => true, nightHour: () => 3, away: () => true, now: () => new Date(2027, 0, 5, 3, 30).getTime(), skills: () => '- click', tell() {}, quiet: async q => { asked.push(q); return JSON.stringify(answers.shift() || {}); } });
   im.slip('asked again', 'The user had to ask for the weekly numbers again'); await im.tick(); const [i] = mind.items('idea'); A.equal(i.kind, 'skill'); A.match(asked[0], /"skill" is a job that comes back/); A.match(im.card(i), /keep this as a skill of mine/);
   A.equal(mind.items('skill').length, 0, 'not before the yes'); A.match(im.answer(i.id, true), /Kept as a skill/); const [x] = mind.items('skill'); A.equal(x.name, 'Weekly numbers'); A.match(x.steps, /Add the last column/); A.equal(mind.item(i.id).state, 'made'); A.ok(!im.prompt().includes('Add the last column'), 'a skill is not a standing instruction');
+});
+
+test('a skill that was not kept is not listed among what Krys did', async () => {
+  const listed = [], s = tools({ over: { receipts: { add: what => listed.push(what), view: () => [] } } });
+  await s.t.run('write_skill', skill({ steps: 'x'.repeat(skills.STEPS + 1) })); await s.t.run('write_skill', skill({ name: '' })); A.deepEqual(listed, []); A.deepEqual(s.t.did, []);
+  await s.t.run('write_skill', skill()); A.deepEqual(listed, ['Wrote a skill for itself: Bank balance']);
+  await s.t.run('write_skill', skill()); A.equal(listed.length, 1, 'the same skill once more is not a second deed');
+});
+
+test('an empty script from the AI is no script', async () => {
+  const s = setup(); await s.run('write_skill', skill({ script: null })); A.equal(s.mind.items('skill')[0].script, ''); A.ok(!skills.prompt(s.mind).includes('has a script'));
+});
+
+test('a script uses one tool at a time, and none after it has ended', async () => {
+  let open = 0, most = 0, late; const s = setup({ script: async (code, input, call) => { late = call; return (await Promise.all([call('recall', {}), call('recall', {}), call('recall', [])])).join(); } });
+  s.ctx.tool = async (n, a) => { most = Math.max(most, ++open); await new Promise(r => setTimeout(r, 20)); open--; return Array.isArray(a) ? 'list' : 'ok'; };
+  await s.run('write_skill', skill({ script: 'x' })); A.match(await s.run('use_skill', { name: 'bank' }), /gave back:\nok,ok,ok/); A.equal(most, 1, 'two questions to the user are never open together');
+  A.equal(await late('recall', {}), 'The script has ended.');
+});
+
+test('when the user stops, the script stops: no further tool, and no "it failed"', async () => {
+  const stop = new AbortController(), ran = []; let step;
+  const s = tools({ over: { signal: stop.signal }, host: { script: async (code, input, call, signal) => { A.equal(signal, stop.signal); ran.push(await call('copy_text', { text: 'one' })); stop.abort(); step = call('copy_text', { text: 'two' }); await step; return 'never'; } } });
+  await s.t.run('write_skill', skill({ script: 'x' })); await A.rejects(s.t.run('use_skill', { name: 'bank' })); await A.rejects(step); A.deepEqual(s.copied, ['one']);
+});
+
+test('the phone and the computer run a script inside the very same wrapper', () => {
+  const { WORKER } = require('../src/skillbox'), java = require('node:fs').readFileSync(__dirname + '/../../android/app/src/main/java/dev/ofir/companion/Skills.java', 'utf8');
+  A.ok(java.includes(`static final String WORKER = "${WORKER}";`)); A.ok(!/["\\]/.test(WORKER), 'it goes into both languages as it is');
 });
