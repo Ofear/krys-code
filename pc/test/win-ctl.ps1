@@ -1,4 +1,4 @@
-# The "person" at the mouse and keyboard on Windows, for focus-win.js:  click x y | rclick x y | keys text | sleep seconds | shot file | front
+# The "person" at the mouse and keyboard on Windows, for focus-win.js:  click x y | rclick x y | keys text | sleep seconds | shot file | tidy | front
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type @"
 using System; using System.Text; using System.Runtime.InteropServices;
@@ -19,6 +19,7 @@ while ($i -lt $args.Count) {
     'keys' { [System.Windows.Forms.SendKeys]::SendWait([string]$args[$i + 1]); Start-Sleep -Milliseconds 300; $i += 2 }
     'sleep' { Start-Sleep -Milliseconds ([int]([double]$args[$i + 1] * 1000)); $i += 2 }
     'shot' { Add-Type -AssemblyName System.Drawing; $r = [System.Windows.Forms.SystemInformation]::VirtualScreen; $b = New-Object System.Drawing.Bitmap $r.Width, $r.Height; $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $b.Size); $b.Save([string]$args[$i + 1]); $i += 2 }
+    'tidy' { (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep -Milliseconds 800; $i += 1 }
     'front' { $s = New-Object System.Text.StringBuilder 300; [U]::GetWindowText([U]::GetForegroundWindow(), $s, 300) | Out-Null; Write-Output ('FRONT ' + $s.ToString()); $i += 1 }
     default { $i += 1 }
   }

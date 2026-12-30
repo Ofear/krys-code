@@ -8,14 +8,14 @@ let bad = 0; const lines = [], note = l => { console.log(l); lines.push(l); fs.w
 function windowsPerson() {
   const ctl = (...a) => execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'win-ctl.ps1'), ...a.map(String)], { timeout: 40000, encoding: 'utf8' });
   return { click: async (x, y) => { ctl('click', x, y); }, rightClick: async (x, y) => { ctl('rclick', x, y); }, keys: async t => { ctl('keys', t); }, press: async k => { ctl('keys', `{${k.toUpperCase()}}`); },
-    front: async () => (ctl('front').match(/FRONT (.*)/) || [])[1]?.trim() || '', shot: async f => { ctl('shot', f); }, stop() {} };
+    front: async () => (ctl('front').match(/FRONT (.*)/) || [])[1]?.trim() || '', shot: async f => { ctl('shot', f); }, stop() { ctl('tidy'); } }; // the tests after this one open their own windows, which must not end up behind what was clicked here
 }
 function macPerson() {
   const osa = (...l) => execFileSync('osascript', l.flatMap(x => ['-e', x]), { timeout: 30000, encoding: 'utf8' }).trim(), CODE = { enter: 36, down: 125 };
   const tool = path.join(os.tmpdir(), 'mac-click'); execFileSync('swiftc', ['-O', path.join(__dirname, 'mac-click.swift'), '-o', tool], { timeout: 180000 }); // System Events can't click inside a web page
   const click = async (x, y) => { execFileSync(tool, [String(Math.round(x)), String(Math.round(y))], { timeout: 20000 }); await sleep(500); };
   return { click, rightClick: click, keys: async t => { osa(`tell application "System Events" to keystroke ${JSON.stringify(t)}`); await sleep(400); }, press: async k => { osa(`tell application "System Events" to key code ${CODE[k]}`); await sleep(400); },
-    front: async () => osa('tell application "System Events" to get unix id of first process whose frontmost is true'), stop() {} };
+    front: async () => osa('tell application "System Events" to get unix id of first process whose frontmost is true'), shot: async f => { execFileSync('screencapture', ['-x', f], { timeout: 20000 }); }, stop() {} };
 }
 
 (async () => {
@@ -24,7 +24,7 @@ function macPerson() {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'cs-')); fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ provider: 'openai', model_openai: 'x', keys: { openai: Buffer.from('k').toString('base64') }, talk: 'turns', learn: false, speak: false, x: 760, y: 60, size: 120 }));
   const app = await _electron.launch({ args: ['.', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'], env: { ...process.env, COMPANION_TEST: '1', COMPANION_DATA: data, COMPANION_TEST_API: 'http://127.0.0.1:9' } }); await sleep(6000);
   const me = win ? windowsPerson() : macPerson();
-  const pids = { [app.process().pid]: 'Krys', [otherApp.pid]: 'Other app' }, inFront = me.front; me.front = async () => { const f = await inFront(), k = await app.evaluate(({ BrowserWindow }) => { const c = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('caption')); return `box ${c.isVisible() ? 'shown' : 'hidden'}${c.isFocused() ? ', has the keyboard' : ''}${c.isFocusable() ? ', can take it' : ''}`; }); return `${pids[f] || f}; ${k}`; };
+  const pids = { [app.process().pid]: 'Krys', [otherApp.pid]: 'Other app' }, inFront = me.front; me.front = async () => { const f = await inFront(), k = await app.evaluate(({ BrowserWindow }) => { const c = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('caption')); const y = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('crystal.html')); return `crystal ${y.isVisible() ? 'shown' : 'HIDDEN'}, box ${c.isVisible() ? 'shown' : 'hidden'}${c.isFocused() ? ', has the keyboard' : ''}${c.isFocusable() ? ', can take it' : ''}`; }); return `${pids[f] || f}; ${k}`; };
   const cap = () => app.windows().find(w => w.url().includes('caption')), val = () => cap().evaluate(() => document.getElementById('in').value);
   const bounds = name => app.evaluate(({ BrowserWindow }, name) => BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes(name)).getBounds(), name), box = () => bounds('caption');
   const close = async () => { await app.evaluate(() => global.companion.hide()); await sleep(700); }, other = async () => { await me.click(300, 250); await me.keys('o'); await sleep(400); };
@@ -36,10 +36,10 @@ function macPerson() {
   await other(); await close(); await app.evaluate(() => { global.companion.show('Hello there.', { force: true }); }); await sleep(900); await me.keys('x'); await sleep(400); ok(page().endsWith('x'), 'an answer appearing never takes the keyboard', [page(), await me.front()]);
   const keyboard = () => spot(() => { const r = [...document.querySelectorAll('button')].find(e => /type|keyboard/i.test(e.title + e.id + (e.ariaLabel || ''))).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   await me.click(...await keyboard()); await sleep(1000); await me.keys('three'); await sleep(500); ok(await val() === 'three', 'the keyboard button works', [await val(), page(), await me.front()]);
-  await close(); await me.keys('back'); await sleep(500); ok(page().endsWith('back'), 'closing gives the keyboard back', [page(), await me.front()]);
+  await close(); await me.keys('back'); await sleep(500); if (!win) await me.shot(path.join(out, 'focus-after-close.png')); ok(page().endsWith('back'), 'closing gives the keyboard back', [page(), await me.front()]);
   await app.evaluate(() => { global.asked = global.companion.ask_('May I click Save?').then(v => { global.said = v; }); }); await sleep(1000);
   const y = await spot(() => { const r = document.getElementById('yes').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   await me.click(...y); await sleep(500); await me.keys('after'); await sleep(500); ok(await app.evaluate(() => global.said) === true && page().endsWith('after'), 'after pressing Yes, what is typed goes to the app in front, not to Krys', [page(), await me.front(), await app.evaluate(() => String(global.said))]); await close();
   await other(); await app.evaluate(() => { global.companion.show('Hello again.', { force: true }); }); await sleep(900); await me.click(...await keyboard()); await sleep(1200); await me.keys('hey'); await me.press('enter'); await sleep(1500); await me.keys('sent'); await sleep(600); ok(page().endsWith('sent'), 'after a question is sent, what is typed goes to the app in front, not to Krys', [page(), await me.front(), await val()]);
-  me.stop(); await app.close(); otherApp.kill(); note(bad ? bad + ' FAILED' : 'ALL PASS'); process.exit(bad ? 1 : 0);
+  await app.close(); otherApp.kill(); await sleep(800); me.stop(); note(bad ? bad + ' FAILED' : 'ALL PASS'); process.exit(bad ? 1 : 0);
 })().catch(e => { note('CRASH ' + e.stack); process.exit(1); });
