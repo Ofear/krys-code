@@ -29,7 +29,7 @@ function macPerson() {
   const spot = async pick => { const p = await cap().evaluate(pick), b = await box(); return [b.x + p[0], b.y + p[1]]; };
   await other(); ok(page() === 'o', 'the other app has the keyboard', [page(), await me.front()]);
   if (win) { const c = await bounds('crystal'), x = c.x + c.width / 2, y = c.y + c.height / 2; await me.rightClick(x, y); await sleep(700); await me.click(x + 40, y + 33); await sleep(1500); await me.keys('one'); await sleep(500);
-    ok(await val() === 'one', '“Type a question” in the crystal’s menu gives the box the keyboard', [await val(), page(), await me.front()]); await close(); }
+    ok(await val() === 'one', '“Type a question” in the crystal’s menu gives the box the keyboard', [await val(), page(), await me.front(), await app.evaluate(() => global.companion.windows().caption.isVisible())]); await close(); }
   await other(); await app.evaluate(() => global.companion.type()); await sleep(1500); const b = await box(); await me.click(b.x + 120, b.y + 35); await me.keys('two'); await sleep(500); ok(/two$/.test(await val()), 'a click in the box brings the keyboard to it', [await val(), page(), await me.front()]);
   await other(); await close(); await app.evaluate(() => { global.companion.show('Hello there.', { force: true }); }); await sleep(900); await me.keys('x'); await sleep(400); ok(page().endsWith('x'), 'an answer appearing never takes the keyboard', [page(), await me.front()]);
   const keyboard = () => spot(() => { const r = [...document.querySelectorAll('button')].find(e => /type|keyboard/i.test(e.title + e.id + (e.ariaLabel || ''))).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
@@ -37,7 +37,7 @@ function macPerson() {
   await close(); await me.keys('back'); await sleep(500); ok(page().endsWith('back'), 'closing gives the keyboard back', [page(), await me.front()]);
   await app.evaluate(() => { global.asked = global.companion.ask_('May I click Save?').then(v => { global.said = v; }); }); await sleep(1000);
   const y = await spot(() => { const r = document.getElementById('yes').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
-  await me.click(...y); await sleep(500); await me.keys('after'); await sleep(500); ok(await app.evaluate(() => global.said) === true && page().endsWith('after'), 'after pressing Yes, what is typed goes to the app in front, not to Krys', [page(), await me.front()]); await close();
+  await me.click(...y); await sleep(500); await me.keys('after'); await sleep(500); ok(await app.evaluate(() => global.said) === true && page().endsWith('after'), 'after pressing Yes, what is typed goes to the app in front, not to Krys', [page(), await me.front(), await app.evaluate(() => String(global.said))]); await close();
   await other(); await app.evaluate(() => { global.companion.show('Hello again.', { force: true }); }); await sleep(900); await me.click(...await keyboard()); await sleep(1200); await me.keys('hey'); await me.press('enter'); await sleep(1500); await me.keys('sent'); await sleep(600); ok(page().endsWith('sent'), 'after a question is sent, what is typed goes to the app in front, not to Krys', [page(), await me.front(), await val()]);
   me.stop(); await app.close(); otherApp.kill(); note(bad ? bad + ' FAILED' : 'ALL PASS'); process.exit(bad ? 1 : 0);
 })().catch(e => { note('CRASH ' + e.stack); process.exit(1); });
