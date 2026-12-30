@@ -924,8 +924,9 @@ function tellVersion() {
 
 // ---- tray, shortcut, start ----
 
+/** “Type a question” waits a moment on Windows: when a menu closes, Windows gives the keyboard back to the app in front, and would take it from the box again. */
 function menu() {
-  const m = Menu.buildFromTemplate([{ label: 'Ask by voice', click: () => { if (hidden) setHidden(false); if (!talk) voiceIn(); } }, { label: 'Type a question', click: () => type() }, { label: 'New chat', click: newChat }, { label: store.get('speak') ? 'Mute' : 'Unmute', click: () => on.mute() }, { type: 'separator' },
+  const m = Menu.buildFromTemplate([{ label: 'Ask by voice', click: () => { if (hidden) setHidden(false); if (!talk) voiceIn(); } }, { label: 'Type a question', click: () => setTimeout(() => type(), linux || mac ? 0 : 200) }, { label: 'New chat', click: newChat }, { label: store.get('speak') ? 'Mute' : 'Unmute', click: () => on.mute() }, { type: 'separator' },
     { label: hidden ? 'Show crystal' : 'Hide crystal', click: () => setHidden(!hidden) }, ...(store.get('seen') ? [{ label: Date.now() < quietUntil ? 'Resume screen memory' : 'Pause screen memory for an hour', click: () => { quietUntil = Date.now() < quietUntil ? 0 : Date.now() + 36e5; menu(); push(); } }] : []), { label: marked > 0 ? `Messages (${marked} new)` : 'Messages', click: () => openSettings('self') }, { label: 'Settings', click: openSettings }, { type: 'separator' }, { label: 'Quit', click: () => app.quit() }]);
   tray?.setContextMenu(m);
   return m;
