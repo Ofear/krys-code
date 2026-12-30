@@ -12,7 +12,8 @@ function windowsPerson() {
 }
 function macPerson() {
   const osa = (...l) => execFileSync('osascript', l.flatMap(x => ['-e', x]), { timeout: 30000, encoding: 'utf8' }).trim(), CODE = { enter: 36, down: 125 };
-  const click = async (x, y) => { osa(`tell application "System Events" to click at {${Math.round(x)}, ${Math.round(y)}}`); await sleep(500); };
+  const tool = path.join(os.tmpdir(), 'mac-click'); execFileSync('swiftc', ['-O', path.join(__dirname, 'mac-click.swift'), '-o', tool], { timeout: 180000 }); // System Events can't click inside a web page
+  const click = async (x, y) => { execFileSync(tool, [String(Math.round(x)), String(Math.round(y))], { timeout: 20000 }); await sleep(500); };
   return { click, rightClick: click, keys: async t => { osa(`tell application "System Events" to keystroke ${JSON.stringify(t)}`); await sleep(400); }, press: async k => { osa(`tell application "System Events" to key code ${CODE[k]}`); await sleep(400); },
     front: async () => osa('tell application "System Events" to get name of first process whose frontmost is true'), stop() {} };
 }
@@ -28,7 +29,7 @@ function macPerson() {
   const close = async () => { await app.evaluate(() => global.companion.hide()); await sleep(700); }, other = async () => { await me.click(300, 250); await me.keys('o'); await sleep(400); };
   const spot = async pick => { const p = await cap().evaluate(pick), b = await box(); return [b.x + p[0], b.y + p[1]]; };
   await other(); ok(page() === 'o', 'the other app has the keyboard', [page(), await me.front()]);
-  if (win) { const c = await bounds('crystal'), x = c.x + c.width / 2, y = c.y + c.height / 2; await me.rightClick(x, y); await sleep(700); await me.shot(path.join(out, 'focus-menu.png')); await me.click(x + 40, y + 33); await sleep(1500); await me.shot(path.join(out, 'focus-menu-after.png')); await me.keys('one'); await sleep(500);
+  if (win) { const c = await bounds('crystal'), x = c.x + c.width / 2, y = c.y + c.height / 2; await me.rightClick(x, y); await sleep(700); await me.shot(path.join(out, 'focus-menu.png')); await me.click(x + 60, y + 55); await sleep(1500); await me.shot(path.join(out, 'focus-menu-after.png')); await me.keys('one'); await sleep(500);
     ok(await val() === 'one', '“Type a question” in the crystal’s menu gives the box the keyboard', [await val(), page(), await me.front(), await app.evaluate(() => global.companion.windows().caption.isVisible())]); await close(); }
   await other(); await app.evaluate(() => global.companion.type()); await sleep(1500); const b = await box(); await me.click(b.x + 120, b.y + 35); await me.keys('two'); await sleep(500); ok(/two$/.test(await val()), 'a click in the box brings the keyboard to it', [await val(), page(), await me.front()]);
   await other(); await close(); await app.evaluate(() => { global.companion.show('Hello there.', { force: true }); }); await sleep(900); await me.keys('x'); await sleep(400); ok(page().endsWith('x'), 'an answer appearing never takes the keyboard', [page(), await me.front()]);
