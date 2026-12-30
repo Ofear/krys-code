@@ -41,16 +41,5 @@ function macPerson() {
   const y = await spot(() => { const r = document.getElementById('yes').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   await me.click(...y); await sleep(500); await me.keys('after'); await sleep(500); ok(await app.evaluate(() => global.said) === true && page().endsWith('after'), 'after pressing Yes, what is typed goes to the app in front, not to Krys', [page(), await me.front(), await app.evaluate(() => String(global.said))]); await close();
   await other(); await app.evaluate(() => { global.companion.show('Hello again.', { force: true }); }); await sleep(900); await me.click(...await keyboard()); await sleep(1200); await me.keys('hey'); await me.press('enter'); await sleep(1500); await me.keys('sent'); await sleep(600); ok(page().endsWith('sent'), 'after a question is sent, what is typed goes to the app in front, not to Krys', [page(), await me.front(), await val()]);
-  if (!win) { // which way out of the front works on a Mac: facts for the fix, not checks
-    const stuck = async () => { await other(); await app.evaluate(() => global.companion.type()); await sleep(1200); const b = await box(); await me.click(b.x + 120, b.y + 35); await sleep(600); await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('caption')).hide(); }); await sleep(600); };
-    const tryIt = async (name, f) => { try { await stuck(); const before = await me.front(), act = await app.evaluate(({ app }) => app.isActive()); await app.evaluate(f); await sleep(900); await me.keys('z'); await sleep(400); note(`  way out “${name}”: active ${act}; before: ${before}; after: ${await me.front()}; keys reach the other app: ${page().endsWith('z')}`); } catch (e) { note(`  way out “${name}” broke: ${String(e.message).slice(0, 200)}`); } };
-    await tryIt('nothing', () => {});
-    await tryIt('hide the app', ({ app }) => { app.hide(); });
-    await tryIt('hide the app, show the crystal at once', ({ app, BrowserWindow }) => { app.hide(); BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('crystal.html')).showInactive(); });
-    await tryIt('hide the app, show the crystal after a moment', ({ app, BrowserWindow }) => { app.hide(); setTimeout(() => BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('crystal.html')).showInactive(), 400); });
-    await tryIt('may not be in front, then may again', ({ app }) => { app.setActivationPolicy('prohibited'); setTimeout(() => app.setActivationPolicy('accessory'), 300); });
-    await tryIt('blur the crystal', ({ BrowserWindow }) => { BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('crystal.html')).blur(); });
-    await me.shot(path.join(out, 'focus-ways-out.png'));
-  }
   await app.close(); otherApp.kill(); await sleep(800); me.stop(); note(bad ? bad + ' FAILED' : 'ALL PASS'); process.exit(bad ? 1 : 0);
 })().catch(e => { note('CRASH ' + e.stack); process.exit(1); });

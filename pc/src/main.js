@@ -45,7 +45,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /** focusable: on Linux this can't be changed later, whatever setFocusable says, so the text window is made focusable there and is only shown without taking the keyboard. */
 function overlay(file, w, h, focusable = false) {
-  const win = new BrowserWindow({ width: w, height: h, show: false, frame: false, transparent: true, resizable: false, hasShadow: false, skipTaskbar: true, focusable, acceptFirstMouse: true,
+  const win = new BrowserWindow({ width: w, height: h, show: false, frame: false, transparent: true, resizable: false, hasShadow: false, skipTaskbar: true, focusable,
     alwaysOnTop: true, fullscreenable: false, maximizable: false, minimizable: false, backgroundColor: '#00000000', type: linux ? 'toolbar' : mac ? 'panel' : undefined, webPreferences: prefs });
   win.setAlwaysOnTop(true, 'screen-saver');
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
@@ -135,17 +135,12 @@ async function frame() {
 function proof_(id) { const p = proofs?.get(id); if (p) viewer({ kind: 'proof', src: 'data:image/jpeg;base64,' + p.before, after: 'data:image/jpeg;base64,' + p.after, title: p.q || 'Before and after' }); }
 function letGo() {
   if (linux) { if (caption.isVisible() && caption.isFocused()) { caption.hide(); caption.showInactive(); } return; }
-  if (mac) return macLetGo();
+  if (mac) return; // open: a click in the box makes Krys the app in front on a Mac, and no way tried so far gives the keyboard back (docs/focus-mac.md)
   // Windows hands the keyboard to the next window below. For a window that stays on top that is Krys' own crystal or the taskbar, so the window first comes down among the ordinary ones, where the user's app is next.
   for (const w of [caption, crystal]) if (w.isFocused()) stepBack(w);
 }
 /** The box stays, without the keyboard. Asked again of a window that already can't take it, Windows would move the keyboard anyway. */
-function noKeys() { if (linux) return letGo(); if (!caption.isFocusable()) return; if (mac) { letGo(); caption.setFocusable(false); } else stepBack(caption); }
-/** A click in the box makes Krys the app in front on a Mac, and it stays that when the box goes. Only hiding the whole app gives the keyboard back to the app before; the crystal and the box then come back without it. */
-function macLetGo() {
-  const f = BrowserWindow.getFocusedWindow(); if (!app.isActive() || f && f !== caption && f !== crystal) return; // the user is in Krys' settings or viewer
-  const up = [crystal, caption].filter(w => w.isVisible()); app.hide(); for (const w of up) w.showInactive();
-}
+function noKeys() { if (linux) return letGo(); if (!caption.isFocusable()) return; if (mac) caption.setFocusable(false); else stepBack(caption); }
 function stepBack(w) { w.setAlwaysOnTop(false); if (w === caption) w.setFocusable(false); else w.blur(); w.setAlwaysOnTop(true, 'screen-saver'); }
 function hideCaption(ms) {
   clearTimeout(hideTimer);
