@@ -9,10 +9,11 @@ if [ "$(uname)" = Darwin ]; then
   ls -la dist | grep -iE "krys|yml" | tee "$R/files.txt"; [ -n "$BUILD_ONLY" ] && exit 0
   for S in ScreenCapture Accessibility PostEvent ListenEvent Microphone; do for DB in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES('kTCCService$S','dev.ofir.companion',0,2,4,1,'UNUSED',0);" 2>&1 | head -1; done; done
   perl -e 'alarm 150; exec @ARGV' node ../ci/macprobe.js 2>&1 | tee "$R/probe.txt"; pkill -9 TextEdit; pkill -9 "Google Chrome"; cp /tmp/chrome.png "$R/"; true
-  perl -e 'alarm 600; exec @ARGV' node ../ci/pc.js "$R"; exit $?
+  perl -e 'alarm 300; exec @ARGV' node test/focus-desk.js "$R"; F=$?
+  perl -e 'alarm 600; exec @ARGV' node ../ci/pc.js "$R"; P=$?; [ $F = 0 ] || { echo "FOCUS TEST FAILED"; exit 1; }; exit $P
 fi
 if [ "$OS" = Windows_NT ]; then T=--win; else T="--linux ${PC_TARGETS:-}"; fi
 npx electron-builder $T --x64 --publish never > "$R/build.txt" 2>&1 || { tail -30 "$R/build.txt"; exit 1; }
 npx electron-builder $T --x64 --publish never -c.extraMetadata.version=99.0.0 -c.directories.output=next >> "$R/build.txt" 2>&1 || exit 1
 ls -la dist next | grep -iE "krys|yml" | tee "$R/files.txt"
-if [ "$OS" = Windows_NT ]; then timeout 400 node ../ci/probe.js "$R" bin/win/deskdive.exe; timeout 300 node test/focus-win.js "$R"; F=$?; node ../ci/pc.js "$R"; P=$?; [ $F = 0 ] || { echo "FOCUS TEST FAILED"; exit 1; }; exit $P; else sudo apt-get update >/dev/null 2>&1; sudo apt-get install -y openbox imagemagick xdotool libfuse2t64 gnome-keyring >/dev/null 2>&1; xvfb-run -a -s "-screen 0 1280x860x24" dbus-run-session bash -c "echo -n x | gnome-keyring-daemon --unlock --components=secrets >/dev/null 2>&1; openbox & sleep 1; node ../ci/pc.js '$R'"; fi
+if [ "$OS" = Windows_NT ]; then timeout 400 node ../ci/probe.js "$R" bin/win/deskdive.exe; timeout 300 node test/focus-desk.js "$R"; F=$?; node ../ci/pc.js "$R"; P=$?; [ $F = 0 ] || { echo "FOCUS TEST FAILED"; exit 1; }; exit $P; else sudo apt-get update >/dev/null 2>&1; sudo apt-get install -y openbox imagemagick xdotool libfuse2t64 gnome-keyring >/dev/null 2>&1; xvfb-run -a -s "-screen 0 1280x860x24" dbus-run-session bash -c "echo -n x | gnome-keyring-daemon --unlock --components=secrets >/dev/null 2>&1; openbox & sleep 1; node ../ci/pc.js '$R'"; fi

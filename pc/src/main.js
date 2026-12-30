@@ -68,11 +68,12 @@ function placeCaption() {
   const b = crystal.getBounds(), d = area(), w = 380, h = Math.min(captionHeight, d.height - 20), below = b.y + b.height / 2 < d.y + d.height / 2;
   caption.setBounds({ width: w, height: h, x: Math.round(Math.max(d.x + 8, Math.min(b.x + b.width / 2 - w / 2, d.x + d.width - w - 8))), y: Math.round(below ? Math.min(b.y + b.height - 6, d.y + d.height - h) : Math.max(d.y, b.y - h + 6)) });
 }
-function openSettings() {
+function openSettings(p) {
+  const page = typeof p === 'string' ? p : ''; // a menu passes its own item here
   if (mac) { app.dock.show(); app.focus({ steal: true }); } // an ordinary app while its window is open, only the crystal otherwise
-  if (settings) { settings.show(); settings.focus(); return; }
+  if (settings) { settings.show(); settings.focus(); if (page) settings.webContents.executeJavaScript(`window.__open(${JSON.stringify(page)})`).catch(() => {}); return; }
   settings = new BrowserWindow({ width: 1060, height: 820, minWidth: 420, minHeight: 560, backgroundColor: '#000000', title: 'Krys', icon: path.join(UI, 'icon.png'), autoHideMenuBar: true, show: false, webPreferences: prefs });
-  settings.loadFile(path.join(UI, 'index.html'));
+  settings.loadFile(path.join(UI, 'index.html'), page ? { hash: page } : {});
   settings.once('ready-to-show', () => settings.show());
   settings.on('closed', () => { settings = null; if (mac) app.dock.hide(); stopSample(); });
   guardWindow(settings);
@@ -132,12 +133,18 @@ async function frame() {
   return !s || s.thumbnail.isEmpty() ? '' : s.thumbnail.toJPEG(62).toString('base64');
 }
 function proof_(id) { const p = proofs?.get(id); if (p) viewer({ kind: 'proof', src: 'data:image/jpeg;base64,' + p.before, after: 'data:image/jpeg;base64,' + p.after, title: p.q || 'Before and after' }); }
-function letGo() { if (linux && caption.isVisible() && caption.isFocused()) { caption.hide(); caption.showInactive(); } }
+function letGo() {
+  if (linux) { if (caption.isVisible() && caption.isFocused()) { caption.hide(); caption.showInactive(); } return; }
+  if (caption.isFocused()) caption.setFocusable(false); // steps back, and the app that had the keyboard has it again
+  if (crystal.isFocused()) crystal.blur();
+}
 function hideCaption(ms) {
   clearTimeout(hideTimer);
   if (ms) { hideTimer = setTimeout(() => { if (!typing) hideCaption(); }, ms); return; }
   typing = false; emit(caption, 'hidden');
+  if (!linux) letGo(); // a window that is hidden while it has the keyboard keeps it, and the keys go nowhere
   if (caption.isVisible()) caption.hide();
+  if (!linux) letGo();
 }
 function fail(m) { set('error'); show(m, { error: true, force: true }); hideCaption(15000); }
 function setHidden(v, minutes) {
@@ -205,7 +212,7 @@ function tap() {
   else if (state === 'listening') emit(crystal, 'listen-finish');
   else if (asking) hearAnswer();
   else if (state === 'thinking' || state === 'speaking') stopAll();
-  else voiceIn();
+  else if (!readNext()) voiceIn();
 }
 const voiceIn = () => store.get('talk') === 'live' && store.hasKey('openai') && !liveOff ? goLive() : listen();
 
@@ -684,11 +691,16 @@ const untold = [], unread = () => brain.mind.items('note').filter(n => !n.seen);
 function bringUp() {
   mark(); if (!untold.length || state !== 'idle' && state !== 'error' || asking || typing || talk || running || store.get('tellMe') === 'quiet') return; if (caption.isVisible() && Date.now() - answeredAt < (test ? 1500 : 12000)) return; if (keeper?.away()) return; // they see it when they are back, unless the phone told them first
   const n = brain.mind.item(untold.shift()); if (!n || n.seen) return bringUp();
+  showNote(n);
+}
+function showNote(n) {
   brain.mind.change(n.id, { seen: Date.now() }); brain.changed(); mark();
   if (hidden) setHidden(false); show(`${n.title}\n${n.text}`, { force: true }); hideCaption(n.calm ? 600000 : 120000); answeredAt = Date.now(); // the next one waits its turn
   if (store.get('speak') && store.get('tellMe') === 'speak' && !n.calm) { prepareVoice(); speaking = 'timer'; say(n.title); endVoice(); }
 }
-const mark = () => emit(crystal, 'unread', unread().length);
+/** A tap on the crystal while a message waits shows that message, the oldest first. */
+function readNext() { const n = unread()[0]; if (!n) return false; const i = untold.indexOf(n.id); if (i >= 0) untold.splice(i, 1); showNote(n); return true; }
+let marked = -1; const mark = () => { const n = unread().length; emit(crystal, 'unread', n); if (n !== marked) { marked = n; menu(); } };
 /** The mind holds 300 entries of a kind. Before a new message would push out one that was not read, the oldest read ones make room. */
 function tidyNotes() { const l = brain.mind.items('note'), read = l.filter(n => n.seen).sort((a, b) => a.at - b.at); for (const n of read.slice(0, Math.max(0, l.length - 280))) brain.mind.drop(n.id); }
 
@@ -738,18 +750,20 @@ function openSeen() {
   if (!test) { setInterval(() => glance().catch(() => {}), 20000); setInterval(() => seen.tidy(), 6 * 36e5); }
 }
 /** Why it is not looking right now; '' when it is. */
-function seenWhy() {
+function seenWhy() { return seenStop() || seenTrouble; }
+/** Why no look may be taken at all. A look that failed is tried again; these are not, or the desktop would ask to share the screen every time. */
+function seenStop() {
   if (!store.get('seen')) return 'Off'; if (Date.now() < quietUntil) return `Paused until ${new Date(quietUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
   if (!store.safe.isEncryptionAvailable()) return 'Your system’s password store is closed, so nothing can be kept safely';
   if (portal && !store.get('screenToken')) return 'Your desktop has not let Krys see the screen yet. Ask it something about your screen once'; if (mac && macNeeds() === 'screen') return 'macOS has not let Krys record the screen yet'; if (!portal && !divePath()) return 'The screen can’t be captured on this computer';
-  return seenTrouble;
+  return '';
 }
 /** One look, only while someone is at the computer and Krys isn't working. The words are read here; no AI is involved. */
 async function glance() {
-  if (glancing || away_ || (seenWhy() && !seenTrouble) || state !== 'idle' || talk || asking || watching || BrowserWindow.getFocusedWindow() || !test && require('electron').powerMonitor.getSystemIdleTime() > 90) return null;
+  if (glancing || away_ || seenStop() || state !== 'idle' || talk || asking || watching || BrowserWindow.getFocusedWindow() || !test && require('electron').powerMonitor.getSystemIdleTime() > 90) return null;
   glancing = true; const dive = makeHands(() => {}); dive.max = 2200;
   try {
-    let o; peeking = true; try { o = await dive.see(); } finally { dive.stop(); peeking = false; } const w = o.active_window || {}; if (state !== 'idle' || seenWhy() && !seenTrouble) return null; seenTrouble = '';
+    let o; peeking = true; try { o = await dive.see(); } finally { dive.stop(); peeking = false; } const w = o.active_window || {}; if (state !== 'idle' || seenStop()) return null; seenTrouble = '';
     if (barred(w.app || '', w.title || '', '', w.app || w.title ? seenList() : [])) { lastGlance = ''; return null; }
     if (lastGlance && differ(lastGlance, o.jpeg) < .002) return null; lastGlance = o.jpeg;
     const x = seen.add({ app: w.app || '', title: w.title || '', text: await ocr.read(o.jpeg), pic: store.get('seenPics') ? small(o.jpeg) : '' }); return x;
@@ -911,7 +925,7 @@ function tellVersion() {
 
 function menu() {
   const m = Menu.buildFromTemplate([{ label: 'Ask by voice', click: () => { if (hidden) setHidden(false); if (!talk) voiceIn(); } }, { label: 'Type a question', click: () => type() }, { label: 'New chat', click: newChat }, { label: store.get('speak') ? 'Mute' : 'Unmute', click: () => on.mute() }, { type: 'separator' },
-    { label: hidden ? 'Show crystal' : 'Hide crystal', click: () => setHidden(!hidden) }, ...(store.get('seen') ? [{ label: Date.now() < quietUntil ? 'Resume screen memory' : 'Pause screen memory for an hour', click: () => { quietUntil = Date.now() < quietUntil ? 0 : Date.now() + 36e5; menu(); push(); } }] : []), { label: 'Settings', click: openSettings }, { type: 'separator' }, { label: 'Quit', click: () => app.quit() }]);
+    { label: hidden ? 'Show crystal' : 'Hide crystal', click: () => setHidden(!hidden) }, ...(store.get('seen') ? [{ label: Date.now() < quietUntil ? 'Resume screen memory' : 'Pause screen memory for an hour', click: () => { quietUntil = Date.now() < quietUntil ? 0 : Date.now() + 36e5; menu(); push(); } }] : []), { label: marked > 0 ? `Messages (${marked} new)` : 'Messages', click: () => openSettings('self') }, { label: 'Settings', click: openSettings }, { type: 'separator' }, { label: 'Quit', click: () => app.quit() }]);
   tray?.setContextMenu(m);
   return m;
 }
@@ -955,5 +969,5 @@ app.whenReady().then(() => {
   menu(); bind();
   if (store.missing(store.provider()) && !startup.quiet() || process.argv.includes('--settings')) openSettings();
 });
-if (test) global.companion = { usage: () => usage, ahead: () => ahead, seen: () => seen, glance, seenWhy, better: () => better, skillbox: () => skillbox, proof: () => lastProof, proofs: () => proofs, ask_: q => confirm(q, turn), viewer: () => view_, eye: () => eye_, frame, watching: () => watching_, watchedBy: () => watchedBy, trusted: () => onOwn(), tasks: () => tasks, nextTask, running: () => !!running, tongue, tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, broker: () => broker, room: () => room, judge: () => judge, quietly, teach, ask: q => ask(q), calls, timerDone, menu, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, type, hide: () => hideCaption(), files: () => files, take: l => take(l), set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
+if (test) global.companion = { usage: () => usage, ahead: () => ahead, seen: () => seen, glance, seenWhy, seenFailed: v => { seenTrouble = v; }, better: () => better, skillbox: () => skillbox, proof: () => lastProof, proofs: () => proofs, ask_: q => confirm(q, turn), viewer: () => view_, eye: () => eye_, frame, watching: () => watching_, watchedBy: () => watchedBy, trusted: () => onOwn(), tasks: () => tasks, nextTask, running: () => !!running, tongue, tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, broker: () => broker, room: () => room, judge: () => judge, quietly, teach, ask: q => ask(q), calls, timerDone, menu, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, type, hide: () => hideCaption(), files: () => files, take: l => take(l), set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
 }

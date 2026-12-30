@@ -1,4 +1,4 @@
-# The "person" at the mouse and keyboard on Windows, for focus-win.js:  click x y | keys text | sleep seconds | front
+# The "person" at the mouse and keyboard on Windows, for focus-win.js:  click x y | rclick x y | keys text | sleep seconds | front
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type @"
 using System; using System.Text; using System.Runtime.InteropServices;
@@ -15,6 +15,7 @@ $i = 0
 while ($i -lt $args.Count) {
   switch ($args[$i]) {
     'click' { [U]::SetCursorPos([int]$args[$i + 1], [int]$args[$i + 2]) | Out-Null; Start-Sleep -Milliseconds 150; [U]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 400; $i += 3 }
+    'rclick' { [U]::SetCursorPos([int]$args[$i + 1], [int]$args[$i + 2]) | Out-Null; Start-Sleep -Milliseconds 150; [U]::mouse_event(8, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [U]::mouse_event(16, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 500; $i += 3 }
     'keys' { [System.Windows.Forms.SendKeys]::SendWait([string]$args[$i + 1]); Start-Sleep -Milliseconds 300; $i += 2 }
     'sleep' { Start-Sleep -Milliseconds ([int]([double]$args[$i + 1] * 1000)); $i += 2 }
     'front' { $s = New-Object System.Text.StringBuilder 300; [U]::GetWindowText([U]::GetForegroundWindow(), $s, 300) | Out-Null; Write-Output ('FRONT ' + $s.ToString()); $i += 1 }
