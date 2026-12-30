@@ -1,9 +1,8 @@
-Krys 4.12.0
+Krys 4.13.0
 
-- Krys decides for itself when to ask you. With “Only what matters”, or after “just do it”, no fixed rule stops it with a question: it judges by itself and asks when it sees a need.
-- Krys can teach itself. It keeps a new skill as steps, or as a small script, and uses it the next time. Skills go to all your linked devices and stay after an update.
-- The phone has the same four levels of “Ask me first” as the computer, and the same skills.
-- Usage shows where the time of the last answer went: each call to the AI and each tool.
-- Fewer limits: commands, the queue, tasks and long texts lost the caps and extra questions that nobody asked for.
+- A message that waits for you is a small spark that circles the crystal. Click the crystal to read it. The crystal’s menu has a new entry, Messages, with all of them.
+- On Windows your keys go back to the app you were in when Krys’ box closes, when you press Yes, and when you send a question. Krys showing new text no longer moves the keyboard.
+- On Linux the window that asks to share your screen no longer comes back again and again after one look of the screen memory failed.
+- Known on a Mac: after a click in Krys’ box, the keyboard does not go back to your app by itself. Click your app once.
 
 Please update Krys on all your devices, so they show the same tasks and history.
