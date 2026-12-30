@@ -135,8 +135,8 @@ async function frame() {
 function proof_(id) { const p = proofs?.get(id); if (p) viewer({ kind: 'proof', src: 'data:image/jpeg;base64,' + p.before, after: 'data:image/jpeg;base64,' + p.after, title: p.q || 'Before and after' }); }
 function letGo() {
   if (linux) { if (caption.isVisible() && caption.isFocused()) { caption.hide(); caption.showInactive(); } return; }
-  if (caption.isFocused()) caption.setFocusable(false); // steps back, and the app that had the keyboard has it again
-  if (crystal.isFocused()) crystal.blur();
+  // Windows hands the keyboard to the next window below. For a window that stays on top that is Krys' own crystal or the taskbar, so the window first comes down among the ordinary ones, where the user's app is next.
+  for (const w of [caption, crystal]) if (w.isFocused()) { w.setAlwaysOnTop(false); if (w === caption) w.setFocusable(false); else w.blur(); w.setAlwaysOnTop(true, 'screen-saver'); }
 }
 function hideCaption(ms) {
   clearTimeout(hideTimer);
