@@ -137,4 +137,4 @@ async function speak({ text, lang, gender }) {
   u.onend = u.onerror = () => g === gen && host.send('spoken');
   speechSynthesis.speak(u);
 }
-host.on((n, ...a) => ({ unread: k => { document.getElementById('dot').hidden = !k; }, state: s => crystal.set(s), listen, 'listen-finish': finishMic, 'listen-cancel': stopMic, 'mic-open': micOpen, 'mic-close': stopMic, 'pcm-trim': trim, 'voice-reset': resetVoice, 'voice-stop': stopVoice, pcm, mark, speak })[n]?.(...a));
+host.on((n, ...a) => ({ unread: k => { crystal.note = k > 0; document.getElementById('c').setAttribute('aria-label', k > 0 ? 'Krys. New message. Click to ask.' : 'Krys. Click to ask.'); }, state: s => crystal.set(s), listen, 'listen-finish': finishMic, 'listen-cancel': stopMic, 'mic-open': micOpen, 'mic-close': stopMic, 'pcm-trim': trim, 'voice-reset': resetVoice, 'voice-stop': stopVoice, pcm, mark, speak })[n]?.(...a));
