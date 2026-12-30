@@ -16,7 +16,7 @@ addEventListener('pointermove', e => {
   down.moved = true; clearTimeout(down.timer); down.x = e.screenX; down.y = e.screenY;
   host.send('move', dx, dy);
 });
-addEventListener('pointerup', () => { if (!down) return; clearTimeout(down.timer); if (down.moved) host.send('moved'); else if (!down.held) host.send('tap'); down = null; });
+addEventListener('pointerup', () => { if (!down) return; clearTimeout(down.timer); if (down.moved) host.send('moved'); else if (!down.held) host.send('tapCrystal'); down = null; });
 addEventListener('contextmenu', e => { e.preventDefault(); host.send('menu'); });
 
 // ---- listening ----

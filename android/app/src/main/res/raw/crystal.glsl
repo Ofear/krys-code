@@ -4,7 +4,7 @@ precision highp float;
 uniform vec4 uPlanes[30];   // xyz normal, w distance
 uniform float uTime, uSpin, uPixel;
 uniform vec4 uState;        // listening, thinking, speaking, problem (0..1, eased)
-uniform float uLevel, uVoice;
+uniform float uLevel, uVoice, uNote;   // uNote: a message waits (0..1, eased)
 uniform int uSamples;
 in vec2 vPos;
 out vec4 fragColor;
@@ -194,6 +194,20 @@ void main() {
         float vis = q.y > 0.0 ? 1.0 - g.a : 1.0;
         air += mix(vec3(0.55, 0.95, 1.0), vec3(0.95, 0.75, 1.0), float(i)) * ringLine(d, 0.004 + 0.005 * pow(1.0 - tail, 12.0)) * lit * vis * uState.y * 1.3;
         if (vis == 1.0 && g.a > 0.0) g.rgb += vec3(0.7, 0.9, 1.0) * ringLine(d, 0.004) * lit * uState.y * g.a;
+    }
+
+    // a message waits: one slow spark circles the gem, behind it and in front, and beats softly
+    if (uNote > 0.001) {
+        float k = -0.30, ck = cos(k), sk = sin(k), h = uTime * 0.85, beat = 0.72 + 0.28 * sin(uTime * 2.4);
+        vec2 q = mat2(ck, -sk, sk, ck) * p, e = vec2(q.x, q.y / 0.26);
+        float d = (length(e) - 0.80) * 0.26 * length(e) / max(length(vec2(e.x * 0.26, e.y)), 1e-3);
+        float tail = fract((h - atan(e.y, e.x)) / 6.2831853), lit = pow(1.0 - tail, 7.0) * smoothstep(0.0, 0.02, tail);
+        vec2 at = q - vec2(cos(h), sin(h) * 0.26) * 0.80;
+        float spark = exp(-dot(at, at) * 520.0) * 1.6 + exp(-dot(at, at) * 70.0) * 0.30;
+        float vis = sin(h) > 0.0 ? 1.0 - g.a : 1.0;
+        vec3 c = vec3(0.56, 0.95, 0.96) * (ringLine(d, 0.004) * lit * 0.8 + spark * beat) * uNote;
+        air += c * vis;
+        if (vis == 1.0 && g.a > 0.0) g.rgb += c * g.a;
     }
 
     // speaking: soft waves leaving the gem

@@ -1,4 +1,4 @@
-# The "person" at the mouse and keyboard on Windows, for focus-win.js:  click x y | rclick x y | keys text | sleep seconds | shot file | tidy | front
+# The "person" at the mouse and keyboard on Windows, for focus-desk.js:  click x y | rclick x y | keys text | sleep seconds | shot file | tidy | front
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type @"
 using System; using System.Text; using System.Runtime.InteropServices;

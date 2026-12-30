@@ -11,7 +11,9 @@ if [ "$(uname)" = Darwin ]; then
   perl -e 'alarm 150; exec @ARGV' node ../ci/macprobe.js 2>&1 | tee "$R/probe.txt"; pkill -9 TextEdit; pkill -9 "Google Chrome"; cp /tmp/chrome.png "$R/"; true
   for C in /usr/bin/osascript /bin/bash "$(which node)" "${TMPDIR%/}/mac-click"; do for S in Accessibility PostEvent; do for DB in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access (service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier,flags) VALUES('kTCCService$S','$C',1,2,4,1,'UNUSED',0);" 2>&1 | head -1; done; done; done # the focus test presses keys through osascript
   perl -e 'alarm 600; exec @ARGV' node ../ci/pc.js "$R"; P=$?
-  perl -e 'alarm 400; exec @ARGV' node test/focus-desk.js "$R"; [ $? = 0 ] || echo "KNOWN ON A MAC: after a click in Krys' box the keyboard does not go back to the app in front (docs/focus-mac.md). The cases are in focus-desk.txt."; exit $P
+  perl -e 'alarm 400; exec @ARGV' node test/focus-desk.js "$R"
+  # Three cases are known to fail on a Mac (docs/focus-mac.md). Anything else that fails, a crash, or a test that did not run, fails the job.
+  grep -vE "^FAIL (closing gives the keyboard back|after pressing Yes, what is typed goes to the app in front, not to Krys|after a question is sent, what is typed goes to the app in front, not to Krys) " "$R/focus-desk.txt" > "$R/focus-rest.txt"; { grep -qE "^(FAIL|CRASH)" "$R/focus-rest.txt" || [ "$(grep -c '^PASS' "$R/focus-rest.txt")" -lt 4 ]; } && { echo "FOCUS TEST FAILED"; cat "$R/focus-desk.txt"; exit 1; }; exit $P
 fi
 if [ "$OS" = Windows_NT ]; then T=--win; else T="--linux ${PC_TARGETS:-}"; fi
 npx electron-builder $T --x64 --publish never > "$R/build.txt" 2>&1 || { tail -30 "$R/build.txt"; exit 1; }

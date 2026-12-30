@@ -138,6 +138,7 @@ function letGo() {
   if (mac) return; // open: a click in the box makes Krys the app in front on a Mac, and no way tried so far gives the keyboard back (docs/focus-mac.md)
   // Windows hands the keyboard to the next window below. For a window that stays on top that is Krys' own crystal or the taskbar, so the window first comes down among the ordinary ones, where the user's app is next.
   for (const w of [caption, crystal]) if (w.isFocused()) stepBack(w);
+  if (typing) caption.setFocusable(true); // what is being written stays, and a click in the box takes the keyboard again
 }
 /** The box stays, without the keyboard. Asked again of a window that already can't take it, Windows would move the keyboard anyway. */
 function noKeys() { if (linux) return letGo(); if (!caption.isFocusable()) return; if (mac) caption.setFocusable(false); else stepBack(caption); }
@@ -148,7 +149,7 @@ function hideCaption(ms) {
   typing = false; emit(caption, 'hidden');
   if (!linux) letGo(); // a window that is hidden while it has the keyboard keeps it, and the keys go nowhere
   if (caption.isVisible()) caption.hide();
-  if (!linux) letGo();
+  if (!linux && caption.isFocusable()) caption.setFocusable(false); // hidden, so nothing moves; the next plain show then has nothing to step back from
 }
 function fail(m) { set('error'); show(m, { error: true, force: true }); hideCaption(15000); }
 function setHidden(v, minutes) {
@@ -216,8 +217,10 @@ function tap() {
   else if (state === 'listening') emit(crystal, 'listen-finish');
   else if (asking) hearAnswer();
   else if (state === 'thinking' || state === 'speaking') stopAll();
-  else if (!readNext()) voiceIn();
+  else voiceIn();
 }
+/** A tap on the crystal itself, or on its tray icon. While a message waits and Krys is at rest, the message comes first; the shortcut still goes straight to the voice. */
+function tapCrystal() { const rest = !watching && !talk && !asking && (state === 'idle' || state === 'error'); if (!(rest && readNext())) tap(); }
 const voiceIn = () => store.get('talk') === 'live' && store.hasKey('openai') && !liveOff ? goLive() : listen();
 
 // ---- live conversation: both sides can talk at once ----
@@ -601,7 +604,7 @@ function timerDone(label) {
 const on = {
   mute: () => { calls.set('speak', !store.get('speak')); push(); },
   viewClose: () => view_?.close(), proof: id => proof_(id), watch,
-  tap, type: () => type(), stop: () => { stopAll(); hideCaption(); }, newChat, openSettings, ask: q => { q = String(q || '').trim() || (files.some(f => f.fresh) ? 'What is in this?' : ''); if (!q) return; const next = running && !asking && !talk; if (next) typing = false; noKeys(); if (!next) return void ask(q);
+  tap, tapCrystal, type: () => type(), stop: () => { stopAll(); hideCaption(); }, newChat, openSettings, ask: q => { q = String(q || '').trim() || (files.some(f => f.fresh) ? 'What is in this?' : ''); if (!q) return; const next = running && !asking && !talk; if (next) typing = false; noKeys(); if (!next) return void ask(q);
     if (yesNo(q) === false) return stopAll(); const n = tasks.before(tasks.add(q)); show(level.shown, { typing: false }); emit(caption, 'said', inLang(n > 1 ? `Added to the queue, after ${n - 1} other${n === 2 ? '' : 's'}.` : 'Added to the queue. It comes next.', langOf(q))); },
   copyAnswer: () => { clipboard.writeText(level.shown); emit(caption, 'copied'); },
   attach: () => attach(), files: l => take(l).catch(() => {}), dropFile: i => { files.splice(i, 1); emit(caption, 'files', files.map(f => f.name)); },
@@ -970,7 +973,7 @@ app.whenReady().then(() => {
   place(store.d.x ?? d.x + d.width - store.get('size') - 40, store.d.y ?? d.y + d.height * .3);
   crystal.once('ready-to-show', () => crystal.showInactive());
   screen.on('display-metrics-changed', () => { const b = crystal.getBounds(); place(b.x, b.y); });
-  try { tray = new Tray(nativeImage.createFromPath(path.join(UI, 'icon.png')).resize({ width: mac ? 18 : 22 })); tray.setToolTip('Krys'); tray.on('click', tap); } catch { /* some desktops have no tray */ }
+  try { tray = new Tray(nativeImage.createFromPath(path.join(UI, 'icon.png')).resize({ width: mac ? 18 : 22 })); tray.setToolTip('Krys'); tray.on('click', tapCrystal); } catch { /* some desktops have no tray */ }
   menu(); bind();
   if (store.missing(store.provider()) && !startup.quiet() || process.argv.includes('--settings')) openSettings();
 });
