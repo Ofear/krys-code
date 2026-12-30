@@ -15,7 +15,7 @@ function macPerson() {
   const tool = path.join(os.tmpdir(), 'mac-click'); execFileSync('swiftc', ['-O', path.join(__dirname, 'mac-click.swift'), '-o', tool], { timeout: 180000 }); // System Events can't click inside a web page
   const click = async (x, y) => { execFileSync(tool, [String(Math.round(x)), String(Math.round(y))], { timeout: 20000 }); await sleep(500); };
   return { click, rightClick: click, keys: async t => { osa(`tell application "System Events" to keystroke ${JSON.stringify(t)}`); await sleep(400); }, press: async k => { osa(`tell application "System Events" to key code ${CODE[k]}`); await sleep(400); },
-    front: async () => osa('tell application "System Events" to get name of first process whose frontmost is true'), stop() {} };
+    front: async () => osa('tell application "System Events" to get unix id of first process whose frontmost is true'), stop() {} };
 }
 
 (async () => {
@@ -24,6 +24,7 @@ function macPerson() {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'cs-')); fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ provider: 'openai', model_openai: 'x', keys: { openai: Buffer.from('k').toString('base64') }, talk: 'turns', learn: false, speak: false, x: 760, y: 60, size: 120 }));
   const app = await _electron.launch({ args: ['.', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'], env: { ...process.env, COMPANION_TEST: '1', COMPANION_DATA: data, COMPANION_TEST_API: 'http://127.0.0.1:9' } }); await sleep(6000);
   const me = win ? windowsPerson() : macPerson();
+  const pids = { [app.process().pid]: 'Krys', [otherApp.pid]: 'Other app' }, inFront = me.front; me.front = async () => { const f = await inFront(), k = await app.evaluate(({ BrowserWindow }) => { const c = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('caption')); return `box ${c.isVisible() ? 'shown' : 'hidden'}${c.isFocused() ? ', has the keyboard' : ''}${c.isFocusable() ? ', can take it' : ''}`; }); return `${pids[f] || f}; ${k}`; };
   const cap = () => app.windows().find(w => w.url().includes('caption')), val = () => cap().evaluate(() => document.getElementById('in').value);
   const bounds = name => app.evaluate(({ BrowserWindow }, name) => BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes(name)).getBounds(), name), box = () => bounds('caption');
   const close = async () => { await app.evaluate(() => global.companion.hide()); await sleep(700); }, other = async () => { await me.click(300, 250); await me.keys('o'); await sleep(400); };

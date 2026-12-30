@@ -108,7 +108,7 @@ function show(text, o = {}) {
   const p = store.provider(), more = store.next(p) !== p;
   emit(caption, 'show', { watch: eye_ && !typing && !watching_ ? eye_.name : '', watched: watchedBy, proof: !typing && !asking && !o.error ? lastProof : '', text, typing, muted: !store.get('speak'), asking: !!asking, plain: state === 'listening' && !talk, next: typing && !!running && !asking, always: asking ? offer : '', who: p.name, model: store.model(p), more, error: !!o.error });
   placeCaption();
-  if (linux) { if (!typing) letGo(); } else if (typing) caption.setFocusable(true); else if (caption.isFocusable()) stepBack(caption); // asked again of a window that already can't take the keyboard, Windows would move the keyboard anyway
+  if (typing && !linux) caption.setFocusable(true); else if (!typing) noKeys();
   if (typing) { caption.show(); caption.focus(); } else if (!caption.isVisible()) caption.showInactive();
   caption.setAlwaysOnTop(true, 'screen-saver');
 }
@@ -134,10 +134,12 @@ async function frame() {
 }
 function proof_(id) { const p = proofs?.get(id); if (p) viewer({ kind: 'proof', src: 'data:image/jpeg;base64,' + p.before, after: 'data:image/jpeg;base64,' + p.after, title: p.q || 'Before and after' }); }
 function letGo() {
-  if (linux) { if (caption.isVisible() && caption.isFocused()) { caption.hide(); caption.showInactive(); } return; }
+  if (linux || mac) { if (caption.isVisible() && caption.isFocused()) { caption.hide(); caption.showInactive(); } return; } // a Mac has no other way to take the keyboard from a window that stays
   // Windows hands the keyboard to the next window below. For a window that stays on top that is Krys' own crystal or the taskbar, so the window first comes down among the ordinary ones, where the user's app is next.
-  for (const w of mac ? [caption] : [caption, crystal]) if (w.isFocused()) stepBack(w);
+  for (const w of [caption, crystal]) if (w.isFocused()) stepBack(w);
 }
+/** The box stays, without the keyboard. Asked again of a window that already can't take it, Windows would move the keyboard anyway. */
+function noKeys() { if (linux) return letGo(); if (!caption.isFocusable()) return; if (mac) { letGo(); caption.setFocusable(false); } else stepBack(caption); }
 function stepBack(w) { w.setAlwaysOnTop(false); if (w === caption) w.setFocusable(false); else w.blur(); w.setAlwaysOnTop(true, 'screen-saver'); }
 function hideCaption(ms) {
   clearTimeout(hideTimer);
@@ -598,7 +600,7 @@ function timerDone(label) {
 const on = {
   mute: () => { calls.set('speak', !store.get('speak')); push(); },
   viewClose: () => view_?.close(), proof: id => proof_(id), watch,
-  tap, type: () => type(), stop: () => { stopAll(); hideCaption(); }, newChat, openSettings, ask: q => { q = String(q || '').trim() || (files.some(f => f.fresh) ? 'What is in this?' : ''); if (!q) return; const next = running && !asking && !talk; if (next) typing = false; if (linux) letGo(); else if (caption.isFocusable()) stepBack(caption); if (!next) return void ask(q);
+  tap, type: () => type(), stop: () => { stopAll(); hideCaption(); }, newChat, openSettings, ask: q => { q = String(q || '').trim() || (files.some(f => f.fresh) ? 'What is in this?' : ''); if (!q) return; const next = running && !asking && !talk; if (next) typing = false; noKeys(); if (!next) return void ask(q);
     if (yesNo(q) === false) return stopAll(); const n = tasks.before(tasks.add(q)); show(level.shown, { typing: false }); emit(caption, 'said', inLang(n > 1 ? `Added to the queue, after ${n - 1} other${n === 2 ? '' : 's'}.` : 'Added to the queue. It comes next.', langOf(q))); },
   copyAnswer: () => { clipboard.writeText(level.shown); emit(caption, 'copied'); },
   attach: () => attach(), files: l => take(l).catch(() => {}), dropFile: i => { files.splice(i, 1); emit(caption, 'files', files.map(f => f.name)); },
