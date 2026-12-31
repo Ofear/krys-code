@@ -252,7 +252,7 @@ function goLive() {
   t.line = new LiveTalk({ key: store.key('openai'), voice: store.liveVoice(), instructions: livePrompt(), url: test && process.env.COMPANION_TEST_LIVE || undefined, ...(test && process.env.COMPANION_TEST_QUIET ? { quiet: +process.env.COMPANION_TEST_QUIET } : {}),
     busy: () => !!t.task || !!asking, onReady: here(() => { t.began = Date.now(); show("I'm here. Just talk, any time. Click me to hang up."); }),
     onAudio: here(b => { if (store.get('speak')) emit(crystal, 'pcm', b); }),
-    onHeard: here(d => { const late = t.said && Date.now() - t.saidAt < 1500; if (t.said && !late) keepTalk(t); t.heard = (t.heard + d).replace(HELLO, '$1Krys'); t.words += d; clearTimeout(t.timer); t.timer = setTimeout(here(() => spokenWords(t)), 450);
+    onHeard: here(d => { const late = t.said && Date.now() - t.saidAt < 1500 && !/[.?!…]\s*$/.test(t.heard); if (t.said && !late) keepTalk(t); t.heard = (t.heard + d).replace(HELLO, '$1Krys'); t.words += d; clearTimeout(t.timer); t.timer = setTimeout(here(() => spokenWords(t)), 450);
       if (t.words.trim().includes(' ')) emit(crystal, 'pcm-trim'); if (!asking && !t.task && !late) show(t.heard.trim()); }), // the last words of a question can arrive when the answer has begun
     onSaid: here(d => { if (!t.said) t.saidAt = Date.now(); t.said += d; if (!asking && !t.task) show(t.said.trim()); }),
     onTask: here(id => liveTask(t, id)),
@@ -917,7 +917,7 @@ ipcMain.handle('call', async (e, n, ...a) => {
 function note(what) { try { const f = path.join(app.getPath('userData'), 'problems.log'); if (fs.existsSync(f) && fs.statSync(f).size > 200000) fs.renameSync(f, f + '.old'); fs.appendFileSync(f, `${new Date().toISOString()} ${app.getVersion()} ${what}\n`); } catch { /* full disk */ } }
 function watchHangs() {
   let last = Date.now(), cpu = process.cpuUsage(); // a sleeping computer also makes a gap, but then no processor time passes for anyone
-  setInterval(() => { const n = Date.now(), gap = n - last - 1000; last = n; if (gap > 2500) { const c = process.cpuUsage(cpu); note(`stuck for ${(gap / 1000).toFixed(1)} s, state ${state}, own processor time ${Math.round((c.user + c.system) / 1000)} ms`); } cpu = process.cpuUsage(); }, 1000).unref?.();
+  const os_ = require('node:os'); setInterval(() => { const n = Date.now(), gap = n - last - 1000; last = n; if (gap > 2500) { const c = process.cpuUsage(cpu); note(`stuck for ${(gap / 1000).toFixed(1)} s, state ${state}, own processor time ${Math.round((c.user + c.system) / 1000)} ms, load of the computer ${os_.loadavg()[0].toFixed(1)}, ${Math.round(os_.freemem() / 2 ** 20)} MB free`); } cpu = process.cpuUsage(); }, 1000).unref?.();
   app.on('browser-window-created', (e, w) => w.on('unresponsive', () => note('window not answering: ' + w.getTitle())));
   app.on('child-process-gone', (e, d) => note(`${d.type} process ended: ${d.reason}`)); app.on('render-process-gone', (e, w, d) => note('page ended: ' + d.reason));
 }

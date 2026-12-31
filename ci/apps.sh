@@ -10,7 +10,7 @@ openbox >/dev/null 2>&1 & pipewire >/dev/null 2>&1 & sleep .4; wireplumber >/dev
 pactl load-module module-null-sink sink_name=quiet >/dev/null 2>&1; pactl set-default-sink quiet >/dev/null 2>&1
 CHROME=\${CHROME:-/usr/bin/google-chrome} timeout ${1##*:} node test/$n.js $A; echo "EXIT \$?"; kill \$(jobs -p) 2>/dev/null
 G
-  env -u WAYLAND_DISPLAY -u DBUS_SESSION_BUS_ADDRESS -u PULSE_SERVER XDG_SESSION_TYPE=x11 XDG_RUNTIME_DIR=$H/run XDG_CONFIG_HOME=$H/c XDG_DATA_HOME=$H/d XDG_STATE_HOME=$H/s xvfb-run -a -s "-screen 0 1280x860x24" dbus-run-session bash $H/go.sh > $R/$n.txt 2>&1
+  env -u WAYLAND_DISPLAY -u DISPLAY -u DBUS_SESSION_BUS_ADDRESS -u APPIMAGE -u PULSE_SERVER XDG_SESSION_TYPE=x11 XDG_RUNTIME_DIR=$H/run XDG_CONFIG_HOME=$H/c XDG_DATA_HOME=$H/d XDG_STATE_HOME=$H/s xvfb-run -a -s "-screen 0 1280x860x24" dbus-run-session bash $H/go.sh > $R/$n.txt 2>&1
   echo "$n: $(grep -c '^PASS' $R/$n.txt) pass, $(grep -c '^FAIL' $R/$n.txt) fail, $(grep '^EXIT' $R/$n.txt)" | tee -a $R/apps.txt; }
 export -f one; : > $R/apps.txt; printf '%s\n' "$@" | xargs -P 3 -I{} bash -c 'one {}'
 bad=$(grep -vc 'fail, EXIT 0$' $R/apps.txt); [ "$bad" = 0 ] && [ "$(wc -l < $R/apps.txt)" = $# ] || { echo "APP TESTS FAILED"; grep -h '^FAIL\|^CRASH' $R/*.txt | cut -c1-300; exit 1; }

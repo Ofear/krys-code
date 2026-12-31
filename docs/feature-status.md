@@ -1,6 +1,6 @@
 # Krys features: Android and workstation
 
-State of version 4.11.0 (2026-12-29).
+State of version 4.14.0 (2026-12-31), with the fixes made after its full check.
 
 **Where the list comes from**
 
@@ -18,7 +18,7 @@ State of version 4.11.0 (2026-12-29).
 | 1 | Mute button | ✅ | ✅ |
 | 2 | Krys knows its version and what is new | ✅ | ✅ |
 | 3 | Fewer repeated approvals: one yes covers the work of a request | — (the phone runs no commands) | ✅ |
-| 4 | "Ask me first" with 4 levels | ✅ built after 4.11.0, not released yet | ✅ |
+| 4 | "Ask me first" with 4 levels | ✅ | ✅ |
 | 5 | Krys tells you when a task ends, also with the app closed; quiet option | ✅ notification | ✅ says, shows, or leaves a message |
 | 6 | History page, from all devices | ✅ | ✅ |
 | 7 | Task queue page | ✅ | ✅ |
@@ -46,7 +46,7 @@ State of version 4.11.0 (2026-12-29).
 | 24 | Sandbox for commands | — | 🟡 Linux and Mac yes, Windows no |
 | 25 | Point to go back to in git | — | ✅ |
 | 26 | Browser of its own | ❌ | ✅ |
-| 27 | Second AI opinion before a risky step | ✅ built after 4.11.0, not released yet | ✅ |
+| 27 | Second AI opinion before a risky step | ✅ | ✅ |
 | 28 | Throw-away VMs | ❌ not built | ❌ not built |
 
 ## Older features
@@ -64,20 +64,18 @@ State of version 4.11.0 (2026-12-29).
 | 37 | Run commands | — | ✅ |
 | 38 | Other apps can ask Krys ("door") | ❌ | ✅ |
 | 39 | Connected tools (MCP) | 🟡 web tools only | ✅ web tools and local programs |
-| 40 | Skills it teaches itself (steps, kept with your memories) | ✅ built, not released yet | ✅ built, not released yet |
-| 41 | A skill's script runs in a closed box (no internet, no files) | ✅ built, not released yet | ✅ built, not released yet |
-| 42 | "Where the time went": each AI step and each tool, in seconds | 🟡 built; the page part is not checked on a phone yet | ✅ built, not released yet |
+| 40 | Skills it teaches itself (steps, kept with your memories) | ✅ | ✅ |
+| 41 | A skill's script runs in a worker of its own, with every tool of Krys and `fetch` | ✅ | ✅ |
+| 42 | "Where the time went": each AI step and each tool, in seconds | ✅ | ✅ |
 
 ## What Android really misses
 
 These can be built on the phone:
 
-1. ~~"Ask me first" with 4 levels (row 4)~~ built, waits for the next release
-2. ~~Second AI opinion (row 27)~~ built, waits for the next release
-3. Proof of what it did (row 32)
-4. The study step of "Getting better" (row 30)
-5. Other apps can ask Krys (row 38)
-6. A browser of its own (row 26) — the biggest one
+1. Proof of what it did (row 32)
+2. The study step of "Getting better" (row 30)
+3. Other apps can ask Krys (row 38)
+4. A browser of its own (row 26) — the biggest one
 
 These do not fit a phone: commands, sandbox, git point (rows 3, 14, 24, 25, 37).
 
@@ -114,7 +112,7 @@ These do not fit a phone: commands, sandbox, git point (rows 3, 14, 24, 25, 37).
 4. **In the morning it asks you.** You say yes or no.
 5. **Two kinds of ideas:**
    - **A way of working:** an instruction to itself. After your yes it follows it from that moment.
-   - **A new ability that needs code:** Krys cannot write its own code. It only writes a finished request for "whoever builds Krys". That is me, or you.
+   - **A new ability that needs code:** the night study writes a finished request. Krys can write the code itself when you ask it on a computer that has its code.
 6. **Two weeks later** it checks if the same mistake came back.
 
 Limits today:
@@ -134,9 +132,9 @@ Limits today:
 
 ### "It needs to work on its own, even without Claude"
 
-Today this is true only for ways of working. A new ability still needs someone who writes code.
+It learns new skills as data, and with the command line it can also change its own code when you ask for it, as it did for the Delete button in the History (4.14).
 
-## Built after 4.11.0 (2026-12-29, branch `next-4.12`, not released)
+## Built in 4.12
 
 ### Skills: Krys builds new abilities by itself
 
@@ -150,7 +148,6 @@ Today this is true only for ways of working. A new ability still needs someone w
 - **Where you see them.** Settings → Getting better → "Skills it taught itself". You can forget a skill there.
 - **Known small gap.** Two devices that are offline can each write a skill with the same name. Then both stay in the list.
 - **One door.** A script can ask Krys to use a tool: `krys.tool(name, arguments)`. That step asks you exactly as before.
-- **Where you see them.** Settings → Getting better → "Skills it taught itself". You can forget a skill there.
 
 ### Why Krys felt slow: what its own numbers say
 
