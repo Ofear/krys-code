@@ -3,6 +3,7 @@
 # Needs xvfb, openbox, pipewire, wireplumber, pulseaudio-utils, imagemagick, xdotool and Chrome.
 export R=$(mkdir -p "${1:?where the results go}"; cd "$1"; pwd); shift; cd "$(dirname "$0")/../pc" || exit 1
 [ $# = 0 ] && set -- about:60 agent:60 ahead:60 better:60 crystal:60 far:90 history-delete:60 join:60 links:80 live:90 mute:60 own:90 progress:60 safety:90 seek:60 seen:90 self:90 skills:90 startup:60 tasks:90 usage:60
+npx electron --version >/dev/null 2>&1 # fetches it now, so that no two tests do it at once
 export EXT=/tmp/krys-ext; [ -d $EXT/node_modules ] || npm i --silent --prefix $EXT @modelcontextprotocol/server-filesystem @modelcontextprotocol/sdk >/dev/null 2>&1
 one() { n=${1%%:*}; O=$R/test-$n; H=$(mktemp -d); mkdir -p $O $H/run; chmod 700 $H/run; A=$O; [ $n = links ] && A="$O $EXT"
   cat > $H/go.sh <<G
