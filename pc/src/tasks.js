@@ -20,13 +20,13 @@ class Tasks {
   /** The next one this device should do. */
   next() { return this.list().find(t => t.state === 'queued' && t.dev === this.me().id); }
 
-  /** A request starts. Returns what follows it to its end. item: the waiting task it is, if it was one. log(): its steps so far. */
-  begin(q, item, { said = q, from = '', log = () => [] } = {}) {
+  /** A request starts. Returns what follows it to its end. item: the waiting task it is, if it was one. agent: the name of another AI agent that asked. log(): its steps so far. */
+  begin(q, item, { said = q, from = '', agent = '', log = () => [] } = {}) {
     const t = this.now(), key = t + ':' + Math.random().toString(36).slice(2, 8), note = o => this.doing.set({ ...this.doing.get(), [key]: o }), mind = this.mind(), name = this.me().name, dev = this.me().id;
     const before = item?.okay && item.log || [], all = () => [...before, ...log()]; // after a yes it goes on, so what was done before the question stays
     let id = item?.id || '', told = 0, over = false; note({ q: cut(q), t, id, said: cut(said), from });
     if (id) { mind.change(id, { state: 'working', started: t, step: '', log: before }); this.changed(); }
-    const make = () => { if (!id) { id = mind.keep('task', { q: cut(q), said: cut(said), state: 'working', started: t, dev, name, by: dev, ...(from ? { from } : {}) }).id; note({ q: cut(q), t, id, said: cut(said), from }); this.tidy(); } return id; };
+    const make = () => { if (!id) { id = mind.keep('task', { q: cut(q), said: cut(said), state: 'working', started: t, dev, name, by: dev, ...(from ? { from } : {}), ...(agent ? { agent } : {}) }).id; note({ q: cut(q), t, id, said: cut(said), from }); this.tidy(); } return id; };
     return {
       get id() { return id; },
       step: (tool, what) => { if (over || LOOKS.has(tool)) return; const fresh = !id; make(); if (what && (fresh || this.now() - told > STEP)) { told = this.now(); mind.change(id, { step: cut(what), log: all() }); this.changed(); } else if (fresh) this.changed(); },
