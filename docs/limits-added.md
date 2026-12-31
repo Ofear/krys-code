@@ -158,7 +158,7 @@ Numbers are as the code is now, after today's removal.
 | 87 | A message from Krys waits while you type or Krys is busy, in "Only leave a message", or when you are away. | PC main.js:690 | 12 s after an answer | Always | Wishes |
 | 88 | Phone: a message is only a notification when the phone is locked, busy, in Do not disturb or on hold. | PH CompanionService.java:827-845 | 12 s after an answer | Always | Wishes |
 | 89 | Phone: a message from another device is not delivered when old. | PH CompanionService.java:821 | 24 hours | Always | Wishes |
-| 90 | Phone goals: the same rules the computer had. | PH Goals.java:10, 27, 35, 42, 66, 81, 86 | 6 steps a day; 2 h gap; 3 fails then it asks; no report before 7:00 | Always | Parity |
+| 90 | Phone goals: the same rules the computer had. | PH Goals.java:10, 27, 35, 42, 66, 81, 86 | 2 h gap (the 6 steps a day are gone since 2026-12-31); 3 fails then it asks; no report before 7:00 | Always | Parity |
 | 91 | Phone goals run only with enough battery. | PH CompanionService.java:768 | above 20%, or charging | Always | Parity |
 | 92 | Phone: the phone is kept awake for one task only for a set time. | PH CompanionService.java:1455 | 20 minutes | Always | Parity |
 | 93 | `queue_task` and `my_tasks` are not offered for requests from another agent or device. | PC tools.js:69; main.js:539 | — | Always | Wishes |
