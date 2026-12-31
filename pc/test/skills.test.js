@@ -115,8 +115,8 @@ test('the phone and the computer run a script inside the very same wrapper', () 
 
 test('working on its own, the background does the job itself: it runs commands and reads pages, and nothing there needs somebody present', async () => {
   const d = require('node:fs').mkdtempSync(require('node:os').tmpdir() + '/night-'), t = new Tools({ dive: null, quiet: true, own: true, commands: 'read', self: { mind: new Mind(), me: { id: 'pc1' }, changed() {} }, host: { status() {}, confirm: async () => { throw new Error('nobody is there'); }, room: { go: async u => 'page ' + u }, script: async () => '' } });
-  A.match((await t.run('run_command', { command: `echo 880 > ${d}/total.txt && cat ${d}/total.txt`, why: 'write the total' })).text, /880/); A.match((await t.run('own_browser', { action: 'open', url: 'https://example.com' })).text, /^page https/); A.ok(!t.specs.some(x => ['ask_user', 'teach_me', 'click'].includes(x.name)));
-  const asks = new Tools({ dive: null, quiet: true, commands: 'read', self: { mind: new Mind(), me: { id: 'pc1' }, changed() {} }, host: { status() {}, confirm: async () => false, script: async () => '' } }); A.match((await asks.run('run_command', { command: `touch ${d}/x` })).text, /Only looking/, 'where the user is asked, it still only looks');
+  A.match((await t.run('run_command', { command: `echo 880 > "${d}/total.txt"; cat "${d}/total.txt"`, why: 'write the total' })).text, /880/); A.match((await t.run('own_browser', { action: 'open', url: 'https://example.com' })).text, /^page https/); A.ok(!t.specs.some(x => ['ask_user', 'teach_me', 'click'].includes(x.name)));
+  const asks = new Tools({ dive: null, quiet: true, commands: 'read', self: { mind: new Mind(), me: { id: 'pc1' }, changed() {} }, host: { status() {}, confirm: async () => false, script: async () => '' } }); A.match((await asks.run('run_command', { command: `echo 1 > "${d}/x"` })).text, /Only looking/, 'where the user is asked, it still only looks');
 });
 
 test('a form is filled in one go, with one look at the end', async () => {
