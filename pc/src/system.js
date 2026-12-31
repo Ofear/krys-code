@@ -134,8 +134,10 @@ async function openApp(want) {
 /** Mac: puts the app the user was in before Krys in front again. The system lists the open apps from front to back. still(): asked at the last moment, false when Krys has the user's attention again. */
 async function giveBack(me, still) {
   const pid = async a => Number(/\d+/.exec((await run('lsappinfo', ['info', '-only', 'pid', a])).out.split('=').pop())?.[0]);
-  for (const a of (await run('lsappinfo', ['visibleProcessList'])).out.match(/ASN:0x[\da-f]+-0x[\da-f]+/gi) || []) {
-    const p = await pid(a); if (!p || p === me) continue;
+  const open = (await run('lsappinfo', ['visibleProcessList'])).out.match(/ASN:0x[\da-f]+-0x[\da-f]+/gi) || [];
+  if (await pid(open[0]) !== me) return; // another app is in front already
+  for (const a of open.slice(1)) {
+    const p = await pid(a); if (!p) continue;
     if (still()) await run('osascript', ['-l', 'JavaScript', '-e', `ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${p}).activateWithOptions(3)`]); return;
   }
 }

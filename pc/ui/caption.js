@@ -32,6 +32,7 @@ host.on((n, o) => {
   if (o.typing && was) { $('in').value = o.asking ? '' : draft; if (!o.asking) draft = ''; setTimeout(() => $('in').focus(), 60); }
 });
 $('in').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); host.send('ask', $('in').value); } });
+addEventListener('pointerdown', () => host.send('touched'), true);
 addEventListener('keydown', e => { if (e.key === 'Escape') host.send('stop'); });
 for (const [id, n, ...a] of [['yes', 'answer', true], ['no', 'answer', false], ['always', 'answer', 'always'], ['who', 'switchProvider'], ['watch', 'watch'], ['talk', 'tap'], ['mute', 'mute'], ['copy', 'copyAnswer'], ['type', 'type'], ['attach', 'attach'], ['new', 'newChat'], ['close', 'stop']]) $(id).onclick = () => host.send(n, ...a);
 
