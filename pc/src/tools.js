@@ -76,7 +76,12 @@ class Tools {
     if (quiet) this.specs = this.specs.filter(t => QUIET.has(t.name) || this.extra.some(x => x.name === t.name));
   }
 
+  /** One step, from the AI or from a skill's script. The host is told when it starts and how it ended. */
   async run(name, a) {
+    const x = this.extra.find(x => x.name === (name === 'use_tool' ? a?.name : name)), over = this.host.began?.(name, a || {}, x?.server.name); let out;
+    try { return out = await this.run_(name, a); } finally { over?.(out?.text); }
+  }
+  async run_(name, a) {
     try {
       a ||= {}; const action = this.broker && describe(name, { origin: this.origin, seen: this.sawScreen, task: this.task, reads: this.extra?.find(x => x.name === (name === 'use_tool' ? a.name : name))?.tool.annotations?.readOnlyHint === true, sends: name === 'run_command' ? /send data out/.test(cli.warning(String(a.command || ''))) : name === 'queue_task' && !!a.device }), round = action && (name === 'own_browser' && !/^(?:open|type)$/.test(a.action) ? Object.assign(action, { out: false, level: 0 }) : action) && this.broker.over(action, a); if (round) { this.broker.see(action, round); return { text: round }; }
       const kept = action && this.broker.leaves(action, a); if (kept) { this.broker.see(action, kept); return { text: kept }; }

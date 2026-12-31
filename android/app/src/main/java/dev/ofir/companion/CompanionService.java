@@ -13,11 +13,14 @@ import android.view.*;
 import android.view.inputmethod.*;
 import android.widget.*;
 import java.text.DateFormat;
+import org.json.JSONException;
+import org.json.JSONObject;
 import java.util.*;
 
 /** The floating figure: two overlay windows (figure and caption), speech in, the chosen AI, speech out. */
 public final class CompanionService extends Service implements RecognitionListener {
     static volatile boolean running;
+    private static volatile CompanionService here;
     private static final String STOP = "dev.ofir.companion.STOP", NEW = "dev.ofir.companion.NEW", SHOW = "dev.ofir.companion.SHOW";
     private static final int TYPE_OVERLAY = 2038; // TYPE_APPLICATION_OVERLAY, API 26
 
@@ -29,7 +32,10 @@ public final class CompanionService extends Service implements RecognitionListen
     private WindowManager.LayoutParams fp, cp;
     private LinearLayout card;
     private ScrollView scroll;
-    private TextView caption, who, lang;
+    private TextView caption, who, lang, progLine, progAll;
+    private View progScroll;
+    /** The request at work, or the last one still shown. */
+    private volatile Tasks.Job shownJob;
     private EditText input;
     private boolean cardShown, answerDone, needCard;
     private float dp;
@@ -47,7 +53,7 @@ public final class CompanionService extends Service implements RecognitionListen
     private long hiddenUntil;
     private int videoTicks;
     private Brain brain;
-    private final Runnable hideCard = new Runnable() { public void run() { if (!writing()) hideCard(); } };
+    private final Runnable hideCard = new Runnable() { public void run() { if (!writing() && !seeing()) hideCard(); } };
 
     static final String BOOT = "BOOT", MIC = "MIC", HALT = "HALT", NEXT = "NEXT";
     /** Started by the phone and not by a person: no microphone yet. */
@@ -62,7 +68,7 @@ public final class CompanionService extends Service implements RecognitionListen
 
     @Override public void onCreate() {
         super.onCreate();
-        running = true;
+        running = true; here = this;
         prefs = new Prefs(this);
         dp = getResources().getDisplayMetrics().density;
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
@@ -132,7 +138,7 @@ public final class CompanionService extends Service implements RecognitionListen
         hands.shutdownNow();
         ((AlarmManager) getSystemService(ALARM_SERVICE)).cancel(wake());
         reaching = false;
-        running = false;
+        running = false; here = null;
         turn++;
         stopWork();
         main.removeCallbacksAndMessages(null);
@@ -276,6 +282,13 @@ public final class CompanionService extends Service implements RecognitionListen
         answer.addView(scroll, new LinearLayout.LayoutParams(0, -2, 1));
         copyBtn = icon(answer, R.drawable.ic_copy, "Copy the answer", this::copyAnswer);
         card.addView(answer);
+        progLine = new TextView(this); progLine.setTextSize(14); progLine.setTextColor(0xFFEEF4FF); progLine.setSingleLine(true); progLine.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE); progLine.setGravity(Gravity.CENTER_VERTICAL); progLine.setMinHeight((int) (48 * dp)); progLine.setPadding(0, 0, (int) (10 * dp), 0); progLine.setVisibility(View.GONE);
+        progLine.setOnClickListener(v -> seeSteps(progScroll.getVisibility() != View.VISIBLE));
+        card.addView(progLine, new LinearLayout.LayoutParams(-1, -2));
+        progAll = new TextView(this); progAll.setTextSize(14); progAll.setTextColor(0xFFC6D0E4); progAll.setLineSpacing(0, 1.3f); progAll.setPadding(0, 0, (int) (10 * dp), (int) (8 * dp)); progAll.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+        final int maxSteps = (int) (200 * dp);
+        ScrollView ps = new ScrollView(this) { @Override protected void onMeasure(int w, int h) { super.onMeasure(w, MeasureSpec.makeMeasureSpec(Math.min(maxSteps, screen().y / 4), MeasureSpec.AT_MOST)); } };
+        ps.addView(progAll); ps.setVisibility(View.GONE); progScroll = ps; card.addView(ps, new LinearLayout.LayoutParams(-1, -2));
         next = new TextView(this); next.setTextSize(13.5f); next.setTextColor(0xFF9DABC6); next.setPadding(0, 0, (int) (10 * dp), (int) (6 * dp)); next.setVisibility(View.GONE);
         card.addView(next);
         input = new EditText(this);
@@ -457,6 +470,19 @@ public final class CompanionService extends Service implements RecognitionListen
         }
     };
 
+    /** The user has the steps open, so the card stays. */
+    private boolean seeing() { return cardShown && progScroll != null && progScroll.getVisibility() == View.VISIBLE; }
+    private void seeSteps(boolean on) { progScroll.setVisibility(on ? View.VISIBLE : View.GONE); showSteps.run(); if (on) main.removeCallbacks(hideCard); else if (working == null) main.postDelayed(hideCard, 20000); }
+    /** The line with the step it is at, and the steps below it; once a second while it works. */
+    private final Runnable showSteps = new Runnable() { public void run() {
+        main.removeCallbacks(this); if (progLine == null) return;
+        Tasks.Job j = shownJob; Progress p = j == null ? null : j.progress; long now = System.currentTimeMillis(); String line = p == null ? "" : p.line(now); boolean open = progScroll.getVisibility() == View.VISIBLE;
+        progLine.setVisibility(line.isEmpty() ? View.GONE : View.VISIBLE); if (line.isEmpty()) { progScroll.setVisibility(View.GONE); return; }
+        progLine.setText((open ? "▾  " : "▸  ") + line); progLine.setContentDescription(line + (open ? ". Tap to close the steps." : ". Tap to see all steps."));
+        if (open) { JSONObject n = Brain.get(CompanionService.this).tasks().next(false); progAll.setText(p.all(now, n == null ? "" : n.optString("q"))); }
+        if (!p.ended() && cardShown) main.postDelayed(this, 1000);
+    } };
+
     private void show(final String said, final boolean typing) {
         final String text = Lang.in(said, tongue());
         newest = text;
@@ -481,6 +507,7 @@ public final class CompanionService extends Service implements RecognitionListen
         ((TextView) always.getChildAt(0)).setText("Always allow " + offer);
         input.setVisibility(typing ? View.VISIBLE : View.GONE);
         copyBtn.setVisibility(typing || asking || text.isEmpty() || state == Figure.LISTENING && talk == null ? View.GONE : View.VISIBLE);
+        main.removeCallbacks(showSteps); main.post(showSteps);
         next.setVisibility(typing && working != null && !asking ? View.VISIBLE : View.GONE); next.setText("Still working. What you write now goes next in the queue. Tap the crystal to stop.");
         int flags = typing ? WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL : WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
         boolean changed = cp.flags != flags;
@@ -508,6 +535,7 @@ public final class CompanionService extends Service implements RecognitionListen
 
     private void hideCard() {
         main.removeCallbacks(hideCard);
+        if (progScroll != null) progScroll.setVisibility(View.GONE); if (working == null) shownJob = null;
         if (cardShown) dropCard();
     }
 
@@ -603,6 +631,10 @@ public final class CompanionService extends Service implements RecognitionListen
         return new PhoneTools.Host() {
             public Skills.Box skillBox() { return new SkillBox(CompanionService.this); }
             public void stepped(String tool, String what) { if (job != null) job.step(tool, what); }
+            public java.util.function.Consumer<String> began(String tool, JSONObject args, String service) {
+                final Progress p = job == null ? null : job.progress; if (p == null) return out -> { };
+                final Progress.Step s = p.begin(Progress.label(tool, args, service), System.currentTimeMillis()); return out -> p.over(s, mine != turn ? null : out, System.currentTimeMillis());
+            }
             public String queue(String task, String device, String words) { return CompanionService.this.queue(task, device, words); }
             public String tasks(String action, String id) { return taskTool(action, id); }
             public void locked() { if (mine == turn) lockedOut = true; }
@@ -835,7 +867,7 @@ public final class CompanionService extends Service implements RecognitionListen
         boolean busy = talk != null || working != null || state != Figure.IDLE && state != Figure.ERROR || asking || reading || writing() || ScreenService.lesson != null;
         boolean still = ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).getCurrentInterruptionFilter() > NotificationManager.INTERRUPTION_FILTER_ALL || System.currentTimeMillis() < prefs.sp.getLong("holdUntil", 0);
         if (!lit || busy || still) { message(n, false); return; }
-        needCard = true;
+        needCard = true; shownJob = null;
         show(title + "\n" + text, false);
         needCard = false;
         main.postDelayed(hideCard, 120000);
@@ -1425,6 +1457,7 @@ public final class CompanionService extends Service implements RecognitionListen
         if (key == null && live != null) { liveResult(live, "I can't read the saved API key.", false); return; }
         if (key == null) { fail("I can't read the saved API key. Add it again in the Krys app."); return; }
         final Tasks.Job job = far == null ? brain.tasks().begin(q, item) : brain.tasks().begin(q, item, far.said(), far.from());
+        job.progress = new Progress(() -> main.post(showSteps), System.currentTimeMillis()); shownJob = job;
         working = job; unanswered = ""; lockedOut = false; okay = alone ? item.optString("okay") : "";
         if (far == null && trusted()) prefs.sp.edit().putLong("trusted", System.currentTimeMillis() + HANDED).apply(); // it lasts as long as the work does
         input.setVisibility(View.GONE);
@@ -1512,10 +1545,17 @@ public final class CompanionService extends Service implements RecognitionListen
             } finally { if (w.isHeld()) w.release(); }
         } }).start();
     }
+    /** A task of the list, with every step up to now while it is being done here. */
+    static JSONObject live(JSONObject t) {
+        CompanionService s = here; Tasks.Job j = s == null ? null : s.working;
+        if (j == null || j.progress == null || !j.id().equals(t.optString("id"))) return t;
+        try { return new JSONObject(t.toString()).put("log", j.progress.log()); } catch (JSONException e) { return t; }
+    }
     /** However a request ends, the list of tasks and the history know. */
     private void over(Tasks.Job job, String state, String answer, String why, String needs, boolean own, String q, List<String> did) {
         final String lang = settingsFor; if (lang != null) { settingsFor = null; main.post(() -> toSettings(lang)); }
         if (working == job) working = null;
+        if (job.progress != null) job.progress.end(state, System.currentTimeMillis());
         job.end(state, answer, why, needs, did);
         if (own && (state.equals("failed") || state.equals("stopped"))) brain.unanswered(q, state, new ArrayList<>(did));
     }

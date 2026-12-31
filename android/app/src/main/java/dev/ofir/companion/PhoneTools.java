@@ -49,6 +49,8 @@ final class PhoneTools implements ChatClient.Tools {
         void offer(Permits.Scope s, String text);
         /** Something was done: for the list of tasks. */
         void stepped(String tool, String what);
+        /** A step starts; what comes back is told of its outcome, null when it was cut off. */
+        java.util.function.Consumer<String> began(String tool, JSONObject args, String service);
         /** The queue. Returns what to say about it, or null where there is none. */
         String queue(String task, String device, String words); String tasks(String action, String id);
         /** It needs the screen, and the phone is locked. */
@@ -234,7 +236,18 @@ final class PhoneTools implements ChatClient.Tools {
         return name.equals("use_tool") ? say("There is no tool with that name. Use find_tools.") : null;
     }
 
+    /** One step, from the AI or from a skill's script. The host is told when it starts and how it ended. */
     public ChatClient.Result run(String name, JSONObject a) {
+        String service = ""; for (Links.Tool t : links().tools()) if (t.name.equals(name.equals("use_tool") ? a.optString("name") : name)) service = t.server.name;
+        java.util.function.Consumer<String> over = host.began(name, named(name, a), service); ChatClient.Result r = null;
+        try { return r = step(name, a); } finally { over.accept(r == null ? null : r.text); }
+    }
+    /** A tap says only a number; the words on that control are what the user knows it by. */
+    private static JSONObject named(String name, JSONObject a) {
+        ScreenService s = ScreenService.live; AccessibilityNodeInfo n = name.equals("tap") && s != null ? s.item(a.optInt("id")) : null;
+        return n == null ? a : Tasks.o("what", ScreenService.label(n));
+    }
+    private ChatClient.Result step(String name, JSONObject a) {
         try {
             how = "";
             boolean reads = false; for (Links.Tool t : links().tools()) if (t.name.equals(name) || name.equals("use_tool") && t.name.equals(a.optString("name"))) reads = t.reads;

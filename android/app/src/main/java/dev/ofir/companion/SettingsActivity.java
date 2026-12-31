@@ -359,7 +359,7 @@ public final class SettingsActivity extends Activity {
         long q = prefs.sp.getLong("seenQuiet", 0);
         return !prefs.on("seen", false) ? "Off" : q > System.currentTimeMillis() ? "Paused until " + android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date(q)) : brain.screens == null ? "The phone’s key store can’t be opened, so nothing can be kept safely" : ScreenService.live == null ? "Not saving anything. Krys needs screen access for this" : "";
     }
-    private JSONArray tasks() { JSONArray o = new JSONArray(); List<JSONObject> l = brain.tasks().list(); for (JSONObject t : l) o.put(t); return o; }
+    private JSONArray tasks() { JSONArray o = new JSONArray(); List<JSONObject> l = brain.tasks().list(); for (JSONObject t : l) o.put(CompanionService.live(t)); return o; }
     private JSONObject state() throws JSONException {
         JSONArray ps = new JSONArray();
         for (Provider p : Provider.ALL) ps.put(new JSONObject().put("id", p.id).put("name", p.name).put("search", p.search).put("custom", p.custom()).put("keyHint", p.keyHint)

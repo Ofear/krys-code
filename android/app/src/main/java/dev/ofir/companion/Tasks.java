@@ -51,9 +51,12 @@ public final class Tasks {
         private final String q, said, from, key = Long.toHexString(new java.security.SecureRandom().nextLong());
         private final long t = h.now();
         private String id; private long told; private boolean over;
+        /** Its steps so far; set once by whoever does the work. */
+        volatile Progress progress;
+        private JSONArray log() { Progress p = progress; return p == null ? new JSONArray() : p.log(); }
         private Job(String q, JSONObject item, String said, String from) {
             this.q = cut(q); this.said = cut(said); this.from = from; id = item == null ? "" : item.optString("id"); note(false);
-            if (!id.isEmpty()) { h.mind().change(id, "state", "working", "started", t, "step", ""); h.changed(); }
+            if (!id.isEmpty()) { h.mind().change(id, "state", "working", "started", t, "step", "", "log", new JSONArray()); h.changed(); }
         }
         private void note(boolean gone) { synchronized (Tasks.this) { try { JSONObject d = doing(); if (gone) d.remove(key); else d.put(key, o("q", q, "t", t, "id", id, "said", said, "from", from)); h.doing().set(d.toString()); } catch (JSONException e) { throw new IllegalStateException(e); } } }
         private void make() { if (!id.isEmpty()) return; id = h.mind().keep("task", o("q", q, "said", said, "from", from, "state", "working", "started", t, "dev", h.me(), "name", h.name(), "by", h.me())).optString("id"); note(false); tidy(); }
@@ -61,7 +64,7 @@ public final class Tasks {
         public synchronized void step(String tool, String what) {
             if (over || LOOKS.contains(tool)) return;
             boolean fresh = id.isEmpty(); make();
-            if (fresh || h.now() - told > STEP) { told = h.now(); h.mind().change(id, "step", cut(what)); h.changed(); }
+            if (fresh || h.now() - told > STEP) { told = h.now(); h.mind().change(id, "step", cut(what), "log", log()); h.changed(); }
         }
         /** state: done, failed, stopped, waiting, queued when it has to wait for the screen, or joined when a later request took it over. */
         public void end(String state, String a, String why, String ask) { end(state, a, why, ask, new ArrayList<>()); }
@@ -72,7 +75,7 @@ public final class Tasks {
             note(true);
             if (state.equals("joined")) { if (!id.isEmpty()) { h.mind().drop(id); h.changed(); } return; }
             if (id.isEmpty()) return;
-            h.mind().change(id, "state", state, "ended", h.now(), "step", "", "a", cut(a), "why", cut(why), "ask", cut(ask), "core", cut(ask), "did", state.equals("done") ? new JSONArray() : Mind.did(did), "okay", "", "okBy", ""); tidy(); h.changed();
+            h.mind().change(id, "state", state, "ended", h.now(), "step", "", "log", log(), "a", cut(a), "why", cut(why), "ask", cut(ask), "core", cut(ask), "did", state.equals("done") ? new JSONArray() : Mind.did(did), "okay", "", "okBy", ""); tidy(); h.changed();
         }
     }
     public Job begin(String q, JSONObject item) { return new Job(q, item, q, ""); }

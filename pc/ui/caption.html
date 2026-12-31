@@ -20,12 +20,19 @@ textarea::placeholder{color:var(--fog)}
 footer{display:flex;align-items:center;margin-top:6px;color:var(--fog)}
 #who{font-size:13.5px;padding:8px 10px 8px 0;flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default}
 #who.more{cursor:pointer}#who.more:hover,footer .b:hover{color:var(--frost)}
+#prog{display:flex;align-items:center;gap:8px;width:calc(100% - 12px);margin:8px 0 2px;padding:7px 10px;border-radius:10px;background:var(--lift);font-size:13.5px;text-align:left}#prog[hidden],#steps[hidden]{display:none}
+#prog .i{width:13px;height:13px;flex:none;color:var(--fog);transition:transform .15s}#prog[aria-expanded=true] .i{transform:rotate(90deg)}#now{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#clock{color:var(--fog);font-variant-numeric:tabular-nums}
+#steps{list-style:none;margin:6px 12px 4px 0;padding:0;max-height:210px;overflow:auto;font-size:13.5px;line-height:1.4;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#steps li{display:flex;align-items:baseline;gap:9px;padding:4px 0}#steps li>span{flex:1;overflow-wrap:anywhere}#steps small{color:var(--fog);font-variant-numeric:tabular-nums}#steps i{flex:none;width:14px;text-align:center;font-style:normal;color:var(--ice)}#steps .failed i{color:var(--rose)}#steps .stopped i,#steps .next,#steps .next i{color:var(--fog)}
+#steps .now i,#steps .think i{animation:beat 1.2s ease-in-out infinite}@keyframes beat{50%{opacity:.25}}
 #next{font-size:13.5px;color:var(--fog);margin:2px 12px 4px 0}#copy.ok{color:var(--ice)}#copy .tick,#copy.ok .two{display:none}#copy.ok .tick{display:inline}
 .b{padding:9px;border-radius:12px}.b:hover{background:var(--lift)}
 #mute .off,#mute.on .sound{display:none}#mute.on .off{display:inline}#mute.on{color:var(--rose)}
 </style>
 <main id="m"><div id="text" dir="auto" aria-live="polite"></div>
 <textarea id="in" dir="auto" placeholder="Ask anything" aria-label="Your question" hidden></textarea>
+<button id="prog" aria-expanded="false" aria-controls="steps" hidden><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg><span id="now" dir="auto"></span><span id="clock"></span></button>
+<ol id="steps" aria-label="What Krys did so far" hidden></ol>
 <div id="next" dir="auto" hidden></div>
 <button id="watch" hidden></button><button id="proof" hidden>See the proof</button>
 <div id="watched" hidden></div>

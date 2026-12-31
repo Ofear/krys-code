@@ -7,7 +7,9 @@ let draft = '', bottom = true, ticked = 0, note = 0;
 function said(t) { clearTimeout(note); $('next').hidden = false; $('next').textContent = t; fit(); note = setTimeout(() => { note = 0; $('next').hidden = true; fit(); }, 5000); }
 $('text').addEventListener('scroll', () => { const t = $('text'); bottom = t.scrollTop + t.clientHeight > t.scrollHeight - 30; });
 host.on((n, o) => {
-  if (n === 'hidden') { $('in').hidden = true; $('in').value = ''; return; }
+  if (n === 'progress') { P = o; progress(); return; }
+  if (n === 'steps') { open(o); return; }
+  if (n === 'hidden') { open(false); $('in').hidden = true; $('in').value = ''; return; }
   if (n === 'files') { list(o); return; }
   if (n === 'muted') { muted(o); return; }
   if (n === 'copied') { $('copy').classList.add('ok'); clearTimeout(ticked); ticked = setTimeout(() => $('copy').classList.remove('ok'), 1500); return; }
@@ -51,4 +53,18 @@ window.toJpeg = async b64 => {
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(p, 0, 0, c.width, c.height); const a = new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: .85 })).arrayBuffer());
   let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode(...a.subarray(i, i + 32768)); return btoa(s);
 };
+// how far a request is: one line with the step it is at and the time, and all steps when pressed
+let P = null, ticking = 0; const MARK = { now: '●', done: '✓', failed: '✕', stopped: '–' }, HOW = { done: 'Done', failed: 'Did not work', stopped: 'Stopped', waiting: 'Needs your yes' };
+const long = ms => ms < 60000 ? `${Math.floor(ms / 1000)} s` : `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')} min`;
+function open(on) { $('steps').hidden = !on; $('prog').ariaExpanded = String(!!on); if (on) $('steps').scrollTop = 1e6; }
+function progress() {
+  clearInterval(ticking); const l = P?.steps || [], n = l.length; $('prog').hidden = !P || P.ended && !n; if ($('prog').hidden) { open(false); return; }
+  const at = l.findLast(s => s.s === 'now'), item = (kind, mark, text, time) => { const li = document.createElement('li'), i = document.createElement('i'), t = document.createElement('span'), m = document.createElement('small'); li.className = kind; i.textContent = mark; t.textContent = text; t.dir = 'auto'; m.textContent = time; li.append(i, t, m); return li; };
+  $('now').textContent = P.ended ? `${HOW[P.how] || 'Done'}, ${n} step${n === 1 ? '' : 's'}` : at ? `Step ${l.indexOf(at) + 1}: ${at.x}` : n ? `${n} step${n === 1 ? '' : 's'} done, thinking` : 'Thinking';
+  const down = $('steps').scrollTop + $('steps').clientHeight > $('steps').scrollHeight - 20;
+  $('steps').replaceChildren(...l.map(s => item(s.s, MARK[s.s], s.x, s.s === 'now' ? '' : long(s.ms))), ...(!P.ended && !at ? [item('think', '●', 'Thinking', '')] : []), ...(P.next ? [item('next', '→', 'Next in the queue: ' + P.next, '')] : []));
+  if (down) $('steps').scrollTop = 1e6;
+  const tick = () => { $('clock').textContent = long((P.ended || Date.now()) - P.started); const m = [...$('steps').querySelectorAll('.now small')].at(-1); if (m && at) m.textContent = long(Date.now() - at.t); }; tick(); if (!P.ended) ticking = setInterval(tick, 1000);
+}
+$('prog').onclick = () => { const on = $('steps').hidden; open(on); host.send('steps', on); };
 let proof = ''; $('proof').onclick = () => host.send('proof', proof);

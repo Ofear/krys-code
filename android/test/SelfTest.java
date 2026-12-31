@@ -77,7 +77,17 @@ public class SelfTest { static int bad; static void ok(boolean b, String n) { Sy
     g.change(id, "state", "active", "next", 1L, "answered", "Yes"); say.add("{\"did\":\"Done\",\"finished\":true,\"result\":\"The flat on Herzl street\"}"); say.add("{\"reached\":false,\"missing\":\"no price\"}"); gs.tick(true); ok(asked.get(asked.size() - 2).contains("answered your question") && g.item(id).optString("state").equals("active") && g.item(id).optString("notes").contains("no price"), "goals: a claim is checked"); g.change(id, "next", 1L); say.add("{\"did\":\"Done\",\"finished\":true,\"result\":\"The flat on Herzl street, 5,900\"}"); say.add("{\"reached\":true}"); gs.tick(true); ok(g.item(id).optString("state").equals("finished") && told.get(told.size() - 1)[0].startsWith("Reached: "), "goals: and then it is reached");
     String pc = Life.goal(g, "On the computer", "", 0, "pc").optString("id"); g.change(pc, "next", at[0] - 60000); int n = asked.size(); gs.tick(true); ok(asked.size() == n, "goals: another device's goal is left to it"); g.change(pc, "next", at[0] - 3 * 3600000L); say.add("{\"did\":\"Took over\"}"); gs.tick(true); ok(asked.size() == n + 1, "goals: until that one is off"); }
  }
+ static void progress() throws Exception {
+  int[] seen = {0}; Progress p = new Progress(() -> seen[0]++, 1000);
+  ok(p.line(6000).equals("Thinking  ·  5 s"), "progress: before the first step it is thinking"); Progress.Step a = p.begin("Look", 2000); ok(p.line(4000).equals("Step 1: Look  ·  3 s"), "progress: the line says the step and the time");
+  p.over(a, "There is a list.", 5000); ok(p.line(5000).startsWith("1 step done, thinking"), "progress: and what is done"); Progress.Step b = p.begin("Tap", 6000), c = p.begin("Wait", 7000); p.over(b, "That didn't work: gone", 8000);
+  ok(p.all(9000, "Water the plants").equals("✓  Look  ·  3 s\n✕  Tap  ·  2 s\n●  Wait  ·  2 s\n→  Next in the queue: Water the plants"), "progress: all steps, a line each"); p.end("stopped", 70000); p.over(c, "late", 80000); p.end("done", 90000);
+  ok(p.line(99000).equals("Stopped, 3 steps  ·  1:09 min") && p.log().getJSONObject(2).getString("s").equals("stopped") && seen[0] == 6, "progress: the first end counts, and what was open was stopped");
+  Progress q = new Progress(() -> { }, 0); q.end("done", 5); ok(q.line(9).isEmpty(), "progress: a plain answer has nothing to show");
+  ok(Progress.label("tap", new JSONObject().put("what", "Send"), "").equals("Click “Send”") && Progress.label("use_tool", new JSONObject().put("name", "list_events"), "Calendar").equals("Use Calendar: list events") && Progress.label("phone_status", new JSONObject(), "").equals("Phone status"), "progress: a step is said in plain words");
+ }
  public static void main(String[] z) throws Exception {
+  progress();
   Mind m = new Mind(null), n = new Mind(null); Keeper.Host h = new Keeper.Host() { public long now() { return now; } public String quiet(String q) { asked.add(q); return reply; } public void tell(String t, String x, String c, boolean g) { told.add(t + " | " + x); } public void changed() {} public boolean ready() { return true; } public int nightHour() { return 3; } public boolean away() { return away; } };
   Keeper k = new Keeper(m, "A", h);
   String r = Life.run("note_promise", new JSONObject().put("what", "send the numbers").put("to", "Dana").put("due", new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm").format(new Date(now + 4 * 3600000))), m, "A", "phone", null); ok(r.startsWith("Kept ["), r);

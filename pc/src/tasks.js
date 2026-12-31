@@ -20,21 +20,21 @@ class Tasks {
   /** The next one this device should do. */
   next() { return this.list().find(t => t.state === 'queued' && t.dev === this.me().id); }
 
-  /** A request starts. Returns what follows it to its end. item: the waiting task it is, if it was one. */
-  begin(q, item, { said = q, from = '' } = {}) {
+  /** A request starts. Returns what follows it to its end. item: the waiting task it is, if it was one. log(): its steps so far. */
+  begin(q, item, { said = q, from = '', log = () => [] } = {}) {
     const t = this.now(), key = t + ':' + Math.random().toString(36).slice(2, 8), note = o => this.doing.set({ ...this.doing.get(), [key]: o }), mind = this.mind(), name = this.me().name, dev = this.me().id;
     let id = item?.id || '', told = 0, over = false; note({ q: cut(q), t, id, said: cut(said), from });
-    if (id) { mind.change(id, { state: 'working', started: t, step: '' }); this.changed(); }
+    if (id) { mind.change(id, { state: 'working', started: t, step: '', log: [] }); this.changed(); }
     const make = () => { if (!id) { id = mind.keep('task', { q: cut(q), said: cut(said), state: 'working', started: t, dev, name, by: dev, ...(from ? { from } : {}) }).id; note({ q: cut(q), t, id, said: cut(said), from }); this.tidy(); } return id; };
     return {
       get id() { return id; },
-      step: (tool, what) => { if (over || LOOKS.has(tool)) return; const fresh = !id; make(); if (what && (fresh || this.now() - told > STEP)) { told = this.now(); mind.change(id, { step: cut(what) }); this.changed(); } else if (fresh) this.changed(); },
+      step: (tool, what) => { if (over || LOOKS.has(tool)) return; const fresh = !id; make(); if (what && (fresh || this.now() - told > STEP)) { told = this.now(); mind.change(id, { step: cut(what), log: log() }); this.changed(); } else if (fresh) this.changed(); },
       /** state: done, failed, stopped, waiting, or joined when a later request took it over. */
       end: (state, { a = '', why = '', ask = '', core = ask, did = [] } = {}) => {
         if (over) return; over = true; if (state === 'joined') { if (id) mind.drop(id); } else if (state === 'failed' || state === 'waiting') make();
         const d = { ...this.doing.get() }; delete d[key]; this.doing.set(d);
         if (!id || state === 'joined') return void (id && this.changed());
-        mind.change(id, { state, ended: this.now(), step: '', a: cut(a), why: cut(why), ask: cut(ask), core: cut(core), did: state === 'done' ? [] : did.map(x => cut(x)), okay: '', okBy: '' }); this.tidy(); this.changed();
+        mind.change(id, { state, ended: this.now(), step: '', log: log(), a: cut(a), why: cut(why), ask: cut(ask), core: cut(core), did: state === 'done' ? [] : did.map(x => cut(x)), okay: '', okBy: '' }); this.tidy(); this.changed();
       },
     };
   }
