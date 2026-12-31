@@ -45,6 +45,7 @@ public final class Progress {
             case "queue_task": return "Put in the queue: " + words(a.optString("task"));
             case "show_user": return "Show you " + words(a.optString("title").isEmpty() ? a.optString("source") : a.optString("title"));
             case "remember": return "Remember: " + words(a.optString("fact"));
+            case "forget": return "Forget something I remember";
             case "find_tools": return "Look for a tool: " + words(a.optString("query"));
             default: String plain = words(name.equals("use_tool") ? a.optString("name") : name).replace('_', ' ');
                 return !service.isEmpty() ? "Use " + service + ": " + plain : plain.isEmpty() ? "Work" : Character.toUpperCase(plain.charAt(0)) + plain.substring(1);

@@ -36,6 +36,7 @@ function label(name, a = {}, service = '') {
     case 'queue_task': return `Put in the queue: ${words(a.task)}`;
     case 'show_user': return `Show you ${words(a.title || a.source)}`;
     case 'remember': return `Remember: ${words(a.fact)}`;
+    case 'forget': return 'Forget something I remember';
     case 'find_tools': return `Look for a tool: ${words(a.query)}`;
   }
   const plain = words(name === 'use_tool' ? a.name : name).replace(/_/g, ' '); return service ? `Use ${service}: ${plain}` : plain ? plain[0].toUpperCase() + plain.slice(1) : 'Work';
