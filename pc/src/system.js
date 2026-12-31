@@ -131,14 +131,12 @@ async function openApp(want) {
   p.unref();
   return ok ? { text: `Opened ${a.name}.`, opened: true } : { text: 'This system has no way to start apps by name (gtk-launch is missing). Use the screen instead.' };
 }
-/** Mac: puts the app the user was in before Krys in front again. The system lists the open apps from front to back. still(): asked at the last moment, false when Krys has the user's attention again. */
-async function giveBack(me, still) {
-  const pid = async a => Number(/\d+/.exec((await run('lsappinfo', ['info', '-only', 'pid', a])).out.split('=').pop())?.[0]);
-  const open = (await run('lsappinfo', ['visibleProcessList'])).out.match(/ASN:0x[\da-f]+-0x[\da-f]+/gi) || [];
-  if (await pid(open[0]) !== me) return; // another app is in front already
-  for (const a of open.slice(1)) {
-    const p = await pid(a); if (!p) continue;
-    if (still()) await run('osascript', ['-l', 'JavaScript', '-e', `ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${p}).activateWithOptions(3)`]); return;
-  }
+const pidOf = async asn => Number(/\d+/.exec((await run('lsappinfo', ['info', '-only', 'pid', asn])).out.split('=').pop())?.[0]) || 0, ASN = /ASN:0x[\da-f]+-0x[\da-f]+/gi;
+/** Mac: the number of the app right behind Krys. The system lists the open apps from front to back. */
+async function behind(me) { const l = (await run('lsappinfo', ['visibleProcessList'])).out.match(ASN) || []; return (await Promise.all(l.slice(0, 4).map(pidOf))).find(p => p && p !== me) || 0; }
+/** Mac: puts that app in front again, if Krys is still in front. free(): asked at the last moment, false when the user is busy with Krys again. */
+async function giveBack(me, app, free) {
+  const [now] = (await run('lsappinfo', ['front'])).out.match(ASN) || [], p = await app; if (!now || !p || await pidOf(now) !== me || !free()) return;
+  await run('osascript', ['-l', 'JavaScript', '-e', `ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${p}).activateWithOptions(3)`]);
 }
-module.exports = { giveBack, media, volume, brightness, openApp, match, apps, level, light, field, pasteKey, PASTE, across };
+module.exports = { behind, giveBack, media, volume, brightness, openApp, match, apps, level, light, field, pasteKey, PASTE, across };

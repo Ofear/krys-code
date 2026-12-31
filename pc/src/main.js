@@ -148,8 +148,9 @@ function letGo() {
 /** The box stays, without the keyboard. Asked again of a window that already can't take it, Windows would move the keyboard anyway. */
 function noKeys() { if (linux) return letGo(); if (mac) { caption.setFocusable(false); return macBack(); } if (!caption.isFocusable()) return; stepBack(caption); }
 /** On a Mac a click in the box makes Krys the app in front. Once nothing is written there, the app from before comes to the front again. */
-let touched = false; // the box or the crystal was clicked or written in since the keyboard was last given back; app.isActive() can't tell
-function macBack() { const free = () => !typing && !settings?.isFocused() && !view_?.isFocused(); if (!touched || !free()) return; touched = false; require('./system').giveBack(process.pid, free).catch(() => {}); }
+let before = null; // the app behind Krys, looked up when its box or crystal is clicked; app.isActive() can't tell who is in front
+const touch = () => { if (mac) before ||= require('./system').behind(process.pid); };
+function macBack() { const free = () => !typing && !settings?.isFocused() && !view_?.isFocused(); if (!before || !free()) return; const app_ = before; before = null; require('./system').giveBack(process.pid, app_, free).catch(() => {}); }
 function stepBack(w) { w.setAlwaysOnTop(false); if (w === caption) w.setFocusable(false); else w.blur(); w.setAlwaysOnTop(true, 'screen-saver'); }
 function hideCaption(ms) {
   clearTimeout(hideTimer);
@@ -617,7 +618,7 @@ function timerDone(label) {
 const on = {
   mute: () => { calls.set('speak', !store.get('speak')); push(); },
   viewClose: () => view_?.close(), proof: id => proof_(id), watch,
-  touched: () => { touched = true; },
+  touched: touch,
   steps: open => { seeing = !!open; if (open) clearTimeout(hideTimer); else if (!running && !typing) hideCaption(20000); }, tap, tapCrystal, type: () => type(), stop: () => { stopAll(); hideCaption(); }, newChat, openSettings, ask: q => { q = String(q || '').trim() || (files.some(f => f.fresh) ? 'What is in this?' : ''); if (!q) return; const next = running && !asking && !talk; if (next) typing = false; noKeys(); if (!next) return void ask(q);
     if (yesNo(q) === false) return stopAll(); const n = tasks.before(tasks.add(q)); show(level.shown, { typing: false }); emit(caption, 'said', inLang(n > 1 ? `Added to the queue, after ${n - 1} other${n === 2 ? '' : 's'}.` : 'Added to the queue. It comes next.', langOf(q))); },
   copyAnswer: () => { clipboard.writeText(level.shown); emit(caption, 'copied'); },
@@ -984,7 +985,7 @@ app.whenReady().then(() => {
   if (process.platform === 'win32' && divePath()) setTimeout(() => execFile(divePath(), ['--version'], { windowsHide: true }, () => {}), 4000); // Windows inspects a new program at its first start; better now than during a request
   session.defaultSession.setPermissionRequestHandler((wc, perm, done) => done(perm === 'media' && wc === crystal?.webContents)); if (mac && !test) require('electron').systemPreferences.askForMediaAccess('microphone').catch(() => {});
   session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media' && wc === crystal?.webContents);
-  crystal = overlay('crystal.html', store.get('size'), store.get('size')); caption = overlay('caption.html', 380, 120, linux); caption.on('focus', () => { touched = true; });
+  crystal = overlay('crystal.html', store.get('size'), store.get('size')); caption = overlay('caption.html', 380, 120, linux); caption.on('focus', touch);
   const d = screen.getPrimaryDisplay().workArea;
   place(store.d.x ?? d.x + d.width - store.get('size') - 40, store.d.y ?? d.y + d.height * .3);
   crystal.once('ready-to-show', () => crystal.showInactive());
