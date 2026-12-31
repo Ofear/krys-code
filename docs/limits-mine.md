@@ -41,14 +41,14 @@ You said: remove all 42 rows. This is the result, row by row. The numbers are th
 | 79 | Script input, output and error text are cut. | Removed. |
 | 80 | The script box has no internet, no files, no windows, no downloads. A script reaches the outside only through Krys' tools. | Removed. A script can use `fetch`. A browser rule (CORS) still lets it read only addresses that allow any page. |
 | 81 | A script stops when you stop the work. | Kept. This is your Stop button. Without it, Stop does not stop a script. |
-| 82 | Skill tools are not in background work, and not for requests from another agent. | Removed for background work. Requests from other AI agents still get none of these tools. That is a rule from before 4.10.1. |
+| 82 | Skill tools are not in background work, and not for requests from another agent. | Removed everywhere (2026-12-31): a request from another of the user's AI agents gets these tools too. |
 | 84 | The queue does one task at a time, only when Krys is idle and an AI key is set. PC: not while the screen is locked. | Partly. The “not while the screen is locked” part is gone on the computer. One task at a time stays: Krys has one conversation. |
 | 85 | Phone: a queued task that needs the screen on a locked phone goes back to the queue, or ends "stopped". | Kept. A locked phone gives no screen to work on. |
 | 86 | Text typed while Krys works goes into the queue. It does not start at once. | Kept. This is the queue you asked for. Without it, new text replaces the running work. |
 | 87 | A message from Krys waits while you type or Krys is busy, in "Only leave a message", or when you are away. | Partly. A message still waits its turn for 12 seconds. I removed this wait first, and three messages then replaced each other within seconds, so I put it back. |
 | 88 | Phone: a message is only a notification when the phone is locked, busy, in Do not disturb or on hold. | Partly, the same as row 87 on the phone. Do not disturb and “Only leave a message” are your own settings. |
 | 89 | Phone: a message from another device is not delivered when old. | Removed. |
-| 93 | `queue_task` and `my_tasks` are not offered for requests from another agent or device. | Removed on the computer for requests from your other devices. On the phone, and for other AI agents, an older rule from before 4.10.1 still holds. |
+| 93 | `queue_task` and `my_tasks` are not offered for requests from another agent or device. | Removed on the computer for requests from your other devices. Removed for other AI agents too (2026-12-31). On the phone, a request from another device still does not get them. |
 | 94 | The "add a task" box in settings has a length limit. | Removed. |
 
 ## What this changes for you
