@@ -487,7 +487,7 @@ public final class CompanionService extends Service implements RecognitionListen
         final String text = Lang.in(said, tongue());
         newest = text;
         if (!typing && !asking && writing()) { caption.setText(text); scroll.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE); if (working == null) next.setVisibility(View.GONE); return; } // what the user is writing stays, whatever happens meanwhile
-        if (!typing && !needCard && !pictured && !asking && !prefs.captions()) { hideCard(); return; }
+        if (!typing && !needCard && !pictured && !asking && !seeing() && !prefs.captions()) { hideCard(); return; }
         if (asking && writing() && !typing) draft = input.getText().toString(); // a question came in between; what was written comes back with the box
         main.removeCallbacks(hideCard);
         Provider p = prefs.provider();
@@ -1228,7 +1228,7 @@ public final class CompanionService extends Service implements RecognitionListen
     private void type() {
         if (asking && talk == null) { input.setText(""); show(caption.getText().toString(), true); input.requestFocus(); return; }
         if (working != null && talk == null && state == Figure.THINKING) { restore(); show(newest, true); input.requestFocus(); keyboard(); return; } // the work goes on meanwhile
-        stopAll();
+        stopAll(); shownJob = null;
         heard = "";
         restore();
         show("", true);
@@ -1249,6 +1249,7 @@ public final class CompanionService extends Service implements RecognitionListen
     }
 
     private void listen() {
+        shownJob = null;
         input.setVisibility(View.GONE);
         turn++;
         stopWork();
@@ -1273,6 +1274,7 @@ public final class CompanionService extends Service implements RecognitionListen
 
     /** Records the question and has OpenAI write it down in whatever language it was spoken. */
     private void listenAnyLanguage() {
+        shownJob = null;
         final int mine = turn;
         brain.pull();
         set(Figure.LISTENING);

@@ -23,18 +23,19 @@ class Tasks {
   /** A request starts. Returns what follows it to its end. item: the waiting task it is, if it was one. log(): its steps so far. */
   begin(q, item, { said = q, from = '', log = () => [] } = {}) {
     const t = this.now(), key = t + ':' + Math.random().toString(36).slice(2, 8), note = o => this.doing.set({ ...this.doing.get(), [key]: o }), mind = this.mind(), name = this.me().name, dev = this.me().id;
+    const before = item?.okay && item.log || [], all = () => [...before, ...log()]; // after a yes it goes on, so what was done before the question stays
     let id = item?.id || '', told = 0, over = false; note({ q: cut(q), t, id, said: cut(said), from });
-    if (id) { mind.change(id, { state: 'working', started: t, step: '', log: [] }); this.changed(); }
+    if (id) { mind.change(id, { state: 'working', started: t, step: '', log: before }); this.changed(); }
     const make = () => { if (!id) { id = mind.keep('task', { q: cut(q), said: cut(said), state: 'working', started: t, dev, name, by: dev, ...(from ? { from } : {}) }).id; note({ q: cut(q), t, id, said: cut(said), from }); this.tidy(); } return id; };
     return {
       get id() { return id; },
-      step: (tool, what) => { if (over || LOOKS.has(tool)) return; const fresh = !id; make(); if (what && (fresh || this.now() - told > STEP)) { told = this.now(); mind.change(id, { step: cut(what), log: log() }); this.changed(); } else if (fresh) this.changed(); },
+      step: (tool, what) => { if (over || LOOKS.has(tool)) return; const fresh = !id; make(); if (what && (fresh || this.now() - told > STEP)) { told = this.now(); mind.change(id, { step: cut(what), log: all() }); this.changed(); } else if (fresh) this.changed(); },
       /** state: done, failed, stopped, waiting, or joined when a later request took it over. */
       end: (state, { a = '', why = '', ask = '', core = ask, did = [] } = {}) => {
         if (over) return; over = true; if (state === 'joined') { if (id) mind.drop(id); } else if (state === 'failed' || state === 'waiting') make();
         const d = { ...this.doing.get() }; delete d[key]; this.doing.set(d);
         if (!id || state === 'joined') return void (id && this.changed());
-        mind.change(id, { state, ended: this.now(), step: '', log: log(), a: cut(a), why: cut(why), ask: cut(ask), core: cut(core), did: state === 'done' ? [] : did.map(x => cut(x)), okay: '', okBy: '' }); this.tidy(); this.changed();
+        mind.change(id, { state, ended: this.now(), step: '', log: all(), a: cut(a), why: cut(why), ask: cut(ask), core: cut(core), did: state === 'done' ? [] : did.map(x => cut(x)), okay: '', okBy: '' }); this.tidy(); this.changed();
       },
     };
   }
@@ -42,8 +43,8 @@ class Tasks {
   recover() {
     const d = this.doing.get(); if (!d) return []; // it can't be read yet, so it is left for the next start
     const out = [], mind = this.mind(), why = 'Krys was closed before this was finished.';
-    for (const { q, t, id, said = q, from = '' } of Object.values(d)) { const x = id && mind.item(id); if (id && !x) continue; if (x) mind.change(id, { state: 'stopped', ended: this.now(), step: '', why }); else if (q) mind.keep('task', { q, said, ...(from ? { from } : {}), state: 'stopped', started: t, ended: this.now(), why, dev: this.me().id, name: this.me().name, by: this.me().id }); out.push(q); }
-    for (const x of mind.items('task')) if (x.state === 'working' && x.dev === this.me().id) { mind.change(x.id, { state: 'stopped', ended: this.now(), step: '', why }); out.push(x.q); }
+    for (const { q, t, id, said = q, from = '' } of Object.values(d)) { const x = id && mind.item(id); if (id && !x) continue; if (x) mind.change(id, { state: 'stopped', ended: this.now(), step: '', why, log: closed(x.log) }); else if (q) mind.keep('task', { q, said, ...(from ? { from } : {}), state: 'stopped', started: t, ended: this.now(), why, dev: this.me().id, name: this.me().name, by: this.me().id }); out.push(q); }
+    for (const x of mind.items('task')) if (x.state === 'working' && x.dev === this.me().id) { mind.change(x.id, { state: 'stopped', ended: this.now(), step: '', why, log: closed(x.log) }); out.push(x.q); }
     this.doing.set({}); if (out.length) this.changed(); return out;
   }
   /** again: once more from the start. yes: what it asked for is allowed, exactly that and once. drop: away with it. Returns the task, or null. */
@@ -58,5 +59,7 @@ class Tasks {
   /** For the AI. */
   words() { const l = this.list(); return l.length ? l.map(t => `[${t.id}] ${t.state}${t.dev === this.me().id ? '' : ` on the ${t.name}`}: ${t.q}${t.step ? `. Now: ${t.step}` : ''}${t.ask ? `. It needs a yes for: ${t.ask}` : ''}${t.why ? `. ${t.why}` : ''}${t.a ? `. Result: ${t.a}` : ''}`).join('\n') : 'The list is empty.'; }
 }
+/** The steps of a task that was cut off when Krys closed: what was open did not end. */
+const closed = l => (l || []).map(s => s.s === 'now' ? { ...s, s: 'stopped' } : s);
 const line = t => `${{ working: 'being done', waiting: 'waiting for the user’s yes', queued: 'in the queue', stopped: 'stopped before the end', failed: 'did not work' }[t.state] || t.state}: ${t.q}`;
 module.exports = { Tasks, LOOKS, line };

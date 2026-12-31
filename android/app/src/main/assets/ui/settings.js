@@ -380,6 +380,7 @@ function steps() {
     ...(phone() ? [[S.perms.mic, 'Let it hear you', 'Only after you tap it', ask('mic')], [S.perms.overlay, 'Let it float', 'On top of your other apps', ask('overlay')]] : [])];
 }
 
+const nameOf = d => (d.closest('.item')?.querySelector('b')?.textContent || '') + d.querySelector('summary')?.textContent;
 function render() {
   if (!S || drag !== null) return;
   if (page && !PAGES[page]) page = '';
@@ -396,7 +397,9 @@ function render() {
   $('setup').replaceChildren(...(S.update ? [el('button', { className: 'step first cut', onclick: e => { const b = e.currentTarget; b.disabled = true; b.querySelector('small').textContent = 'Downloading…'; call('update').catch(() => render()); } }, el('b', {}, 'Update to ' + S.update), el('small', {}, 'Your memory and settings stay'))] : []), ...(ready ? [] : todo.map(([, t, n, f], i) => el('button', { className: 'step' + (i || S.update ? '' : ' first cut'), onclick: f }, el('b', {}, t), el('small', {}, n)))));
   $('nav').replaceChildren(...Object.entries(PAGES).filter(([, p]) => !p.pc || !phone()).map(([k, p]) => el('button', { ariaCurrent: k === page ? 'page' : 'false', onclick: () => goto(k) }, icon(p.icon), el('span', {}, el('b', {}, p.title), el('small', {}, p.now())))));
   size(S.size);
+  const opened = render.page === page ? [...app.querySelectorAll('details[open]')].map(nameOf) : []; render.page = page; // what is open to read stays open while the list changes
   if (page) { $('title').textContent = PAGES[page].title; app.replaceChildren(...[].concat(PAGES[page].view()).filter(Boolean)); } else app.replaceChildren();
+  for (const d of app.querySelectorAll('details')) if (opened.includes(nameOf(d))) d.open = true;
   scrollTo(0, y[0]); app.scrollTop = y[1];
   if (keep >= 0) document.querySelectorAll('button,input,textarea')[keep]?.focus({ preventScroll: true });
 }

@@ -53,10 +53,12 @@ public final class Tasks {
         private String id; private long told; private boolean over;
         /** Its steps so far; set once by whoever does the work. */
         volatile Progress progress;
-        private JSONArray log() { Progress p = progress; return p == null ? new JSONArray() : p.log(); }
+        /** After a yes it goes on, so what was done before the question stays. */
+        private final JSONArray before;
+        private JSONArray log() { JSONArray o = new JSONArray(); Progress p = progress; for (JSONArray l : new JSONArray[]{before, p == null ? new JSONArray() : p.log()}) for (int i = 0; i < l.length(); i++) o.put(l.opt(i)); return o; }
         private Job(String q, JSONObject item, String said, String from) {
-            this.q = cut(q); this.said = cut(said); this.from = from; id = item == null ? "" : item.optString("id"); note(false);
-            if (!id.isEmpty()) { h.mind().change(id, "state", "working", "started", t, "step", "", "log", new JSONArray()); h.changed(); }
+            this.q = cut(q); this.said = cut(said); this.from = from; before = item == null || item.optString("okay").isEmpty() || item.optJSONArray("log") == null ? new JSONArray() : item.optJSONArray("log"); id = item == null ? "" : item.optString("id"); note(false);
+            if (!id.isEmpty()) { h.mind().change(id, "state", "working", "started", t, "step", "", "log", before); h.changed(); }
         }
         private void note(boolean gone) { synchronized (Tasks.this) { try { JSONObject d = doing(); if (gone) d.remove(key); else d.put(key, o("q", q, "t", t, "id", id, "said", said, "from", from)); h.doing().set(d.toString()); } catch (JSONException e) { throw new IllegalStateException(e); } } }
         private void make() { if (!id.isEmpty()) return; id = h.mind().keep("task", o("q", q, "said", said, "from", from, "state", "working", "started", t, "dev", h.me(), "name", h.name(), "by", h.me())).optString("id"); note(false); tidy(); }
@@ -87,11 +89,11 @@ public final class Tasks {
         List<String> out = new ArrayList<>(); JSONObject d = doing(); String why = "Krys was closed before this was finished.";
         for (Iterator<String> i = d.keys(); i.hasNext(); ) {
             JSONObject x = d.optJSONObject(i.next()); if (x == null) continue; String id = x.optString("id"), q = x.optString("q");
-            if (!id.isEmpty()) { if (h.mind().item(id) == null) continue; h.mind().change(id, "state", "stopped", "ended", h.now(), "step", "", "why", why); }
+            if (!id.isEmpty()) { if (h.mind().item(id) == null) continue; h.mind().change(id, "state", "stopped", "ended", h.now(), "step", "", "why", why, "log", Progress.closed(h.mind().item(id).optJSONArray("log"))); }
             else if (!q.isEmpty()) h.mind().keep("task", o("q", q, "said", x.optString("said", q), "from", x.optString("from"), "state", "stopped", "started", x.optLong("t"), "ended", h.now(), "why", why, "dev", h.me(), "name", h.name(), "by", h.me()));
             out.add(q);
         }
-        for (JSONObject x : h.mind().items("task")) if (x.optString("state").equals("working") && x.optString("dev").equals(h.me())) { h.mind().change(x.optString("id"), "state", "stopped", "ended", h.now(), "step", "", "why", why); out.add(x.optString("q")); }
+        for (JSONObject x : h.mind().items("task")) if (x.optString("state").equals("working") && x.optString("dev").equals(h.me())) { h.mind().change(x.optString("id"), "state", "stopped", "ended", h.now(), "step", "", "why", why, "log", Progress.closed(x.optJSONArray("log"))); out.add(x.optString("q")); }
         h.doing().set("{}"); if (!out.isEmpty()) h.changed();
         return out;
     }

@@ -103,7 +103,7 @@ function captionsOn() { return store.get('captions') || !store.get('speak'); }
 /** What the request at work, or the last one still shown, has done so far. seeing: the user has its steps open, so the box stays. */
 let progress = null, seeing = false;
 function showProgress() { emit(caption, 'progress', progress && { ...progress.view(), next: tasks?.next()?.q || '' }); }
-function noProgress() { progress = null; seeing = false; showProgress(); }
+function noProgress() { if (!progress) return; progress = null; seeing = false; showProgress(); menu(); }
 function seeProgress() { if (!progress) return; if (hidden) setHidden(false); seeing = true; show(level.shown, { force: true, ...(typing ? { typing: true } : {}) }); showProgress(); emit(caption, 'steps', true); }
 function show(text, o = {}) {
   clearTimeout(hideTimer);
@@ -156,7 +156,7 @@ function hideCaption(ms) {
   if (caption.isVisible()) caption.hide();
   if (!linux && caption.isFocusable()) caption.setFocusable(false); // hidden, so nothing moves; the next plain show then has nothing to step back from
 }
-function fail(m) { set('error'); show(m, { error: true, force: true }); hideCaption(15000); }
+function fail(m) { if (!running) noProgress(); set('error'); show(m, { error: true, force: true }); hideCaption(15000); }
 function setHidden(v, minutes) {
   hidden = v; clearTimeout(showTimer);
   if (v) { crystal.hide(); hideCaption(); if (minutes) showTimer = setTimeout(() => setHidden(false), minutes * 60000); } else crystal.showInactive();
@@ -277,7 +277,7 @@ async function liveTask(t, id) {
 function endTalk() { const t = talk; if (!t) return; talk = null; if (t.line?.started) usage?.add({ what: 'live', provider: 'openai', model: 'gpt-live-1.1', ms: Date.now() - (t.began || Date.now()) }); clearTimeout(t.timer); keepTalk(t); emit(crystal, 'mic-close'); t.line?.close(); }
 
 function listen() {
-  typing = false; stopWork(); heard = '';
+  typing = false; stopWork(); heard = ''; noProgress();
   if (!store.hasKey('openai')) { type('Voice questions need an OpenAI key, because it turns your speech into text. You can type instead.'); return; }
   brain.pull();
   set('listening'); show('Listening…'); emit(crystal, 'listen', turn);
@@ -536,7 +536,7 @@ async function ask(q, from, via, far, item) {
   const prog = progress = new Progress(q, () => { if (progress !== prog) return; showProgress(); if (settings?.isVisible()) push(); }); showProgress();
   const chat = new Chat(p, base), signal = (abort = new AbortController()).signal, job = from ? null : tasks.begin(via ? via.t.task?.q || q : q, item, { ...(far ? { said: far.said || '', from: far.from || 'other device' } : {}), log: () => prog.log() }), alone = !!item, silent = far || alone; let ended = 'stopped', result = {}; const at = running = job || {}; unanswered = ''; okay = item?.okay || '';
   /** However it ends, the list of tasks and the history know. */
-  const over = (did = []) => { if (running === at) running = null; prog.end(ended); if (lasting_ === 'settings') { lasting_ = false; openSettings(); } if (!job) return; if (via && ended === 'stopped' && talk === via.t && !at.halted) ended = 'joined'; job.end(ended, { did, ...result }); if (!far && (ended === 'failed' || ended === 'stopped')) brain.unanswered(q, ended, result.did || did); };
+  const over = (did = []) => { if (running === at) running = null; prog.end(ended); if (progress === prog) { if (prog.steps.length) menu(); else noProgress(); } if (lasting_ === 'settings') { lasting_ = false; openSettings(); } if (!job) return; if (via && ended === 'stopped' && talk === via.t && !at.halted) ended = 'joined'; job.end(ended, { did, ...result }); if (!far && (ended === 'failed' || ended === 'stopped')) brain.unanswered(q, ended, result.did || did); };
   if (!far && !from && store.d.trusted > Date.now()) store.d.trusted = Date.now() + HANDED; // it lasts as long as the work does
   if (far && !alone) far.signal.addEventListener('abort', () => { if (mine === turn) stopAll(); }, { once: true });
   set('thinking'); typing = false; show(far ? `From your ${far.from}: ${q}` : q, far ? { force: true } : {});
@@ -599,7 +599,7 @@ function startTimer(x, fresh) {
 }
 function timerDone(label) {
   let t = label ? `Time's up: ${label}.` : "Time's up.";
-  if (hidden) setHidden(false); t = inLang(t, tongue());
+  if (hidden) setHidden(false); t = inLang(t, tongue()); if (!running) noProgress();
   if (talk) talk.line.tell('commentary', t);
   else if (store.get('speak') && (state === 'idle' || state === 'error')) { prepareVoice(); speaking = 'timer'; say(t); endVoice(); }
   show(t, { force: true }); answeredAt = Date.now(); if (store.get('speak')) hideCaption(30000); // when muted, only the text tells, so it stays

@@ -245,7 +245,7 @@ final class PhoneTools implements ChatClient.Tools {
     /** A tap says only a number; the words on that control are what the user knows it by. */
     private static JSONObject named(String name, JSONObject a) {
         ScreenService s = ScreenService.live; AccessibilityNodeInfo n = name.equals("tap") && s != null ? s.item(a.optInt("id")) : null;
-        return n == null ? a : Tasks.o("what", ScreenService.label(n));
+        return n == null ? a : Tasks.o("what", ScreenService.fullLabel(n));
     }
     private ChatClient.Result step(String name, JSONObject a) {
         try {
