@@ -17,8 +17,9 @@ function words(s) {
 }
 
 class History {
-  constructor() { this.months = {}; this.dirty = new Set(); } // month -> { id: turn }
-  add(turns, wiped = 0) { let n = 0; for (const x of turns) if (x && x.id && x.t > wiped) { const m = month(x.t), b = this.months[m] ||= {}; if (!b[x.id]) { b[x.id] = x; this.dirty.add(m); n++; } } return n; }
+  constructor() { this.months = {}; this.dirty = new Set(); this.deleted = new Set(); } // month -> { id: turn }
+  add(turns, wiped = 0) { let n = 0; for (const x of turns) if (x && x.id && !this.deleted.has(x.id) && x.t > wiped) { const m = month(x.t), b = this.months[m] ||= {}; if (!b[x.id]) { b[x.id] = x; this.dirty.add(m); n++; } } return n; }
+  setDeleted(ids) { const removed = new Set(); this.deleted = new Set(ids); for (const [m, b] of Object.entries(this.months)) for (const id of this.deleted) if (b[id]) { delete b[id]; this.dirty.add(m); removed.add(m); } return removed; }
   wipe(until) { for (const [m, b] of Object.entries(this.months)) for (const x of Object.values(b)) if (x.t <= until) { delete b[x.id]; this.dirty.add(m); } }
   all() { return Object.values(this.months).flatMap(b => Object.values(b)); }
   get size() { return Object.values(this.months).reduce((n, b) => n + Object.keys(b).length, 0); }

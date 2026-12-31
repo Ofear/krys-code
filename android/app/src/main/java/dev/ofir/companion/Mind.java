@@ -168,11 +168,15 @@ public final class Mind {
     }
     public synchronized Object get(String k) { JSONObject s = d.optJSONObject("set").optJSONObject(k); return s == null ? null : s.opt("v"); }
 
+    public synchronized Set<String> deletedHistory() { Set<String> ids = new HashSet<>(); for (JSONObject x : items("historyDeleted")) ids.add(x.optString("target")); return ids; }
+    public synchronized void deleteHistory(String id) {
+        try { if (!deletedHistory().contains(id)) d.getJSONArray("life").put(new JSONObject().put("id", "historyDeleted:" + id).put("k", "historyDeleted").put("target", id).put("t", System.currentTimeMillis())); tidy(); } catch (JSONException e) { throw new IllegalStateException(e); }
+    }
     private void tidy() throws JSONException {
         long cleared = d.optLong("cleared"), old = System.currentTimeMillis() - 180L * 86400000;
-        Set<String> seen = new HashSet<>();
+        Set<String> seen = new HashSet<>(), deleted = deletedHistory();
         List<JSONObject> t = new ArrayList<>(), m = new ArrayList<>();
-        for (JSONObject x : turns()) if (x.optLong("t") > cleared && seen.add(x.optString("id"))) t.add(x);
+        for (JSONObject x : turns()) if (!deleted.contains(x.optString("id")) && x.optLong("t") > cleared && seen.add(x.optString("id"))) t.add(x);
         Collections.sort(t, new Comparator<JSONObject>() { public int compare(JSONObject a, JSONObject b) {
             int c = Long.compare(a.optLong("t"), b.optLong("t")); return c != 0 ? c : a.optString("id").compareTo(b.optString("id"));
         } });

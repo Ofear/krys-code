@@ -13,6 +13,8 @@ public final class History {
     public final TreeMap<String, Map<String, JSONObject>> months = new TreeMap<>();
     public final Set<String> dirty = new HashSet<>();
 
+    private Set<String> deleted = new HashSet<>();
+    public synchronized void setDeleted(Set<String> ids) { deleted = new HashSet<>(ids); for (Map.Entry<String, Map<String, JSONObject>> e : months.entrySet()) for (String id : deleted) if (e.getValue().remove(id) != null) dirty.add(e.getKey()); }
     static String month(long t) { SimpleDateFormat f = new SimpleDateFormat("yyyy-MM", Locale.US); f.setTimeZone(TimeZone.getTimeZone("UTC")); return f.format(new Date(t)); }
 
     /** Lower case; Hebrew words with and without attached prefixes, English ones without common endings. */
@@ -32,7 +34,7 @@ public final class History {
     public synchronized int add(List<JSONObject> turns, long wiped) {
         int n = 0;
         for (JSONObject x : turns) {
-            if (x == null || x.optString("id").isEmpty() || x.optLong("t") <= wiped) continue;
+            if (x == null || x.optString("id").isEmpty() || deleted.contains(x.optString("id")) || x.optLong("t") <= wiped) continue;
             String m = month(x.optLong("t"));
             Map<String, JSONObject> b = months.get(m);
             if (b == null) months.put(m, b = new HashMap<>());

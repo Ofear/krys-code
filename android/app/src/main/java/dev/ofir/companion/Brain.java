@@ -146,14 +146,14 @@ final class Brain {
     }
     long wiped() { Object w = mind.get("wiped"); return w instanceof Number ? ((Number) w).longValue() : 0; }
     /** Everything in the shared conversation belongs to the history too, whichever device it came from. */
-    private void gather() { old.wipe(wiped()); old.add(mind.turns(), wiped()); }
+    private void gather() { old.setDeleted(mind.deletedHistory()); old.wipe(wiped()); old.add(mind.turns(), wiped()); }
     private synchronized void saveHistory() {
         try {
             dir.mkdirs();
             for (String m : new ArrayList<>(old.months.keySet())) {
                 List<JSONObject> l = old.doc(m);
                 File f = new File(dir, m + ".json");
-                String mark = l.size() + "/" + (l.isEmpty() ? "" : l.get(l.size() - 1).optString("id"));
+                String mark = l.toString();
                 if (mark.equals(written.get(m)) && f.exists()) continue;
                 JSONArray a = new JSONArray();
                 for (JSONObject x : l) a.put(x);
@@ -190,6 +190,7 @@ final class Brain {
             public void changed() { Brain.this.changed(); } });
         return tasks;
     }
+    void deleteHistory(String id) { mind.deleteHistory(id); gather(); written.clear(); changed(); }
     void wipeHistory() { mind.set("wiped", System.currentTimeMillis(), 0); mind.newChat(); gather(); written.clear(); changed(); }
 
     private Object out(String k) {
