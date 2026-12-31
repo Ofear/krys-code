@@ -140,13 +140,15 @@ async function frame() {
 function proof_(id) { const p = proofs?.get(id); if (p) viewer({ kind: 'proof', src: 'data:image/jpeg;base64,' + p.before, after: 'data:image/jpeg;base64,' + p.after, title: p.q || 'Before and after' }); }
 function letGo() {
   if (linux) { if (caption.isVisible() && caption.isFocused()) { caption.hide(); caption.showInactive(); } return; }
-  if (mac) return; // open: a click in the box makes Krys the app in front on a Mac, and no way tried so far gives the keyboard back (docs/focus-mac.md)
+  if (mac) return macBack();
   // Windows hands the keyboard to the next window below. For a window that stays on top that is Krys' own crystal or the taskbar, so the window first comes down among the ordinary ones, where the user's app is next.
   for (const w of [caption, crystal]) if (w.isFocused()) stepBack(w);
   if (typing) caption.setFocusable(true); // what is being written stays, and a click in the box takes the keyboard again
 }
 /** The box stays, without the keyboard. Asked again of a window that already can't take it, Windows would move the keyboard anyway. */
-function noKeys() { if (linux) return letGo(); if (!caption.isFocusable()) return; if (mac) caption.setFocusable(false); else stepBack(caption); }
+function noKeys() { if (linux) return letGo(); if (mac) { caption.setFocusable(false); return macBack(); } if (!caption.isFocusable()) return; stepBack(caption); }
+/** On a Mac a click in the box makes Krys the app in front. Once nothing is written there, the app from before comes to the front again. */
+function macBack() { const done = () => !app.isActive() || typing || settings?.isFocused() || view_?.isFocused(); if (!done()) system.giveBack(process.pid, () => !done()).catch(() => {}); }
 function stepBack(w) { w.setAlwaysOnTop(false); if (w === caption) w.setFocusable(false); else w.blur(); w.setAlwaysOnTop(true, 'screen-saver'); }
 function hideCaption(ms) {
   clearTimeout(hideTimer);
@@ -654,7 +656,7 @@ function view() {
 }
 function push() { emit(settings, 'state', view()); }
 let signIn = null, lastToken = '', joining = '', letIn = async (name, code) => (await dialog.showMessageBox({ type: 'question', title: 'Krys', message: `Let your ${name} in?`, detail: `It will share this Krys: conversations, memories and AI keys.\n\nMake sure it shows the number ${code}. If you didn't start this, don't allow it.`, buttons: ['Allow', "Don't allow"], defaultId: 1, cancelId: 1, noLink: true, icon: path.join(UI, 'icon.png') })).response === 0;
-const APP = (() => { try { return require('./google.json'); } catch { return { client: '', secret: '' }; } })(), openTest = u => fetch(u).then(r => r.text());
+const APP = (() => { try { return require('./google.json'); } catch { return process.env.COMPANION_TEST_GOOGLE ? { client: 'cid', secret: 'sec' } : { client: '', secret: '' }; } })(), openTest = u => fetch(u).then(r => r.text());
 /** Looks for the user's other devices asking to join, and asks once about each. */
 const met = new Set(); let looking = false;
 async function meetDevices() { if (!brain.sync?.google || looking) return; looking = true; try { for (const r of await brain.sync.joins()) { if (met.has(r.id)) continue; met.add(r.id); await brain.sync.answer(r, await letIn(r.name, r.code)); } } catch { /* next time */ } finally { looking = false; } }

@@ -131,4 +131,12 @@ async function openApp(want) {
   p.unref();
   return ok ? { text: `Opened ${a.name}.`, opened: true } : { text: 'This system has no way to start apps by name (gtk-launch is missing). Use the screen instead.' };
 }
-module.exports = { media, volume, brightness, openApp, match, apps, level, light, field, pasteKey, PASTE, across };
+/** Mac: puts the app the user was in before Krys in front again. The system lists the open apps from front to back. still(): asked at the last moment, false when Krys has the user's attention again. */
+async function giveBack(me, still) {
+  const pid = async a => Number(/\d+/.exec((await run('lsappinfo', ['info', '-only', 'pid', a])).out.split('=').pop())?.[0]);
+  for (const a of (await run('lsappinfo', ['visibleProcessList'])).out.match(/ASN:0x[\da-f]+-0x[\da-f]+/gi) || []) {
+    const p = await pid(a); if (!p || p === me) continue;
+    if (still()) await run('osascript', ['-l', 'JavaScript', '-e', `ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${p}).activateWithOptions(3)`]); return;
+  }
+}
+module.exports = { giveBack, media, volume, brightness, openApp, match, apps, level, light, field, pasteKey, PASTE, across };
