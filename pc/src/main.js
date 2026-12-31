@@ -148,7 +148,7 @@ function letGo() {
 /** The box stays, without the keyboard. Asked again of a window that already can't take it, Windows would move the keyboard anyway. */
 function noKeys() { if (linux) return letGo(); if (mac) { caption.setFocusable(false); return macBack(); } if (!caption.isFocusable()) return; stepBack(caption); }
 /** On a Mac a click in the box makes Krys the app in front. Once nothing is written there, the app from before comes to the front again. */
-function macBack() { const done = () => !app.isActive() || typing || settings?.isFocused() || view_?.isFocused(); if (!done()) system.giveBack(process.pid, () => !done()).catch(() => {}); }
+function macBack() { const done = () => !app.isActive() || typing || settings?.isFocused() || view_?.isFocused(); if (!done()) require('./system').giveBack(process.pid, () => !done()).catch(() => {}); }
 function stepBack(w) { w.setAlwaysOnTop(false); if (w === caption) w.setFocusable(false); else w.blur(); w.setAlwaysOnTop(true, 'screen-saver'); }
 function hideCaption(ms) {
   clearTimeout(hideTimer);
