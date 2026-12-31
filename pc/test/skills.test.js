@@ -124,3 +124,12 @@ test('a form is filled in one go, with one look at the end', async () => {
   if (process.platform !== 'linux') return; const r = await t.run('fill_form', { app: 'Shop', fields: [{ x: 1, y: 1, field: 'Name', text: 'Ruth' }, { x: 2, y: 2, field: 'City', text: 'Paris' }], press: { x: 3, y: 3, what: 'Save' } });
   A.match(r.text, /^Sent\./); A.deepEqual(did, ['click', 'ctrl+a', 'Ruth', 'click', 'ctrl+a', 'Paris', 'click']); A.equal(looks, 7, 'a fresh picture before each step, and one for the AI at the end');
 });
+
+test('hello Chris is hello to Krys, and a friend called Chris stays Chris', () => {
+  const { hello } = require('../src/speech'); A.equal(hello('Hi, Chris, can you'), 'Hi, Krys, can you'); for (const s of ['Chris Evans age?', 'Hi Christina', 'Hi Chris', 'Call Chris at five']) A.equal(hello(s), s);
+});
+
+test('a picture is found from plain words, also with a slash in the name, and a file that is not there is said to be missing', async () => {
+  const { find } = require('../src/media'), was = globalThis.fetch, asked = []; globalThis.fetch = async u => { asked.push(String(u)); return /api\.php/.test(u) ? { ok: true, json: async () => ({ query: { pages: { 1: { index: 2, title: 'Other', thumbnail: { source: 'https://x.org/no.png' } }, 2: { index: 1, title: 'Right', thumbnail: { source: 'https://x.org/yes.png' } } } } }) } : { ok: true, status: 200, headers: new Headers({ 'content-type': 'image/png' }), body: [Buffer.from('pic')] }; };
+  try { const p = await find('AC/DC'); A.equal(p.title, 'Right'); A.ok(asked.at(-1).endsWith('yes.png')); await A.rejects(find('/no/such/thing'), /no such file/); await A.rejects(find('gone.png'), /no such file/); } finally { globalThis.fetch = was; }
+});

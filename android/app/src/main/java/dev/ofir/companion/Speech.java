@@ -26,6 +26,9 @@ public final class Speech {
         return s.replaceAll("[\\x{e200}-\\x{e206}]?cite(?:[\\x{e200}-\\x{e206}]?turn\\d+[a-z]+\\d+)+[\\x{e200}-\\x{e206}]?", "").replaceAll("\\[([^\\[\\]]+)\\]\\(https?://[^)]+\\)", "$1").replaceAll("[*`#]+", "").trim();
     }
 
+    /** Its name sounds like Chris, and that is how it gets written when the user says hello to it. */
+    static String hello(String s) { return s.replaceFirst("(?i)^(\\W*(?:hi|hey|hello|ok|okay|good (?:morning|evening|afternoon))\\W+)(?:Chris|Kris|Cris)(?=[\\s,.!?])", "$1Krys"); }
+
     public static boolean isHebrew(String s) {
         int he = 0, latin = 0;
         for (int i = 0; i < s.length(); i++) {

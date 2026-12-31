@@ -1092,7 +1092,7 @@ public final class CompanionService extends Service implements RecognitionListen
 
     // ---- live conversation: both sides can talk at once ----
 
-    private static final class Talk { long began; volatile LiveLine line; LiveAudio audio; String lang = ""; final List<String> did = new ArrayList<>(); final StringBuilder heard = new StringBuilder(), said = new StringBuilder(), words = new StringBuilder(); String last = "", task, asked = ""; Runnable phrase; }
+    private static final class Talk { long began, saidAt; volatile LiveLine line; LiveAudio audio; String lang = ""; final List<String> did = new ArrayList<>(); final StringBuilder heard = new StringBuilder(), said = new StringBuilder(), words = new StringBuilder(); String last = "", task, asked = ""; Runnable phrase; }
     private Talk talk;
     private long liveOff;
     static String liveUrl = LiveLine.URL; // the emulator tests point it at a stand-in
@@ -1136,14 +1136,15 @@ public final class CompanionService extends Service implements RecognitionListen
             public void ready() { live(t, new Runnable() { public void run() { t.began = android.os.SystemClock.elapsedRealtime(); show("I'm here. Just talk, any time. Tap me to hang up.", false); } }); }
             public void audio(byte[] pcm) { if (prefs.on("speak", true)) t.audio.add(pcm); }
             public void heard(final String d) { live(t, new Runnable() { public void run() {
-                if (t.said.length() > 0) keepTalk(t);
-                t.heard.append(d); t.words.append(d);
+                boolean late = t.said.length() > 0 && System.nanoTime() - t.saidAt < 1500000000L && !t.heard.toString().matches("(?s).*[.?!…]\\s*"); // the last words of a question can arrive when the answer has begun
+                if (t.said.length() > 0 && !late) keepTalk(t);
+                String all = Speech.hello(t.heard + d); t.heard.setLength(0); t.heard.append(all); t.words.append(d);
                 if (t.phrase != null) main.removeCallbacks(t.phrase);
                 main.postDelayed(t.phrase = new Runnable() { public void run() { if (talk == t) phrase(t); } }, 450);
                 if (t.words.toString().trim().contains(" ")) t.audio.trim();
-                if (!asking && t.task == null) show(t.heard.toString().trim(), false);
+                if (!asking && t.task == null && !late) show(t.heard.toString().trim(), false);
             } }); }
-            public void said(final String d) { live(t, new Runnable() { public void run() { t.said.append(d); if (!asking && t.task == null) show(t.said.toString().trim(), false); } }); }
+            public void said(final String d) { live(t, new Runnable() { public void run() { if (t.said.length() == 0) t.saidAt = System.nanoTime(); t.said.append(d); if (!asking && t.task == null) show(t.said.toString().trim(), false); } }); }
             public void task(final String id) { live(t, new Runnable() { public void run() { final String before = t.task == null ? "" : t.asked; t.task = id; t.asked = ""; liveTask(t, id, before, 0); } }); }
             public void ended(final String why, final boolean began) { live(t, new Runnable() { public void run() {
                 turn++; stopWork();

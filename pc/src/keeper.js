@@ -1,5 +1,5 @@
 'use strict';
-/** Works in the background: promises coming due, standing tasks, the night list, and the morning after. It may look things up and write drafts; it can never send, click or change anything. */
+/** Works in the background: promises coming due, standing tasks, the night list, and the morning after. Where Krys works on its own it does the job itself; otherwise it looks things up and writes drafts. */
 const { day } = require('./life');
 const CLAIM = 15 * 60000;
 class Keeper {

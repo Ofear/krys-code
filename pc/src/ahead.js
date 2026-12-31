@@ -1,6 +1,6 @@
 'use strict';
 /** Looks ahead for the user: works on goals for days, notices what they will need, finds problems while they are still small, and says when their days drift from what matters to them.
- *  Everything here can only look things up and write. Sending, buying and changing stay with the user, or with a normal request they make. Kept in the shared mind as goal, aim, hint and risk. */
+ *  A goal is worked on with real tools where Krys works on its own; the rest here only looks things up and writes. Kept in the shared mind as goal, aim, hint and risk. */
 const { day } = require('./life'), HOUR = 36e5, DAY = 864e5, WEEK = 7 * DAY, GAP = 2 * HOUR;
 const cut = (s, n) => String(s || '').replace(/[ \t]+/g, ' ').trim().slice(0, n), one = (s, n) => cut(s, n * 2).replace(/\s+/g, ' ').slice(0, n);
 const json = t => { try { return JSON.parse(String(t).replace(/```(?:json)?/g, '').match(/\{[\s\S]*\}/)[0]); } catch { return null; } };

@@ -27,7 +27,7 @@ const second = [
   T('queue_task', 'Put a request in the queue. You then do it by yourself when its turn comes and tell the user how it went. Use it when they say to do something afterwards, later or when you are done, when they give you several separate jobs at once (do the first now and queue the others), or when another device should do it once it is on.', { task: s('The whole request in plain words, with every detail needed; it knows nothing of this conversation'), device: s('Name of another of their devices, if it has to be done there. Leave out for this one') }, ['task']),
   T('my_tasks', 'See what is being done, what waits in the queue or for the user, and how earlier tasks ended; or take one off the list, or start one again.', { action: { type: 'string', enum: ['list', 'remove', 'again'], description: 'Default list' }, id: s('Its id, for remove and again') }),
   T('teach_me', 'Only when the user wants to show you how to do something. You then watch the screen until they click the crystal, and keep the steps as a routine.', { name: s('A short name for the routine') }, ['name']),
-], WRITES = new Set(['queue_task', 'note_promise', 'note_decision', 'decision_outcome', 'watch_for', 'do_tonight', 'done_with', 'change_routine', 'use_idea', 'start_goal', 'answer_goal', 'note_aim', 'answer_hint']), HANDS = new Set(['click', 'drag', 'type_text', 'fill_form', 'press_keys']), QUIET = new Set(['recall', 'my_usage', 'search_screen_memory', 'run_command', 'find_tools', 'use_tool', 'use_skill', 'write_skill']), PRESENT = new Set(['ask_user', 'teach_me', 'hide_crystal', 'read_clipboard', 'copy_text', 'find_time', 'use_idea', 'always_allow']);
+], WRITES = new Set(['queue_task', 'note_promise', 'note_decision', 'decision_outcome', 'watch_for', 'do_tonight', 'done_with', 'change_routine', 'use_idea', 'start_goal', 'answer_goal', 'note_aim', 'answer_hint']), HANDS = new Set(['click', 'drag', 'type_text', 'fill_form', 'press_keys']), QUIET = new Set(['recall', 'my_usage', 'search_screen_memory', 'run_command', 'find_tools', 'use_tool', 'use_skill', 'write_skill']), PRESENT = new Set(['ask_user', 'teach_me', 'hide_crystal', 'read_clipboard', 'copy_text', 'find_time', 'use_idea', 'always_allow', 'show_screen_memory', 'forget_screens']);
 function specs(hands, actions = true) {
   if (!actions) return memory;
   const list = [
@@ -248,10 +248,11 @@ class Tools {
     let first = true;
     for (const [name, x] of steps) {
       if (!first) await this.dive.see(); first = false; // each press and each word needs a fresh picture of the screen, which nobody but the hands looks at
-      const no = await this.check(name, x); let why = no; this.signal?.throwIfAborted();
+      const no = name === 'press_keys' ? null : await this.check(name, x); let why = no; this.signal?.throwIfAborted();
       if (!no && name === 'type_text') why = await this.write(x.text);
       else if (!no) { await this.host.letThrough(true); try { why = await this.dive.act(name === 'click' ? { click: { target: this.dive.point(Number(x.x), Number(x.y)), button: 'left', count: 1 } } : { key: { chord: x.keys } }, this.signal); } finally { await this.host.letThrough(false); } }
-      if (why) return no || /Stop here/.test(why) ? why : this.after(`NOT done: ${why}${done.length ? ` Filled before that: ${done.join(', ')}.` : ''}`, 100);
+      const so_far = done.length ? ` Filled before that: ${done.join(', ')}.` : '';
+      if (why) return no || /Stop here/.test(why) ? why + so_far : this.after(`NOT done: ${why}${so_far}`, 100);
       if (name === 'type_text') done.push(x.field); await sleep(name === 'click' ? 180 : 60);
     }
     return this.after('Sent.', 700);

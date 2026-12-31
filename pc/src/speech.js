@@ -12,4 +12,6 @@ class Sentences {
   rest() { const s = clean(this.p); this.p = ''; return s; }
 }
 const isHebrew = s => (s.match(/[א-ת]/g) || []).length > (s.match(/[a-z]/gi) || []).length;
-module.exports = { clean, Sentences, isHebrew };
+/** Its name sounds like Chris, and that is how it gets written when the user says hello to it. */
+const hello = s => s.replace(/^(\W*(?:hi|hey|hello|ok|okay|good (?:morning|evening|afternoon))\W+)(?:Chris|Kris|Cris)(?=[\s,.!?])/i, '$1Krys');
+module.exports = { hello, clean, Sentences, isHebrew };

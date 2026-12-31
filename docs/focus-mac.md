@@ -1,8 +1,15 @@
-# The keyboard on a Mac: open
+# The keyboard on a Mac: fixed
 
-State on 2026-12-30. Windows and Linux are fixed and tested. The Mac is not.
+State on 2026-12-31. All seven cases of `pc/test/focus-desk.js` pass on GitHub's Mac (macos-15-intel).
 
-## What happens
+## How it works
+
+1. At a click in Krys' box or crystal, Krys asks the system which app is right behind it (`lsappinfo visibleProcessList`).
+2. When the box lets go, and Krys is still in front (`lsappinfo front`), it puts that app in front again (`NSRunningApplication.activateWithOptions`, called through `osascript`). This takes about 0.3 seconds.
+
+`app.isActive()` must not be used for this: it said no while the system had Krys in front.
+
+## What happened before
 
 `pc/test/focus-desk.js` presses real keys and clicks with a real mouse on GitHub's Mac (macos-15-intel).
 
@@ -22,7 +29,7 @@ A click in Krys' box makes Krys the active app (`app.isActive()` is true, and th
 
 Krys' windows are made with `type: 'panel'`. Electron adds the "does not activate" style to such a window only at run time (`electron_ns_panel.mm`), and the click activates the app anyway. Electron's `setFocusable(false)` says in its own source that there is no known way to take the keyboard from a window that has it.
 
-## Ways tried, each on GitHub's Mac
+## Ways that did not work, each on GitHub's Mac
 
 1. `caption.setFocusable(false)` (the code of 4.12): the keyboard stays with Krys.
 2. Hide the box and show it again without the keyboard (the Linux way): Krys stays the app in front.
@@ -32,10 +39,3 @@ Krys' windows are made with `type: 'panel'`. Electron adds the "does not activat
 6. `app.setActivationPolicy('prohibited')`, then `'accessory'`: another process in front, crystal hidden.
 
 The last four were measured in one run where the check of the typed keys was not reliable, so they show what each call does to the windows, not a final verdict.
-
-## Not tried yet
-
-- Remember the app in front before the box takes the keyboard (`lsappinfo front`) and activate it again when the box lets go.
-- A small native helper that makes the box a real non-activating panel from the start.
-
-Both need a real Mac to judge how they look.

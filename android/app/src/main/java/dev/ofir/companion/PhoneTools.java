@@ -62,7 +62,7 @@ final class PhoneTools implements ChatClient.Tools {
     private boolean allowed, cleared; private String gone = "";
     boolean quiet; // background work, with nobody to ask: only looking, or with own the whole job
     /** What a job in the background can use without the screen the user may be using. */
-    private static final String ALONE = "remember|recall|forget|my_usage|search_screen_memory|use_skill|write_skill|find_tools|use_tool|ask_agent|use_device|set_timer|set_alarm|calendar_event|note_promise|note_decision|watch_for|do_tonight|done_with|start_goal|note_aim|queue_task|my_tasks|brief_me|what_i_did";
+    private static final String ALONE = "remember|recall|forget|my_usage|search_screen_memory|use_skill|write_skill|find_tools|use_tool|ask_agent|use_device|set_timer|set_alarm|calendar_event|note_promise|note_decision|watch_for|do_tonight|done_with|start_goal|answer_goal|decision_outcome|note_aim|queue_task|my_tasks|brief_me|what_i_did";
 
     private final Context c;
     private final Host host;
@@ -513,7 +513,7 @@ final class PhoneTools implements ChatClient.Tools {
             case "set_timer":
                 start(new Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, a.getInt("seconds"))
                         .putExtra(AlarmClock.EXTRA_MESSAGE, a.optString("label")).putExtra(AlarmClock.EXTRA_SKIP_UI, true));
-                return say("The clock app took it, and the timer is running.");
+                return say("Handed to the clock app, which starts it at once.");
             case "set_alarm":
                 start(new Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, a.getInt("hour")).putExtra(AlarmClock.EXTRA_MINUTES, a.getInt("minute"))
                         .putExtra(AlarmClock.EXTRA_MESSAGE, a.optString("label")).putExtra(AlarmClock.EXTRA_SKIP_UI, true));

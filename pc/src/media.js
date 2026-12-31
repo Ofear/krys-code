@@ -21,7 +21,7 @@ async function wiki(words, lang = /[\u0590-\u05ff]/.test(words) ? 'he' : 'en', t
 /** Resolves to { kind: image, data, type } or { kind: video, url } or { kind: youtube, id }, with a title. */
 async function find(u, deep = 0) {
   if (!/^https:/i.test(u)) {
-    const f = u.replace(/^~(?=$|[\\/])/, os.homedir()); let st; try { st = fs.statSync(f); } catch { if (/[\\/]/.test(u) || PIC.test(u) || VID.test(u)) throw new Error('there is no such file.'); const w = await wiki(u); if (!w) throw new Error('no picture was found for these words.'); return { ...await find(w.u, 1), title: w.title }; } if (!st.isFile()) throw new Error('that is not a file.');
+    const f = u.replace(/^~(?=$|[\\/])/, os.homedir()); let st; try { st = fs.statSync(f); } catch { if (/^(?:[~\\/]|[a-z]:)/i.test(u) || PIC.test(u) || VID.test(u)) throw new Error('there is no such file.'); const w = await wiki(u); if (!w) throw new Error('no picture was found for these words.'); return { ...await find(w.u, 1), title: w.title }; } if (!st.isFile()) throw new Error('that is not a file.');
     if (VID.test(f)) return { kind: 'video', url: pathToFileURL(f).href, title: path.basename(f) }; if (!PIC.test(f)) throw new Error('that is not a picture or a video.'); if (st.size > MAX) throw new Error('it is too large to show.');
     return { kind: 'image', data: fs.readFileSync(f), type: 'image/' + path.extname(f).slice(1).toLowerCase().replace('jpg', 'jpeg'), title: path.basename(f) };
   }

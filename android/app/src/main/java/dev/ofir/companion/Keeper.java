@@ -52,7 +52,7 @@ public final class Keeper {
             if (h.now() > w.optLong("until")) { mind.drop(id); h.changed(); if (w.optString("dev").equals(me)) h.tell("I stopped watching", "It never came up: " + what, "", false); continue; }
             if (!w.optString("how").equals("check") || h.now() < w.optLong("next") || !mine(w, w.optLong("next"))) continue;
             mind.change(id, "next", h.now() + w.optInt("every", 60) * 60000L); h.changed();
-            try { r = h.quiet("You are keeping an eye on this for the user: \"" + what + "\"." + (w.optString("last").isEmpty() ? "" : " Last time you found: \"" + w.optString("last") + "\".") + " Look now, at the thing itself: open the page or read the file rather than trust a search. If it has happened, or is something they would want to know at once, answer HAPPENED: followed by what, in one or two sentences with the key fact. Otherwise answer NOT YET: followed by what you see now, in a few words. If you had no way to look, answer CAN'T: and why."); } catch (Exception e) { continue; }
+            try { r = h.quiet("You are keeping an eye on this for the user: \"" + what + "\"." + (w.optString("last").isEmpty() ? "" : " Last time you found: \"" + w.optString("last") + "\".") + " Look now. If it has happened, or is something they would want to know at once, answer HAPPENED: followed by what, in one or two sentences with the key fact. Otherwise answer NOT YET: followed by what you see now, in a few words. If you had no way to look, answer CAN'T: and why."); } catch (Exception e) { continue; }
             Matcher m = LOOK.matcher(r.trim());
             boolean ok = m.matches();
             String k = ok ? m.group(1).toUpperCase(Locale.ROOT) : "NOT YET", text = cut((ok ? m.group(2) : r).trim(), 600);
