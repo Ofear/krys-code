@@ -35,6 +35,8 @@ class Usage {
     const by = new Map(l.map(x => [plain(x.id), x])); for (const w of want) { const x = by.get(w), n = v => Math.max(0, Number(v) || 0) * 1e6; this.d.prices[w] = x ? { ctx: Number(x.context_length) || 0, in: n(x.pricing?.prompt), cached: x.pricing?.input_cache_read ? n(x.pricing.input_cache_read) : n(x.pricing?.prompt), out: n(x.pricing?.completion) } : null; }
     this.d.asked = this.now(); this.save(); return true;
   }
+  /** The words for the AI, with the prices of what was used. */
+  async told(days) { await this.prices(this.models()); return this.words(days); }
   price(provider, model) { return this.d.prices[nameOf(provider, model)] || null; }
   models() { return [...new Set([this.d.days, ...this.others().map(o => o.days || {})].flatMap(d => Object.values(d)).flatMap(d => Object.keys(d.u || {})))].map(k => k.split('|').slice(1)).filter(([p, m]) => p && m); }
   /** Dollars for one line, or null when its price is not known. */

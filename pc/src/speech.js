@@ -1,5 +1,5 @@
 'use strict';
-const clean = s => s.replace(/\[([^\]]+)\]\(https?:\/\/[^)]+\)/g, '$1').replace(/[*`#]+/g, '').trim();
+const clean = s => s.replace(/[\ue200-\ue206]?cite(?:[\ue200-\ue206]?turn\d+[a-z]+\d+)+[\ue200-\ue206]?/g, '').replace(/\[([^[\]]+)\]\(https?:\/\/[^)]+\)/g, '$1').replace(/[*`#]+/g, '').trim();
 /** Cuts a stream of text into speakable sentences. */
 class Sentences {
   constructor() { this.p = ''; }

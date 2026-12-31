@@ -240,7 +240,7 @@ public final class CompanionService extends Service implements RecognitionListen
         who.setSingleLine(true);
         who.setEllipsize(android.text.TextUtils.TruncateAt.END);
         who.setGravity(Gravity.CENTER_VERTICAL);
-        who.setMinHeight((int) (44 * dp));
+        who.setPadding(0, (int) (6 * dp), (int) (10 * dp), 0);
         who.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { switchProvider(); } });
         lang = new TextView(this);
         lang.setTextColor(0xFF8FF0F2);
@@ -254,7 +254,7 @@ public final class CompanionService extends Service implements RecognitionListen
         } });
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(who, new LinearLayout.LayoutParams(0, -2, 1));
+        head.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         head.addView(lang);
         final int maxH = (int) (220 * dp);
         scroll = new ScrollView(this) {
@@ -341,6 +341,7 @@ public final class CompanionService extends Service implements RecognitionListen
         icon(head, R.drawable.ic_keys, "Type", new Runnable() { public void run() { type(); } });
         icon(head, R.drawable.ic_new, "New chat", new Runnable() { public void run() { newChat(); } });
         icon(head, R.drawable.ic_close, "Close", new Runnable() { public void run() { stopAll(); hideCard(); } });
+        card.addView(who, new LinearLayout.LayoutParams(-1, -2)); // on a line of its own, so the name is whole
         card.addView(head, new LinearLayout.LayoutParams(-1, -2));
         cp = new WindowManager.LayoutParams((int) (340 * dp), WindowManager.LayoutParams.WRAP_CONTENT, TYPE_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
@@ -582,8 +583,11 @@ public final class CompanionService extends Service implements RecognitionListen
         if (cardShown) { placeCard(); moveCard(); }
     }
 
+    /** A page of Krys' own settings is open and shows its own crystal, so the one on top would only cover it. */
+    static boolean inSettings;
+    static void settingsOpen(boolean on) { if (inSettings == on) return; inSettings = on; if (here != null && here.figure != null) here.visibility(); }
     private void visibility() {
-        boolean gone = clear || away || picking || android.os.SystemClock.elapsedRealtime() < hiddenUntil;
+        boolean gone = clear || inSettings || away || picking || android.os.SystemClock.elapsedRealtime() < hiddenUntil;
         figure.setVisibility(gone ? View.GONE : View.VISIBLE);
         figure.paused = gone;
         card.setVisibility(clear ? View.GONE : View.VISIBLE);
@@ -822,12 +826,14 @@ public final class CompanionService extends Service implements RecognitionListen
         } }, 12 * 3600000L);
     }
     private int knownSize() { int n = Life.prompt(brain.mind).length() + prefs.about().length(); for (org.json.JSONObject m : brain.mind.memories()) n += m.optString("x").length() + 24; return n; }
-    /** Works something out in the background. It can look, but nothing it might be tricked into can send, tap or change. */
+    /** Works something out in the background. Working on its own it does the job itself, with everything that does not need the screen; otherwise it only looks. */
     private String quiet(String q) throws Exception {
         PhoneTools t = new PhoneTools(this, false, host(-1, null, ""));
         t.quiet = true;
+        t.own = prefs.on("own", true) && prefs.actions();
         t.standing = false;
-        return ai(system().replace("Your answer is read aloud and shown in a small caption, so speak naturally: ", "") + " You are working in the background now; the user is not here. Nobody can answer questions or approve anything. What you write is read later as text, so it may be longer when the task needs it.",
+        if (t.own && reach != null) { List<String> n = new ArrayList<>(); for (Reach.Device d : reach.devices) n.add(d.name); t.devices = n.toArray(new String[0]); }
+        return ai(system().replace("Your answer is read aloud and shown in a small caption, so speak naturally: ", "") + " You are working in the background now; the user is not here. " + (t.own ? "Your tools work and need no approval, so do the job itself with them, to the end. Nobody can answer a question now." : "Nobody can answer questions or approve anything.") + " What you write is read later as text, so it may be longer when the task needs it.",
                 q, t, prefs.provider().search && prefs.on("search", true));
     }
 
@@ -884,7 +890,7 @@ public final class CompanionService extends Service implements RecognitionListen
         String title = n.optString("title"), text = n.optString("text"); int waiting = 0;
         if (quiet) { StringBuilder b = new StringBuilder(); for (org.json.JSONObject x : brain.mind.items("note")) if (x.optLong("seen") == 0) { waiting++; b.append(b.length() > 0 ? "\n" : "").append(x.optString("title")); } if (waiting > 1) { title = waiting + " messages from Krys"; text = b.toString(); } }
         m.notify(quiet ? "quiet" : n.optString("id"), 7, new Notification.Builder(this, quiet ? "quiet" : "news").setSmallIcon(R.drawable.ic_note).setContentTitle(title).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text)).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE)
-                .setContentIntent(PendingIntent.getActivity(this, 7, new Intent(this, SettingsActivity.class).putExtra("page", "self"), PendingIntent.FLAG_IMMUTABLE)).build());
+                .setContentIntent(PendingIntent.getActivity(this, 7, new Intent(this, SettingsActivity.class).putExtra("page", "news"), PendingIntent.FLAG_IMMUTABLE)).build());
     }
 
     // ---- the queue: no request gets lost ----

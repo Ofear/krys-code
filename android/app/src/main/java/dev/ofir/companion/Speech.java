@@ -23,7 +23,7 @@ public final class Speech {
     public String rest() { String s = clean(pending.toString()); pending.setLength(0); return s; }
 
     public static String clean(String s) {
-        return s.replaceAll("\\[([^\\]]+)\\]\\(https?://[^)]+\\)", "$1").replaceAll("[*`#]+", "").trim();
+        return s.replaceAll("[\\x{e200}-\\x{e206}]?cite(?:[\\x{e200}-\\x{e206}]?turn\\d+[a-z]+\\d+)+[\\x{e200}-\\x{e206}]?", "").replaceAll("\\[([^\\[\\]]+)\\]\\(https?://[^)]+\\)", "$1").replaceAll("[*`#]+", "").trim();
     }
 
     public static boolean isHebrew(String s) {

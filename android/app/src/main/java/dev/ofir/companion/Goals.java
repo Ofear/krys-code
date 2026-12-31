@@ -7,7 +7,6 @@ import org.json.*;
 /** Works on goals that take days, a step at a time, on the phone itself. The same rules as the goals in ahead.js: it only looks things up and writes; sending, buying and changing stay with the user. */
 public final class Goals {
     private static final long HOUR = 3600000L, GAP = 2 * HOUR, LATE = 15 * 60000L;
-    private static final int STEPS_A_DAY = 6;
     private final Mind mind; private final Set<String> me; private final Keeper.Host h;
     /** @param me the names this phone goes by as the owner of a goal */
     public Goals(Mind mind, Collection<String> me, Keeper.Host h) { this.mind = mind; this.me = new HashSet<>(me); this.h = h; }
@@ -32,8 +31,7 @@ public final class Goals {
     private void step(JSONObject g) throws JSONException {
         String id = g.optString("id"); long next = g.optLong("next") > 0 ? g.optLong("next") : g.optLong("at");
         if (!g.optString("state").equals("active") || h.now() < next || !mine(g, next)) return;
-        int today = sameDay(g.optLong("day"), h.now()) ? g.optInt("today") : 0; if (today >= STEPS_A_DAY) return;
-        mind.change(id, "next", h.now() + GAP, "day", h.now(), "today", today + 1, "runs", g.optInt("runs") + 1); h.changed();
+        mind.change(id, "next", h.now() + GAP, "runs", g.optInt("runs") + 1); h.changed();
         JSONObject r = null; String why = "";
         try { r = json(h.quiet(work(g))); } catch (Exception e) { why = String.valueOf(e.getMessage()); }
         JSONObject x = mind.item(id); if (x == null || !x.optString("state").equals("active")) return; // stopped meanwhile
@@ -74,7 +72,7 @@ public final class Goals {
                 + "\nToday: " + Life.day(h.now()) + ". This is step " + (g.optInt("runs") + 1) + ".\n\nThe plan so far:\n" + lines(list(g, "plan"), "none yet; make one", p -> "- " + p.optString("state") + ": " + p.optString("what"))
                 + "\n\nWhat you did before:\n" + lines(last(list(g, "log"), 12), "nothing yet", l -> "- " + Life.day(l.optLong("t")) + ": " + l.optString("did")) + "\n\nYour notes:\n" + or(g.optString("notes"), "none")
                 + (g.optString("answered").isEmpty() ? "" : "\n\nThe user has just answered your question \"" + g.optString("ask") + "\": " + g.optString("answered"))
-                + "\n\nTake the next useful step now, properly: look things up, compare, write. You can only look and write; whatever has to be sent, bought, booked or changed belongs to the user, so prepare it completely and put it under \"yours\". Ask only if you can't go on without the answer. Never claim something you did not do or find; keep web addresses in your notes. Answer with JSON only: {\"did\":\"what you did in this step and what came of it, one or two sentences\",\"plan\":[{\"what\":\"\",\"state\":\"done, doing, todo or user\"}],\"notes\":\"everything you need to go on without remembering this, complete, with sources\",\"yours\":[{\"what\":\"something only the user can do\",\"draft\":\"the finished text for it, if any\"}],\"question\":\"one question, or empty\",\"finished\":false,\"result\":\"if finished: the whole result, ready to use\",\"next_hours\":2 to 72}";
+                + "\n\nTake the next useful step now, properly: look things up, compare, write, and do what the goal needs with the tools you have. Put under \"yours\" only what you have no way to do yourself, prepared completely. Ask only if you can't go on without the answer. Never claim something you did not do or find; keep web addresses in your notes. Write everything in the language the goal is written in. Answer with JSON only: {\"did\":\"what you did in this step and what came of it, one or two sentences\",\"plan\":[{\"what\":\"\",\"state\":\"done, doing, todo or user\"}],\"notes\":\"everything you need to go on without remembering this, complete, with sources\",\"yours\":[{\"what\":\"something only the user can do\",\"draft\":\"the finished text for it, if any\"}],\"question\":\"one question, or empty\",\"finished\":false,\"result\":\"if finished: the whole result, ready to use\",\"next_hours\":2 to 72}";
     }
     /** One message a day for each goal at most, in the evening; a question comes at once. */
     private void report() {

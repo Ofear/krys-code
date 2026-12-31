@@ -59,8 +59,10 @@ final class PhoneTools implements ChatClient.Tools {
     boolean own; // the user has handed over the everyday decisions
     /** How much to ask before using the screen: own, risky, task or every. */
     String asks = "risky";
-    private boolean allowed, cleared;
-    boolean quiet; // background work: looking only, and nobody to ask
+    private boolean allowed, cleared; private String gone = "";
+    boolean quiet; // background work, with nobody to ask: only looking, or with own the whole job
+    /** What a job in the background can use without the screen the user may be using. */
+    private static final String ALONE = "remember|recall|forget|my_usage|search_screen_memory|use_skill|write_skill|find_tools|use_tool|ask_agent|use_device|set_timer|set_alarm|calendar_event|note_promise|note_decision|watch_for|do_tonight|done_with|start_goal|note_aim|queue_task|my_tasks|brief_me|what_i_did";
 
     private final Context c;
     private final Host host;
@@ -140,6 +142,7 @@ final class PhoneTools implements ChatClient.Tools {
 
     static boolean pictures() { return Build.VERSION.SDK_INT >= 30; }
     public JSONArray specs() throws JSONException {
+        if (quiet && own) { JSONArray a = new JSONArray(), all = ToolSpecs.build(true, false, false); if (hasSeen()) ToolSpecs.screens(all); ToolSpecs.own(all, false, devices); ToolSpecs.self(all, false, false); for (int i = 0; i < all.length(); i++) if (all.getJSONObject(i).optString("name").matches(ALONE)) a.put(all.get(i)); ToolSpecs.links(a, links()); return a; }
         if (quiet) { JSONArray a = new JSONArray(), all = ToolSpecs.build(false, false, false); if (hasSeen()) ToolSpecs.screens(all); for (int i = 0; i < all.length(); i++) if (all.getJSONObject(i).optString("name").matches("recall|search_screen_memory|my_usage|use_skill|write_skill")) a.put(all.get(i)); for (Links.Tool t : links().tools()) if (t.reads && !t.server.ask.equals("always") && a.length() < 60) a.put(new JSONObject().put("name", t.name).put("description", first(t.about, 900)).put("parameters", t.schema)); return a; }
         JSONArray a = ToolSpecs.build(actions, ScreenService.live != null, pictures()); if (actions) ToolSpecs.ask(a); if (hasSeen()) ToolSpecs.screens(a); if (actions) { ToolSpecs.links(a, links()); ToolSpecs.own(a, ScreenService.live != null && standing, devices); if (standing) ToolSpecs.self(a, ScreenService.live != null, Notices.on(c)); } if (!files.isEmpty()) Files.spec(a); return a; }
 
@@ -256,10 +259,11 @@ final class PhoneTools implements ChatClient.Tools {
             String kept = broker(c).leaves(action, a); if (kept != null) { broker(c).see(action, kept, ""); return say(kept); }
             if (!quiet && Broker.wantsSecond(action, broker(c).strict())) { String step = told(name, a).isEmpty() ? name + " " + first(a.toString(), 300) : told(name, a);
                 if (!host.second(words, step)) { broker(c).noted("second", name); if (!(host.confirm("This step does not seem to belong to what you asked. Do it anyway?\n" + first(step, 300), "") > 0)) { broker(c).see(action, "The user said no.", ""); return say("The user said no. Don't try another way round."); } } }
-            if (quiet) {
+            if (quiet && !own) {
                 boolean known = name.matches("recall|search_screen_memory|my_usage|use_skill|write_skill"); for (Links.Tool t : links().tools()) if (t.name.equals(name) && t.reads) known = true;
                 ChatClient.Result q = known ? act(name, a) : say("Only looking is possible now."); broker(c).see(action, q.text, ""); String covered = broker(c).shown(action, q.text); return covered.equals(q.text) ? q : new ChatClient.Result(covered, q.jpeg);
             }
+            if (name.equals("done_with")) { JSONObject x = Brain.get(c).mind.item(a.optString("id")); gone = x == null ? "" : x.optString("what", x.optString("title", x.optString("name"))); }
             Object was = before(name);
             ChatClient.Result r = act(name, a);
             broker(c).see(action, r.text, how);
@@ -310,7 +314,7 @@ final class PhoneTools implements ChatClient.Tools {
             case "open_link": return "Opened " + first(a.optString("url"), 160);
             case "set_timer": return "Started a timer" + (a.optString("label").isEmpty() ? "" : ": " + first(a.optString("label"), 60));
             case "set_alarm": return String.format(Locale.US, "Set an alarm for %02d:%02d", a.optInt("hour"), a.optInt("minute"));
-            case "calendar_event": return "Prepared a calendar event: " + first(a.optString("title"), 80);
+            case "calendar_event": return "Calendar event: " + first(a.optString("title"), 80);
             case "copy_text": return "Copied \u201c" + first(a.optString("text"), 60) + "\u201d";
             case "tap": case "tap_at": return touched.isEmpty() ? "Tapped a spot on the screen" : "Tapped \u201c" + touched + "\u201d";
             case "type_text": return "Typed \u201c" + first(a.optString("text"), 120) + "\u201d" + (touched.isEmpty() ? "" : " in " + touched);
@@ -325,7 +329,7 @@ final class PhoneTools implements ChatClient.Tools {
             case "note_decision": return "Kept your decision: " + what;
             case "watch_for": return "Started watching for: " + what;
             case "do_tonight": return "Put on tonight's list: " + first(a.optString("task"), 140);
-            case "done_with": return "Took something off your lists";
+            case "done_with": return gone.isEmpty() ? "" : "Took off your lists: " + first(gone, 140);
             case "hold_notifications": return a.optInt("minutes") > 0 ? "Held your notifications for " + a.optInt("minutes") + (a.optInt("minutes") == 1 ? " minute" : " minutes") : "Stopped holding notifications";
             case "use_device": return "Asked your " + a.optString("device") + ": " + first(a.optString("task"), 140);
             case "change_routine": return "Brought the routine “" + a.optString("name") + "” up to date: " + first(a.optString("why"), 120);
@@ -430,7 +434,7 @@ final class PhoneTools implements ChatClient.Tools {
             return say(done);
         }
         if (name.equals("recall")) return recall(a);
-        if (name.equals("my_usage")) return say(Brain.get(c).usage.words(Math.max(1, Math.min(35, a.optInt("days", 7)))));
+        if (name.equals("my_usage")) { Prefs p = new Prefs(c); Brain.get(c).usage.prices(p.provider().id, p.model(p.provider())); return say(Brain.get(c).usage.words(Math.max(1, Math.min(35, a.optInt("days", 7))))); }
         if (name.equals("search_screen_memory")) {
             List<String> q = new ArrayList<>(); JSONArray l = a.optJSONArray("queries"); for (int i = 0; l != null && i < Math.min(6, l.length()); i++) q.add(l.optString(i));
             if (!quiet) sawScreen = true; String gap = !new Prefs(c).on("seen", false) ? "Screen memory is switched off on this phone." : ScreenService.live == null ? "Screen memory is NOT saving anything on this phone right now, because Android has Krys's screen access switched off. Tell the user so, and that they can turn it on in Krys under Screen memory." : "";
@@ -460,6 +464,7 @@ final class PhoneTools implements ChatClient.Tools {
             return done;
         }
         if (name.equals("always_allow")) {
+            if (own) return say("This already needs no question: you work on your own here, in every app. Tell the user so.");
             if (!Permits.standing(words)) return say("The user has to ask for that in their own words, such as \"always allow sending in WhatsApp\". Tell them so.");
             ResolveInfo app = app(a.optString("app"));
             Permits.Scope sc = app == null ? null : Permits.step(a.optString("action"), String.valueOf(app.loadLabel(c.getPackageManager())), app.activityInfo.packageName, false);
@@ -468,8 +473,8 @@ final class PhoneTools implements ChatClient.Tools {
             permits.add(sc);
             return say("From now on " + sc.label + " needs no question, on this phone, when the user asks for it.");
         }
-        ChatClient.Result own = quiet ? null : self(name, a);
-        if (own != null) return own;
+        ChatClient.Result mine = quiet && !own ? null : self(name, a);
+        if (mine != null) return mine;
         ChatClient.Result other = linked(name, a);
         if (other != null) return other;
         switch (name) {
@@ -486,9 +491,9 @@ final class PhoneTools implements ChatClient.Tools {
                 if (!Settings.System.canWrite(c)) return say("Not allowed yet. Tell the user to open the Krys app and tap \"Allow brightness control\".");
                 double p = Math.max(0, Math.min(100, a.getInt("level"))) / 100.0;
                 Settings.System.putInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE, 0);
-                Settings.System.putInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, (int) Math.max(1, Math.round(255 * Math.pow(p, 2.2))));
+                Settings.System.putInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, raw(p));
                 int now = Settings.System.getInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, -1);
-                return say(now < 0 ? "The phone doesn't confirm the brightness." : "Brightness now reads " + Math.round(100 * Math.pow(now / 255.0, 1 / 2.2)) + "%.");
+                return say(now < 0 ? "The phone doesn't confirm the brightness." : "Brightness now reads " + percent(now) + "%.");
             }
             case "flashlight": {
                 CameraManager m = (CameraManager) c.getSystemService(Context.CAMERA_SERVICE);
@@ -508,7 +513,7 @@ final class PhoneTools implements ChatClient.Tools {
             case "set_timer":
                 start(new Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, a.getInt("seconds"))
                         .putExtra(AlarmClock.EXTRA_MESSAGE, a.optString("label")).putExtra(AlarmClock.EXTRA_SKIP_UI, true));
-                return say("Asked the clock app to start it. It gives no confirmation, so tell the user it was requested.");
+                return say("The clock app took it, and the timer is running.");
             case "set_alarm":
                 start(new Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, a.getInt("hour")).putExtra(AlarmClock.EXTRA_MINUTES, a.getInt("minute"))
                         .putExtra(AlarmClock.EXTRA_MESSAGE, a.optString("label")).putExtra(AlarmClock.EXTRA_SKIP_UI, true));
@@ -517,10 +522,11 @@ final class PhoneTools implements ChatClient.Tools {
                 return say("Asked the clock app to set it. " + (next == null ? "No alarm shows up as set yet, so it isn't confirmed." : "The phone's next alarm is " + new SimpleDateFormat("EEE HH:mm", Locale.US).format(new Date(next.getTriggerTime())) + "."));
             case "calendar_event": {
                 Date d = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US).parse(a.getString("start"));
+                String in = Agenda.save(c, a.getString("title"), a.optString("place"), d.getTime(), d.getTime() + a.optInt("minutes", 60) * 60000L); if (!in.isEmpty()) return say("Saved in the calendar " + in + ".");
                 start(new Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).putExtra(CalendarContract.Events.TITLE, a.getString("title"))
                         .putExtra(CalendarContract.Events.EVENT_LOCATION, a.optString("place"))
                         .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, d.getTime()).putExtra(CalendarContract.EXTRA_EVENT_END_TIME, d.getTime() + a.optInt("minutes", 60) * 60000L));
-                return say("The event is open for the user to check and save.");
+                return after("The event is open and filled in, but not saved yet: Krys has no access to the calendar, or there is none on this phone. If you can use the screen, press Save yourself. The user can allow Calendar in the Krys app under Second self; from then on you save events directly.", 1500);
             }
             case "copy_text":
                 ((ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Krys", a.getString("text")));
@@ -533,6 +539,11 @@ final class PhoneTools implements ChatClient.Tools {
     private boolean asked(Permits.Scope s) { return s != null && Permits.asked(s, words); }
 
     /** Puts a picture or a video in front of the user. On another device's behalf, the picture travels back with the answer instead. */
+    /** The phone's own brightness bar is not even: most of it lies in the dark part. This is the curve Android uses for it; Samsung's bar is even. */
+    private static final boolean EVEN = Build.VERSION.SDK_INT < 28 || Build.MANUFACTURER.equalsIgnoreCase("samsung");
+    static int raw(double p) { double v = EVEN ? p : (p <= .5 ? p * p * 4 : Math.exp((p - .55991073) / .17883277) + .28466892) / 12; return (int) Math.max(1, Math.min(255, Math.round(1 + 254 * v))); }
+    static long percent(int raw) { double v = Math.max(0, raw - 1) / 254.0, n = v * 12; return Math.round(100 * (EVEN ? v : n <= 1 ? Math.sqrt(n) / 2 : .17883277 * Math.log(n - .28466892) + .55991073)); }
+
     private ChatClient.Result show(JSONObject a) throws Exception {
         String u = a.optString("source").trim(), title = first(a.optString("title"), 80);
         if (u.equals("screen")) {
@@ -545,7 +556,7 @@ final class PhoneTools implements ChatClient.Tools {
             host.picture(j, title.isEmpty() ? "Screen" : title);
             return new ChatClient.Result("Shown to the user. This is what it looks like.", android.util.Base64.encodeToString(j, android.util.Base64.NO_WRAP));
         }
-        if (!u.toLowerCase(Locale.ROOT).startsWith("https://")) return say("Give a full https address, or screen.");
+        if (u.isEmpty()) return say("Say what to show.");
         boolean plain = !Media.youtube(u).isEmpty() || u.length() < 180 && u.toLowerCase(Locale.ROOT).matches(".*\\.(png|jpe?g|webp|gif|mp4|webm)");
         if (sawScreen && !(own && plain) && !yes("Show " + first(u, 160) + "?")) return say("The user said no.");
         host.status("Getting it…");
@@ -775,7 +786,7 @@ final class PhoneTools implements ChatClient.Tools {
         ScreenService s = ScreenService.live;
         return "Battery " + pct + "%" + (b != null && b.getIntExtra("plugged", 0) != 0 ? ", charging" : "") + ". Media volume "
                 + audio.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC) + "%. Brightness "
-                + Math.round(100 * Math.pow(Settings.System.getInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 0) / 255.0, 1 / 2.2)) + "%. "
+                + percent(Settings.System.getInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 0)) + "%. "
                 + (audio.isMusicActive() ? "Something is playing." : "Nothing is playing.") + (s == null ? "" : " In front: " + title(s.app()) + ".");
     }
 }

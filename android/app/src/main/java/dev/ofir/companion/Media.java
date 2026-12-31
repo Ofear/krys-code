@@ -13,7 +13,24 @@ final class Media {
     static String youtube(String u) { Matcher m = TUBE.matcher(u); return m.find() ? m.group(1) : ""; }
     static boolean home(String h) { return h.toLowerCase(Locale.ROOT).matches("localhost|.*\\.local|(127|10)\\..*|192\\.168\\..*|169\\.254\\..*|172\\.(1[6-9]|2\\d|3[01])\\..*|\\[.*|\\d+"); }
 
-    static Media find(String u) throws IOException { return find(u, 0, false); }
+    static Media find(String u) throws IOException {
+        Matcher page = Pattern.compile("(?i)^https://(\\w+)\\.(?:m\\.)?wikipedia\\.org/wiki/([^?#]+)").matcher(u);
+        boolean words = !u.toLowerCase(Locale.ROOT).startsWith("http"), at = page.find();
+        if (words || at) { Media m = wiki(words ? u : URLDecoder.decode(page.group(2), "UTF-8").replace('_', ' '), words ? u.matches("(?s).*[\\u0590-\\u05ff].*") ? "he" : "en" : page.group(1), at); if (m != null) return m; if (words) throw new IOException("no picture was found for these words."); }
+        Matcher small = Pattern.compile("(?i)^(https://\\w+\\.wikimedia\\.org/wikipedia/\\w+)/thumb/(.+)/[^/]+$").matcher(u.split("\\?")[0]); // Wikimedia hands out only some sizes of a picture; the picture itself is always there
+        try { return find(u, 0, false); } catch (IOException e) { if (!small.find()) throw e; return find(small.group(1).replace("//thumb.", "//upload.") + "/" + small.group(2), 0, false); }
+    }
+    /** The main picture of the Wikipedia article that fits these words best, or of the article with this title. */
+    private static Media wiki(String words, String lang, boolean title) {
+        try {
+            String q = URLEncoder.encode(words, "UTF-8");
+            HttpURLConnection c = open("https://" + lang + ".wikipedia.org/w/api.php?action=query&format=json&prop=pageimages&piprop=thumbnail&pithumbsize=1280&redirects=1&" + (title ? "titles=" + q : "generator=search&gsrlimit=5&gsrsearch=" + q));
+            org.json.JSONObject p = new org.json.JSONObject(new String(read(c), "UTF-8")).getJSONObject("query").getJSONObject("pages"), best = null;
+            for (java.util.Iterator<String> i = p.keys(); i.hasNext(); ) { org.json.JSONObject x = p.getJSONObject(i.next()); if (x.has("thumbnail") && (best == null || x.optInt("index") < best.optInt("index"))) best = x; }
+            if (best == null) return null;
+            Media m = find(best.getJSONObject("thumbnail").getString("source"), 0, true); m.title = best.optString("title"); return m;
+        } catch (IOException | org.json.JSONException e) { return null; }
+    }
     private static Media find(String u, int hops, boolean deep) throws IOException {
         Media m = new Media();
         String id = youtube(u);
@@ -43,7 +60,7 @@ final class Media {
         if (!x.getProtocol().equals("https") || home(x.getHost())) throw new IOException("that address is not on the public web.");
         HttpURLConnection c = (HttpURLConnection) x.openConnection();
         c.setInstanceFollowRedirects(false); c.setConnectTimeout(15000); c.setReadTimeout(20000);
-        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150 Mobile Safari/537.36");
+        c.setRequestProperty("User-Agent", x.getHost().matches("(?i).*\\.wiki[pm]edia\\.org") ? "Krys (https://github.com/Ofear/krys)" : "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150 Mobile Safari/537.36");
         return c;
     }
     private static byte[] read(HttpURLConnection c) throws IOException { try (InputStream i = c.getInputStream()) { ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[16384]; for (int n; (n = i.read(b)) > 0; ) { o.write(b, 0, n); if (o.size() > MAX) throw new IOException("it is too large to show."); } return o.toByteArray(); } }

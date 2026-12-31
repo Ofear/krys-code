@@ -83,8 +83,9 @@ public final class Life {
             case "done_with": {
                 JSONObject x = mind.item(a.optString("id"));
                 if (x == null) return "There is nothing with that id.";
+                String gone = x.optString("what", x.optString("title", x.optString("name")));
                 mind.drop(x.optString("id"));
-                return "Done.";
+                return "Done. Taken off the list: " + gone;
             }
             case "use_routine": {
                 String w = a.optString("name").trim().toLowerCase(Locale.ROOT);
@@ -92,7 +93,7 @@ public final class Life {
                 List<String> names = new ArrayList<>();
                 for (JSONObject r : mind.items("routine")) { String n = r.optString("name").toLowerCase(Locale.ROOT); names.add(r.optString("name")); if (n.equals(w) || x == null && !w.isEmpty() && (n.contains(w) || w.contains(n))) x = r; }
                 if (x == null) return "There is no routine by that name. Routines: " + (names.isEmpty() ? "none" : String.join(", ", names));
-                return "The user taught you this on their " + x.optString("on") + ". Do the same, adapting to what is on the screen and to what they ask for now. If a step no longer fits, find the new way, check that it worked, and then use change_routine.\n" + x.optString("steps");
+                return "The user taught you this on their " + x.optString("on") + ". Do the same, adapting to what is on the screen and to what they ask for now. What they did not mention stays as it is on the screen, or takes the value that was shown, so go through to the last step without asking about it. If a step no longer fits, find the new way, check that it worked, and then use change_routine.\n" + x.optString("steps");
             }
             case "change_routine": {
                 String w = a.optString("name").trim(), steps = a.optString("steps").trim();
@@ -106,7 +107,7 @@ public final class Life {
             case "start_goal": {
                 if (a.optString("goal").trim().isEmpty()) return "Say what the goal is.";
                 if (openGoals(mind) >= 5) return "There are five already. Ask which one to stop.";
-                return "Taken on [" + goal(mind, a.optString("goal"), a.optString("done_when"), when(a.optString("by"), 0), me).optString("id") + "]. This " + device + " does the work by itself, or another device when this one can't: up to six steps a day, only looking things up and preparing, with a report in the evening. Tell the user that in one sentence.";
+                return "Taken on [" + goal(mind, a.optString("goal"), a.optString("done_when"), when(a.optString("by"), 0), me).optString("id") + "]. This " + device + " does the work by itself, or another device when this one can't, step by step, with a report in the evening. Tell the user that in one sentence.";
             }
             case "answer_goal": {
                 JSONObject x = mind.item(a.optString("id").trim()); if (x == null || !x.optString("k").equals("goal")) return "There is no goal with that id.";

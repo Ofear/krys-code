@@ -79,8 +79,8 @@ public final class ToolSpecs {
     static void own(JSONArray a, boolean screen, String[] devices) throws JSONException {
         if (screen) add(a, "always_allow", "Only when the user says you may always do something without asking, or to stop asking about it. The app shows them exactly what they would allow. Paying, deleting, installing, publishing and passwords can never be allowed for good.",
                 "action", "action", p("string", "everything: when they want you to work on your own from now on and ask only about what matters. send: sending messages in one app. save: saving in one app", "send", "save", "everything"), "app", p("string", "Which app"));
-        add(a, "show_user", "Show the user a picture or a video: from the web, or this phone's screen. Use it whenever they ask to see something, such as a place, a person, a product or a clip. For the web, first search, then give an address you really found: a direct picture or video file, a YouTube link, or a page whose main picture fits. Never invent one. For a screenshot of another device, use use_device and ask it to show its screen.", "source",
-                "source", p("string", "https address, or the word screen for a screenshot of this phone"), "title", p("string", "A short caption"));
+        add(a, "show_user", "Show the user a picture or a video: from the web, or this phone's screen. For a well-known place, person, animal or thing, give just its name as the source, and its picture is found for you. Use it whenever they ask to see something, such as a place, a person, a product or a clip. For the web, first search, then give an address you really found: a direct picture or video file, a YouTube link, or a page whose main picture fits. Never invent one. For a screenshot of another device, use use_device and ask it to show its screen.", "source",
+                "source", p("string", "The name of a well-known thing, an https address, or the word screen for a screenshot of this phone"), "title", p("string", "A short caption"));
         if (devices.length > 0) add(a, "use_device", "Do something on another of the user's own devices: " + String.join(", ", devices) + ". The Krys there sees its screen, uses its apps and reports back.",
                 "device,task", "device", p("string", "Which one", devices), "task", p("string", "The whole request in plain words, with every detail needed; it knows nothing of this conversation"));
     }
@@ -115,7 +115,7 @@ public final class ToolSpecs {
                 "url", "url", p("string", "The full address, with any text URL-encoded"));
         add(a, "set_timer", "Start a countdown timer.", "seconds", "seconds", p("integer", "Length in seconds"), "label", p("string", "Short name"));
         add(a, "set_alarm", "Set an alarm.", "hour,minute", "hour", p("integer", "0 to 23"), "minute", p("integer", "0 to 59"), "label", p("string", "Short name"));
-        add(a, "calendar_event", "Open a prefilled new calendar event for the user to check and save.", "title,start", "title", p("string", "Title"),
+        add(a, "calendar_event", "Put an event into the user's calendar. Without calendar access it opens the event filled in, to be saved on the screen.", "title,start", "title", p("string", "Title"),
                 "start", p("string", "Local start, as 2026-12-31T18:30"), "minutes", p("integer", "Length, default 60"), "place", p("string", "Location"));
         add(a, "copy_text", "Put text on the clipboard.", "text", "text", p("string", "The text"));
         add(a, "hide_crystal", "Hide yourself. Give minutes, or leave it out to stay hidden until the current video stops.", "", "minutes", p("integer", "How long"));

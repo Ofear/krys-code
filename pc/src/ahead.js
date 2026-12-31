@@ -1,7 +1,7 @@
 'use strict';
 /** Looks ahead for the user: works on goals for days, notices what they will need, finds problems while they are still small, and says when their days drift from what matters to them.
  *  Everything here can only look things up and write. Sending, buying and changing stay with the user, or with a normal request they make. Kept in the shared mind as goal, aim, hint and risk. */
-const { day } = require('./life'), HOUR = 36e5, DAY = 864e5, WEEK = 7 * DAY, STEPS_A_DAY = 6, GAP = 2 * HOUR;
+const { day } = require('./life'), HOUR = 36e5, DAY = 864e5, WEEK = 7 * DAY, GAP = 2 * HOUR;
 const cut = (s, n) => String(s || '').replace(/[ \t]+/g, ' ').trim().slice(0, n), one = (s, n) => cut(s, n * 2).replace(/\s+/g, ' ').slice(0, n);
 const json = t => { try { return JSON.parse(String(t).replace(/```(?:json)?/g, '').match(/\{[\s\S]*\}/)[0]); } catch { return null; } };
 const list = v => (Array.isArray(v) ? v : []).filter(Boolean), sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
@@ -19,8 +19,7 @@ class Ahead {
   async goals() {
     for (const g of this.mind().items('goal')) {
       if (g.state !== 'active' || this.now() < (g.next || 0) || !this.mine(g, g.next || g.at)) continue;
-      const today = sameDay(g.day || 0, this.now()) ? g.today || 0 : 0; if (today >= STEPS_A_DAY) continue;
-      this.mind().change(g.id, { next: this.now() + GAP, day: this.now(), today: today + 1, runs: (g.runs || 0) + 1 }); this.changed(); let r, why = '';
+      this.mind().change(g.id, { next: this.now() + GAP, runs: (g.runs || 0) + 1 }); this.changed(); let r, why = '';
       try { r = json(await this.quiet(this.work(g))); } catch (e) { why = e.message; }
       const x = this.mind().item(g.id); if (!x || x.state !== 'active') continue; // stopped meanwhile
       if (!r?.did) { const fails = (x.fails || 0) + 1; this.mind().change(g.id, { fails, ...(fails > 2 ? { state: 'waiting', ask: `I tried three times and got nowhere${why ? `: ${one(why, 160)}` : ''}. Should I go on, or do it differently?`, asked: 0 } : {}) }); this.changed(); continue; }
@@ -35,7 +34,7 @@ class Ahead {
     }
   }
   work(g) {
-    return `You are working on a goal of the user over several days, a step at a time, while they do other things.\n\nThe goal: ${g.what}\nIt is reached when: ${g.done || 'the user would agree that it is; settle on something you can check'}${g.by ? `\nBy: ${day(g.by)}` : ''}\nToday: ${day(this.now())}. This is step ${(g.runs || 0) + 1}.\n\nThe plan so far:\n${list(g.plan).map(p => `- ${p.state}: ${p.what}`).join('\n') || 'none yet; make one'}\n\nWhat you did before:\n${list(g.log).slice(-12).map(l => `- ${day(l.t)}: ${l.did}`).join('\n') || 'nothing yet'}\n\nYour notes:\n${g.notes || 'none'}${g.answered ? `\n\nThe user has just answered your question "${g.ask}": ${g.answered}` : ''}\n\nTake the next useful step now, properly: look things up, compare, write. You can only look and write; whatever has to be sent, bought, booked or changed belongs to the user, so prepare it completely and put it under "yours". Ask only if you can't go on without the answer. Never claim something you did not do or find; keep web addresses in your notes. Answer with JSON only: {"did":"what you did in this step and what came of it, one or two sentences","plan":[{"what":"","state":"done, doing, todo or user"}],"notes":"everything you need to go on without remembering this, complete, with sources","yours":[{"what":"something only the user can do","draft":"the finished text for it, if any"}],"question":"one question, or empty","finished":false,"result":"if finished: the whole result, ready to use","next_hours":2 to 72}`;
+    return `You are working on a goal of the user over several days, a step at a time, while they do other things.\n\nThe goal: ${g.what}\nIt is reached when: ${g.done || 'the user would agree that it is; settle on something you can check'}${g.by ? `\nBy: ${day(g.by)}` : ''}\nToday: ${day(this.now())}. This is step ${(g.runs || 0) + 1}.\n\nThe plan so far:\n${list(g.plan).map(p => `- ${p.state}: ${p.what}`).join('\n') || 'none yet; make one'}\n\nWhat you did before:\n${list(g.log).slice(-12).map(l => `- ${day(l.t)}: ${l.did}`).join('\n') || 'nothing yet'}\n\nYour notes:\n${g.notes || 'none'}${g.answered ? `\n\nThe user has just answered your question "${g.ask}": ${g.answered}` : ''}\n\nTake the next useful step now, properly: look things up, compare, write, and do what the goal needs with the tools you have. Put under "yours" only what you have no way to do yourself, prepared completely. Ask only if you can't go on without the answer. Never claim something you did not do or find; keep web addresses in your notes. Write everything in the language the goal is written in. Answer with JSON only: {"did":"what you did in this step and what came of it, one or two sentences","plan":[{"what":"","state":"done, doing, todo or user"}],"notes":"everything you need to go on without remembering this, complete, with sources","yours":[{"what":"something only the user can do","draft":"the finished text for it, if any"}],"question":"one question, or empty","finished":false,"result":"if finished: the whole result, ready to use","next_hours":2 to 72}`;
   }
   /** One card a day for each goal at most; a question comes at once. When the user is away from here, the card waits for them, and the phone tells them. */
   report() {

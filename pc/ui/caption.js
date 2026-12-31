@@ -60,7 +60,8 @@ function open(on) { $('steps').hidden = !on; $('prog').ariaExpanded = String(!!o
 function progress() {
   clearInterval(ticking); const l = P?.steps || [], n = l.length; $('prog').hidden = !P || P.ended && !n; if ($('prog').hidden) { open(false); return; }
   const at = l.findLast(s => s.s === 'now'), item = (kind, mark, text, time) => { const li = document.createElement('li'), i = document.createElement('i'), t = document.createElement('span'), m = document.createElement('small'); li.className = kind; i.textContent = mark; t.textContent = text; t.dir = 'auto'; m.textContent = time; li.append(i, t, m); return li; };
-  $('now').textContent = P.ended ? `${HOW[P.how] || 'Done'}, ${n} step${n === 1 ? '' : 's'}` : at ? `Step ${l.indexOf(at) + 1}: ${at.x}` : n ? `${n} step${n === 1 ? '' : 's'} done, thinking` : 'Thinking';
+  const bad = P.how === 'done' ? l.filter(s => s.s === 'failed').length : 0;
+  $('now').textContent = P.ended && bad ? `${n} step${n === 1 ? '' : 's'}, ${bad} did not work` : P.ended ? `${HOW[P.how] || 'Done'}, ${n} step${n === 1 ? '' : 's'}` : at ? `Step ${l.indexOf(at) + 1}: ${at.x}` : n ? `${n} step${n === 1 ? '' : 's'} done, thinking` : 'Thinking';
   const down = $('steps').scrollTop + $('steps').clientHeight > $('steps').scrollHeight - 20;
   $('steps').replaceChildren(...l.map(s => item(s.s, MARK[s.s], s.x, s.s === 'now' ? '' : long(s.ms))), ...(!P.ended && !at ? [item('think', '●', 'Thinking', '')] : []), ...(P.next ? [item('next', '→', 'Next in the queue: ' + P.next, '')] : []));
   if (down) $('steps').scrollTop = 1e6;

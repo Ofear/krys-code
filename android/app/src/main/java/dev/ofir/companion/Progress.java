@@ -47,7 +47,38 @@ public final class Progress {
             case "remember": return "Remember: " + words(a.optString("fact"));
             case "forget": return "Forget something I remember";
             case "find_tools": return "Look for a tool: " + words(a.optString("query"));
-            default: String plain = words(name.equals("use_tool") ? a.optString("name") : name).replace('_', ' ');
+            case "note_promise": return "Keep your promise: " + words(a.optString("what"));
+            case "note_decision": return "Keep your decision: " + words(a.optString("what"));
+            case "decision_outcome": return "Keep how a decision turned out";
+            case "watch_for": return "Watch for you: " + words(a.optString("what"));
+            case "do_tonight": return "Put on tonight’s list: " + words(a.optString("task"));
+            case "done_with": return "Take it off your lists";
+            case "note_aim": return "Keep what matters to you: " + words(a.optString("what"));
+            case "start_goal": return "Take on a goal: " + words(a.optString("goal"));
+            case "answer_goal": return a.optBoolean("pause") ? "Pause a goal" : "Go on with a goal";
+            case "answer_hint": return "Keep your answer";
+            case "note_slip": return "Keep what did not work, to learn from it";
+            case "always_allow": return "Look at what I may do without asking";
+            case "ask_future_me": return "Ask you, one year from now";
+            case "brief_me": return "Look up what I know about " + words(a.optString("person"));
+            case "use_routine": return "Do your routine " + words(a.optString("name"));
+            case "change_routine": return "Bring the routine " + words(a.optString("name")) + " up to date";
+            case "teach_me": return "Watch how you do it: " + words(a.optString("name"));
+            case "find_time": return "Work out a time that suits you both";
+            case "my_usage": return "Look at how much I used";
+            case "undo": return "Take something back";
+            case "use_idea": return a.optBoolean("yes") ? "Take up an idea for getting better" : "Drop an idea for getting better";
+            case "forget_screens": return "Erase what I saw on your screens";
+            case "hide_crystal": return "Hide";
+            case "flashlight": return "Turn the flashlight " + (a.optBoolean("on") ? "on" : "off");
+            case "set_alarm": return String.format(Locale.ROOT, "Set an alarm for %02d:%02d", a.optInt("hour"), a.optInt("minute"));
+            case "calendar_event": return "Put in your calendar: " + words(a.optString("title"));
+            case "hold_notifications": return a.optInt("minutes") > 0 ? "Hold your notifications" : "Let your notifications through again";
+            case "held_notifications": return "Look at the notifications I held";
+            case "read_aloud": return "Read it to you";
+            case "tap_at": return a.optString("what").isEmpty() ? "Tap something on the screen" : "Tap “" + words(a.optString("what")) + "”" + on;
+            case "ask_agent": return "Ask " + words(a.optString("agent")) + ": " + words(a.optString("message"));
+            default: String plain = words((name.equals("use_tool") ? a.optString("name") : name).replaceFirst("^.+?__", "").replace('_', ' '));
                 return !service.isEmpty() ? "Use " + service + ": " + plain : plain.isEmpty() ? "Work" : Character.toUpperCase(plain.charAt(0)) + plain.substring(1);
         }
     }
@@ -73,6 +104,8 @@ public final class Progress {
     /** One line: the step it is at and the time; "" when there is nothing to tell. */
     public synchronized String line(long now) {
         int n = steps.size(); String all = n + " step" + (n == 1 ? "" : "s"), t = "  ·  " + time((ended == 0 ? now : ended) - started); Step at = at();
+        int bad = 0; if (how.equals("done")) for (Step s : steps) if (s.s.equals("failed")) bad++;
+        if (ended != 0 && bad > 0) return all + ", " + bad + " did not work" + t;
         if (ended != 0) return n == 0 ? "" : (how.equals("failed") ? "Did not work" : how.equals("stopped") ? "Stopped" : how.equals("waiting") ? "Needs your yes" : how.equals("queued") ? "Waits for the screen" : "Done") + ", " + all + t;
         return (at != null ? "Step " + (steps.indexOf(at) + 1) + ": " + at.x : n > 0 ? all + " done, thinking" : "Thinking") + t;
     }

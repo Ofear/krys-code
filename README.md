@@ -48,7 +48,7 @@ Leave it running, and say:
 
 ## Can I trust it with my screen?
 
-- **It asks before what matters:** paying, deleting, installing, or sending something you did not ask for. You can make it ask before every single step.
+- **You choose how much it asks.** From the start it works on its own: what you ask for is done without more questions, and Krys itself decides when something is worth asking. Under Abilities you can make it ask before risky steps, once per request, or before every single step.
 - **You can see what it did,** and undo some of it, such as a changed setting. A message that was sent stays sent.
 - **There is no Krys server.** What you ask, and the screen when it has to look, goes straight to the AI you chose. Your voice goes to OpenAI, or to your phone’s own speech service. No account with us, no ads, no tracking.
 - **Your memory is yours.** Your devices share it, encrypted, through your own Google Drive, and only if you connect it. Read it, correct it or erase it at any time.
@@ -90,7 +90,7 @@ flowchart TD
     subgraph krys["💎 Krys, on your device"]
         crystal["The crystal<br>hears you, answers you"]
         core["The request<br>your words + what Krys remembers"]
-        check{"Does this step<br>need your yes?"}
+        check{"Do you want to be<br>asked here?"}
         tools["Krys does it<br>looks, clicks, types, opens apps, uses your services"]
         memory[("Memory<br>people, promises, past talks")]
     end
@@ -117,7 +117,7 @@ flowchart TD
     class you,voice,ai,drive,other out
 ```
 
-Steps 3 and 4 repeat until the job is done. The yellow check is ordinary code on your device, so neither the AI nor a text on your screen can talk it round. Only you can loosen it.
+Steps 3 and 4 repeat until the job is done. The yellow check follows what you chose under Abilities. With “Only what matters”, the setting from the start, no fixed rule stops a step: Krys decides by itself when to ask you.
 
 ---
 

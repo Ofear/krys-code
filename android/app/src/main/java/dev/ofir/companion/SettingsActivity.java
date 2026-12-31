@@ -60,8 +60,8 @@ public final class SettingsActivity extends Activity {
             public void onReceiveValue(String handled) { if (!"true".equals(handled)) finish(); }
         });
     }
-    @Override protected void onResume() { super.onResume(); web.onResume(); Brain.front = this; push(); brain.pull(); Updates.look(() -> runOnUiThread(this::push), 6 * 3600000L); }
-    @Override protected void onPause() { super.onPause(); if (Brain.front == this) Brain.front = null; voice.stop(); event("sample", "idle"); web.onPause(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); Brain.front = this; web.evaluateJavascript("window.__page&&__page()", null); if (checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED && checkSelfPermission(Manifest.permission.WRITE_CALENDAR) != PackageManager.PERMISSION_GRANTED) permission("calendar"); push(); brain.pull(); Updates.look(() -> runOnUiThread(this::push), 6 * 3600000L); }
+    @Override protected void onPause() { super.onPause(); CompanionService.settingsOpen(false); if (Brain.front == this) Brain.front = null; voice.stop(); event("sample", "idle"); web.onPause(); }
     @Override protected void onDestroy() { brain.watch(null); voice.shutdown(); web.destroy(); super.onDestroy(); }
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { push(); }
 
@@ -205,6 +205,7 @@ public final class SettingsActivity extends Activity {
             case "goalDo": { String w = a.getString(1); JSONObject g = brain.mind.item(a.getString(0)); if (g != null && g.optString("k").equals("goal")) { if (w.equals("pause")) brain.mind.change(a.getString(0), "state", "paused"); else brain.mind.change(a.getString(0), "state", "active", "next", System.currentTimeMillis(), "fails", 0, "answered", w.equals("answer") ? a.optString(2) : g.optString("answered")); brain.changed(); } reply(id, state(), null); return; }
             case "addAim": { String w = a.getString(0).trim(); if (!w.isEmpty() && brain.mind.items("aim").size() < 7) brain.mind.keep("aim", new JSONObject().put("what", w.length() > 200 ? w.substring(0, 200) : w)); brain.changed(); reply(id, state(), null); return; }
             case "hint": brain.mind.change(a.getString(0), "state", a.optBoolean(1) ? "yes" : "no", "told", System.currentTimeMillis()); brain.changed(); reply(id, state(), null); return;
+            case "page": CompanionService.settingsOpen(!a.getString(0).isEmpty() && !a.getString(0).equals("look")); reply(id, null, null); return;
             case "usagePrices": new Thread(new Runnable() { public void run() { brain.usage.prices(prefs.provider().id, prefs.model(prefs.provider())); runOnUiThread(new Runnable() { public void run() { try { reply(id, state(), null); } catch (Exception e) { reply(id, null, String.valueOf(e.getMessage())); } } }); } }, "prices").start(); return;
             case "forgetSeen": brain.forgetSeen(a.optLong(0)); reply(id, state(), null); return;
             case "pauseSeen": prefs.sp.edit().putLong("seenQuiet", a.optLong(0) > 0 ? System.currentTimeMillis() + a.optLong(0) * 60000 : 0).apply(); reply(id, state(), null); return;
@@ -426,7 +427,7 @@ public final class SettingsActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 33 && !prefs.on("askedPost", false)) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 3);
             else startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
             prefs.sp.edit().putBoolean("askedPost", true).apply();
-        } else if (what.equals("calendar")) requestPermissions(new String[]{Manifest.permission.READ_CALENDAR}, 2);
+        } else if (what.equals("calendar")) requestPermissions(new String[]{Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR}, 2);
     }
 
     /** Goes as close to Krys's own switch as this phone allows: its page, then the installed services list, then the main page. */

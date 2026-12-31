@@ -112,3 +112,15 @@ test('the phone and the computer run a script inside the very same wrapper', () 
   const { WORKER } = require('../src/skillbox'), java = require('node:fs').readFileSync(__dirname + '/../../android/app/src/main/java/dev/ofir/companion/Skills.java', 'utf8');
   A.ok(java.includes(`static final String WORKER = "${WORKER}";`)); A.ok(!/["\\]/.test(WORKER), 'it goes into both languages as it is');
 });
+
+test('working on its own, the background does the job itself: it runs commands and reads pages, and nothing there needs somebody present', async () => {
+  const d = require('node:fs').mkdtempSync(require('node:os').tmpdir() + '/night-'), t = new Tools({ dive: null, quiet: true, own: true, commands: 'read', self: { mind: new Mind(), me: { id: 'pc1' }, changed() {} }, host: { status() {}, confirm: async () => { throw new Error('nobody is there'); }, room: { go: async u => 'page ' + u }, script: async () => '' } });
+  A.match((await t.run('run_command', { command: `echo 880 > ${d}/total.txt && cat ${d}/total.txt`, why: 'write the total' })).text, /880/); A.match((await t.run('own_browser', { action: 'open', url: 'https://example.com' })).text, /^page https/); A.ok(!t.specs.some(x => ['ask_user', 'teach_me', 'click'].includes(x.name)));
+  const asks = new Tools({ dive: null, quiet: true, commands: 'read', self: { mind: new Mind(), me: { id: 'pc1' }, changed() {} }, host: { status() {}, confirm: async () => false, script: async () => '' } }); A.match((await asks.run('run_command', { command: `touch ${d}/x` })).text, /Only looking/, 'where the user is asked, it still only looks');
+});
+
+test('a form is filled in one go, with one look at the end', async () => {
+  let looks = 0; const did = [], t = new Tools({ own: true, dive: { view: { jpeg: '' }, title: () => 'Shop', point: (x, y) => ({ point: [x, y] }), act: async a => { did.push(a.text ?? a.key?.chord.join('+') ?? 'click'); return ''; }, see: async () => { looks++; return { jpeg: 'x', width: 10, height: 10 }; } }, host: { status() {}, letThrough() {}, hideForLook() {}, paste: async (x, f) => { did.push(x); return ''; }, confirm: async () => true } });
+  if (process.platform !== 'linux') return; const r = await t.run('fill_form', { app: 'Shop', fields: [{ x: 1, y: 1, field: 'Name', text: 'Ruth' }, { x: 2, y: 2, field: 'City', text: 'Paris' }], press: { x: 3, y: 3, what: 'Save' } });
+  A.match(r.text, /^Sent\./); A.deepEqual(did, ['click', 'ctrl+a', 'Ruth', 'click', 'ctrl+a', 'Paris', 'click']); A.equal(looks, 7, 'a fresh picture before each step, and one for the AI at the end');
+});

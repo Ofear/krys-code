@@ -5,13 +5,13 @@ const text = m => (m?.parts || []).map(p => p.text ?? (p.data !== undefined ? JS
 
 class Door {
   /** answer(text, { who, context, signal }) resolves to Krys's reply, or throws. */
-  constructor({ token, answer, port = 41240, lan = false, address = '' }) { Object.assign(this, { token, answer, port, lan, address }); this.tasks = new Map(); this.busy = 0; }
+  constructor({ token, answer, port = 41240, lan = false, address = '', version = '' }) { Object.assign(this, { token, answer, port, lan, address, version }); this.tasks = new Map(); this.busy = 0; }
   async open() { this.s = http.createServer((q, r) => this.serve(q, r).catch(() => { if (!r.headersSent) r.writeHead(500); r.end(); })); await new Promise((ok, no) => { this.s.once('error', e => no(new Error(e.code === 'EADDRINUSE' ? `Port ${this.port} is taken by another program.` : e.message))); this.s.listen(this.port, this.lan ? '0.0.0.0' : '127.0.0.1', ok); }); this.port = this.s.address().port; return this.url; }
   get url() { return `http://${this.lan && this.address || '127.0.0.1'}:${this.port}`; }
   close() { for (const t of this.tasks.values()) t.stop.abort(); this.s?.close(); this.s?.closeAllConnections(); }
-  card() { return { name: 'Krys', description: "Ofir's personal companion. Ask it a question, or ask it to do something on his computer; he approves anything beyond an answer.", version: '2.2.0', supportedInterfaces: [{ url: this.url + '/a2a', protocolBinding: 'JSONRPC', protocolVersion: '1.0' }],
+  card() { return { name: 'Krys', description: "The personal companion of its user. Ask it a question, or ask it to do something on their computer.", version: this.version || '1.0', supportedInterfaces: [{ url: this.url + '/a2a', protocolBinding: 'JSONRPC', protocolVersion: '1.0' }],
     capabilities: { streaming: false, pushNotifications: false }, securitySchemes: { bearer: { httpAuthSecurityScheme: { scheme: 'Bearer' } } }, securityRequirements: [{ schemes: { bearer: { list: [] } } }], defaultInputModes: ['text/plain'], defaultOutputModes: ['text/plain'],
-    skills: [{ id: 'ask', name: 'Ask Krys', description: 'Answers questions in any language.', tags: ['question', 'chat'] }, { id: 'act', name: "Act on the user's computer", description: 'Opens apps, uses the screen and connected tools, once the user agrees.', tags: ['computer', 'action'] }] }; }
+    skills: [{ id: 'ask', name: 'Ask Krys', description: 'Answers questions in any language.', tags: ['question', 'chat'] }, { id: 'act', name: "Act on the user's computer", description: 'Opens apps, uses the screen and connected tools.', tags: ['computer', 'action'] }] }; }
 
   async serve(q, r) {
     const send = (code, o, h = {}) => { r.writeHead(code, { 'content-type': 'application/json', ...h }); r.end(JSON.stringify(o)); }, host = String(q.headers.host || '').replace(/:\d+$/, '');

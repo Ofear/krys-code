@@ -8,7 +8,7 @@ test('progress: each step has a start, a time and an outcome', () => {
 });
 test('progress: a step is said in plain words', () => {
   A.strictEqual(label('run_command', { command: 'cat notes.txt', why: 'Read your notes' }), 'Read your notes'); A.strictEqual(label('run_command', { command: 'cat  notes.txt' }), 'Run cat notes.txt'); A.strictEqual(label('click', { what: 'Save', app: 'Gmail' }), 'Click “Save” in Gmail');
-  A.strictEqual(label('use_tool', { name: 'list_events' }, 'Calendar'), 'Use Calendar: list events'); A.strictEqual(label('my_usage'), 'My usage'); A.strictEqual(label('press_keys', { keys: ['ctrl', 's'] }), 'Press ctrl+s');
+  A.strictEqual(label('use_tool', { name: 'list_events' }, 'Calendar'), 'Use Calendar: list events'); A.strictEqual(label('my_usage'), 'Look at how much I used'); A.strictEqual(label('press_keys', { keys: ['ctrl', 's'] }), 'Press ctrl+s');
 });
 test('progress: the tool runner tells of every step, also of one that only looks, fails or is stopped', async () => {
   const l = [], host = { status() {}, clipboard: () => 'x', began: (n, a) => { const s = [n]; l.push(s); return o => s.push(o === undefined ? 'cut' : String(o).slice(0, 19)); } };

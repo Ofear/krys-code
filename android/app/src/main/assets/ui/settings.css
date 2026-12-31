@@ -1,4 +1,4 @@
-html { background: var(--void); -webkit-tap-highlight-color: transparent; }
+html { background: var(--void); color-scheme: dark; scrollbar-color: var(--line) transparent; -webkit-tap-highlight-color: transparent; }
 body { min-height: 100vh; overscroll-behavior: none; }
 #top { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 4px; background: var(--void); padding: 10px 20px 10px 8px; }
 #top h1 { font-size: 24px; } #back { padding: 11px; border-radius: 14px; } #back:hover { background: var(--deep); }

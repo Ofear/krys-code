@@ -17,8 +17,8 @@ textarea::placeholder{color:var(--fog)}
 #yn{display:flex;flex-wrap:wrap;gap:8px;margin:14px 14px 6px 0}
 #yn button{flex:1;padding:11px;font-weight:600;border-radius:14px;background:var(--lift)}
 #yn #always{flex-basis:100%;background:none;box-shadow:inset 0 0 0 1px var(--line);font-weight:550}#yn #yes{background:var(--ice);color:#04161c}
-footer{display:flex;align-items:center;margin-top:6px;color:var(--fog)}
-#who{font-size:13.5px;padding:8px 10px 8px 0;flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default}
+footer{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;margin-top:6px;color:var(--fog)}
+#who{font-size:13.5px;padding:4px 12px 2px 0;flex:1 0 100%;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default}
 #who.more{cursor:pointer}#who.more:hover,footer .b:hover{color:var(--frost)}
 #prog{display:flex;align-items:center;gap:8px;width:calc(100% - 12px);margin:8px 0 2px;padding:7px 10px;border-radius:10px;background:var(--lift);font-size:13.5px;text-align:left}#prog[hidden],#steps[hidden]{display:none}
 #prog .i{width:13px;height:13px;flex:none;color:var(--fog);transition:transform .15s}#prog[aria-expanded=true] .i{transform:rotate(90deg)}#now{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#clock{color:var(--fog);font-variant-numeric:tabular-nums}

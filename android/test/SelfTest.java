@@ -84,7 +84,7 @@ public class SelfTest { static int bad; static void ok(boolean b, String n) { Sy
   ok(p.all(9000, "Water the plants").equals("✓  Look  ·  3 s\n✕  Tap  ·  2 s\n●  Wait  ·  2 s\n→  Next in the queue: Water the plants"), "progress: all steps, a line each"); p.end("stopped", 70000); p.over(c, "late", 80000); p.end("done", 90000);
   ok(p.line(99000).equals("Stopped, 3 steps  ·  1:09 min") && p.log().getJSONObject(2).getString("s").equals("stopped") && seen[0] == 6, "progress: the first end counts, and what was open was stopped");
   Progress q = new Progress(() -> { }, 0); q.end("done", 5); ok(q.line(9).isEmpty(), "progress: a plain answer has nothing to show");
-  ok(Progress.label("tap", new JSONObject().put("what", "Send"), "").equals("Click “Send”") && Progress.label("use_tool", new JSONObject().put("name", "list_events"), "Calendar").equals("Use Calendar: list events") && Progress.label("hide_crystal", new JSONObject(), "").equals("Hide crystal"), "progress: a step is said in plain words");
+  ok(Progress.label("tap", new JSONObject().put("what", "Send"), "").equals("Click “Send”") && Progress.label("use_tool", new JSONObject().put("name", "list_events"), "Calendar").equals("Use Calendar: list events") && Progress.label("hide_crystal", new JSONObject(), "").equals("Hide"), "progress: a step is said in plain words");
  }
  public static void main(String[] z) throws Exception {
   progress();
