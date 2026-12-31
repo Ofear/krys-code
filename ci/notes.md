@@ -1,8 +1,9 @@
-Krys 4.13.0
+Krys 4.14.0
 
-- A message that waits for you is a small spark that circles the crystal. Click the crystal to read it. The crystal’s menu has a new entry, Messages, with all of them.
-- On Windows your keys go back to the app you were in when Krys’ box closes, when you press Yes, and when you send a question. Krys showing new text no longer moves the keyboard.
-- On Linux the window that asks to share your screen no longer comes back again and again after one look of the screen memory failed.
+- See what Krys is doing: its box shows the step it is at and the time. Click the line to see every step. Each task under Tasks keeps its steps.
+- What you asked for is already your yes. Krys does all of it without asking again.
+- Where Krys works on its own, a request from another of your AI agents also asks nothing. Krys does it as if you had asked, with all its abilities.
+- Delete one item from the History, here and on your linked devices. Krys wrote this one by itself.
 - Known on a Mac: after a click in Krys’ box, the keyboard does not go back to your app by itself. Click your app once.
 
 Please update Krys on all your devices, so they show the same tasks and history.
