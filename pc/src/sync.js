@@ -197,7 +197,7 @@ class Sync {
       const there = new Set(); for (const f of fs) { const turns = open((await this.at.read(f.id)).text, key).turns; turns.forEach(t => there.add(t.id)); changed += h.add(turns, wiped); }
       const mine = h.doc(m), text = mine.length !== there.size || mine.some(t => !there.has(t.id)) || fs.length > 1 ? seal({ v: 1, turns: mine }, key, salt) : null;
       if (text) { if (fs.length) { await this.at.write(fs[0].id, text); for (const f of fs.slice(1)) await this.at.q('DELETE', '/drive/v3/files/' + f.id); } else await this.at.create(text, `${OLD}${m}.json`); }
-      seen[m] = text ? crypto.createHash('md5').update(text).digest('hex') : tag; h.dirty.delete(m);
+      seen[m] = text ? crypto.createHash('md5').update(text).digest('hex') : tag; if (JSON.stringify(h.doc(m)) === JSON.stringify(mine)) h.dirty.delete(m); else h.dirty.add(m);
     }
     return changed > 0;
   }

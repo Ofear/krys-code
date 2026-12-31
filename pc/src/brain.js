@@ -25,7 +25,7 @@ class Brain {
     const again = back.length > 0; this.old.dirty = new Set(again ? Object.keys(this.old.months) : this.pendingDirty || []); this.unsaved = new Set(); this.gather(); if (again) { this.saveHistory(true); for (const p of back) fs.rmSync(p, { force: true }); }
   }
   /** Everything in the shared conversation belongs to the history too, whichever device it came from. */
-  gather() { const w = this.mind.get('wiped') || 0, was = new Set(this.old.dirty); this.old.wipe(w); this.old.add(this.mind.d.turns, w); for (const m of this.old.dirty) if (!was.has(m)) this.unsaved.add(m); this.saveHistory(); }
+  gather() { const w = this.mind.get('wiped') || 0, was = new Set(this.old.dirty); for (const m of this.old.setDeleted(this.mind.deletedHistory())) this.unsaved.add(m); this.old.wipe(w); this.old.add(this.mind.d.turns, w); for (const m of this.old.dirty) if (!was.has(m)) this.unsaved.add(m); this.saveHistory(); }
   saveHistory(all) {
     const put = (n, o) => fs.writeFileSync(path.join(this.dir, n), this.store.safe.encryptString(JSON.stringify(o)).toString('base64'), { mode: 0o600 });
     try { fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 }); for (const m of all ? Object.keys(this.old.months) : this.unsaved) put(m, this.old.doc(m)); put('state', { seen: this.seen, dirty: [...this.old.dirty] }); this.unsaved.clear(); } catch { /* without a keychain it lives in memory only */ }
@@ -35,6 +35,7 @@ class Brain {
   /** A request that never got its answer: kept for the user to find, but not part of the conversation. how: failed or stopped. */
   unanswered(q, how, did = []) { this.keepOld({ id: require('node:crypto').randomBytes(6).toString('hex'), t: Date.now(), d: this.device, q: String(q), a: '', s: how, ...(did.length ? { did } : {}) }); }
   keepOld(t) { this.old.add([t]); this.unsaved.add(new Date(t.t).toISOString().slice(0, 7)); this.saveHistory(); this.changed(); }
+  deleteHistory(id) { if (!this.old.all().some(x => x.id === id)) return; this.mind.deleteHistory(id); this.gather(); this.saveHistory(true); this.changed(); }
   wipeHistory() { this.mind.set('wiped', this.mind.now()); this.mind.newChat(); this.gather(); this.saveHistory(true); this.changed(); }
 
   out(k) { const v = this.store.get(k); return k === 'voice' && v === 'system' ? 'own' : v; }

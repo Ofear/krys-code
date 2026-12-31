@@ -867,6 +867,7 @@ const calls = {
   async usagePrices() { const p = store.provider(); if (await usage.prices([...usage.models(), [p.id, store.model(p)]])) push(); return view(); },
   forgetSeen(m) { forgetSeen(Number(m) || 0); return view(); }, pauseSeen(m) { quietUntil = m ? Date.now() + m * 60000 : 0; menu(); return view(); },
   wipeHistory() { brain.wipeHistory(); return view(); },
+  deleteHistory(id) { brain.deleteHistory(String(id)); return view(); },
   googleCancel() { signIn = null; },
   googlePage(n) { shell.openExternal(['https://console.cloud.google.com/apis/library/drive.googleapis.com', 'https://console.cloud.google.com/auth/clients'][Number(n) || 0]); },
   async syncNow() { await brain.pull(); if (brain.error) throw new Error(brain.error); return view(); },

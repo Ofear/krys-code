@@ -111,6 +111,7 @@ public final class SettingsActivity extends Activity {
             case "ideaCopy": { JSONObject i = brain.mind.item(a.getString(0)); if (i != null) ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Krys", Slips.request(brain.mind, i))); reply(id, null, null); return; }
             case "openSource": if (a.getString(0).startsWith("https://")) startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(a.getString(0)))); reply(id, null, null); return;
             case "dropItem": brain.mind.drop(a.getString(0)); brain.changed(); reply(id, state(), null); return;
+            case "deleteHistory": brain.deleteHistory(a.getString(0)); reply(id, state(), null); return;
             case "history": { final JSONObject o = a.getJSONObject(0); later2(id, () -> brain.old.page(o.optString("query"), o.optLong("before"), o.optString("device"), 30)); return; }
             case "task": if (!brain.tasks().act(a.getString(0), a.getString(1))) { reply(id, null, "That task is being done right now, or it is gone."); return; } go(CompanionService.NEXT); reply(id, state(), null); return;
             case "addTask": {
