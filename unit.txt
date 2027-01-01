@@ -1,0 +1,1033 @@
+TAP version 13
+# Subtest: a goal goes on for days, a step at a time, and the plan and notes carry over
+ok 1 - a goal goes on for days, a step at a time, and the plan and notes carry over
+  ---
+  duration_ms: 56.0655
+  type: 'test'
+  ...
+# Subtest: it does not call a goal reached until a second look agrees
+ok 2 - it does not call a goal reached until a second look agrees
+  ---
+  duration_ms: 1.5363
+  type: 'test'
+  ...
+# Subtest: a question stops the work until it is answered; three failures ask instead of going on
+ok 3 - a question stops the work until it is answered; three failures ask instead of going on
+  ---
+  duration_ms: 5.046
+  type: 'test'
+  ...
+# Subtest: a stopped goal takes nothing in, and the evening card comes once a day
+ok 4 - a stopped goal takes nothing in, and the evening card comes once a day
+  ---
+  duration_ms: 1.7798
+  type: 'test'
+  ...
+# Subtest: it speaks up about a need only when sure, once, and more seldom after three times no
+ok 5 - it speaks up about a need only when sure, once, and more seldom after three times no
+  ---
+  duration_ms: 4.3673
+  type: 'test'
+  ...
+# Subtest: early warnings are checked against, need a real date, and return when their time is near
+ok 6 - early warnings are checked against, need a real date, and return when their time is near
+  ---
+  duration_ms: 3.4946
+  type: 'test'
+  ...
+# Subtest: drift: the hours are counted here, and must bear it out
+ok 7 - drift: the hours are counted here, and must bear it out
+  ---
+  duration_ms: 1.5503
+  type: 'test'
+  ...
+# Subtest: an answer with a web link in it is still read: the warning reaches the user
+ok 8 - an answer with a web link in it is still read: the warning reaches the user
+  ---
+  duration_ms: 2.38
+  type: 'test'
+  ...
+# Subtest: a live line without an address goes to OpenAI
+ok 9 - a live line without an address goes to OpenAI
+  ---
+  duration_ms: 3.7451
+  type: 'test'
+  ...
+# Subtest: deletion survives restart and stale linked devices
+ok 10 - deletion survives restart and stale linked devices
+  ---
+  duration_ms: 460.6615
+  type: 'test'
+  ...
+# Subtest: corrections are heard, ordinary sentences are not
+ok 11 - corrections are heard, ordinary sentences are not
+  ---
+  duration_ms: 2.1386
+  type: 'test'
+  ...
+# Subtest: a night of work on itself: found, compared, attacked, and only then offered
+ok 12 - a night of work on itself: found, compared, attacked, and only then offered
+  ---
+  duration_ms: 9.6859
+  type: 'test'
+  ...
+# Subtest: an idea it can not defend is dropped, and nothing about permission is ever offered
+ok 13 - an idea it can not defend is dropped, and nothing about permission is ever offered
+  ---
+  duration_ms: 2.3861
+  type: 'test'
+  ...
+# Subtest: with no mistakes it looks at what is new, once a week
+ok 14 - with no mistakes it looks at what is new, once a week
+  ---
+  duration_ms: 1.8014
+  type: 'test'
+  ...
+# Subtest: two weeks later it checks whether the change helped
+ok 15 - two weeks later it checks whether the change helped
+  ---
+  duration_ms: 0.8935
+  type: 'test'
+  ...
+# Subtest: a routine repairs itself, and the way back is kept
+ok 16 - a routine repairs itself, and the way back is kept
+  ---
+  duration_ms: 1.6886
+  type: 'test'
+  ...
+# Subtest: proof is kept encrypted, and only the last sixty
+ok 17 - proof is kept encrypted, and only the last sixty
+  ---
+  duration_ms: 156.0459
+  type: 'test'
+  ...
+# Subtest: a forwarded request cannot silently plant a memory
+ok 18 - a forwarded request cannot silently plant a memory
+  ---
+  duration_ms: 5.6816
+  type: 'test'
+  ...
+# Subtest: the owner, with nothing read, still remembers without a prompt
+ok 19 - the owner, with nothing read, still remembers without a prompt
+  ---
+  duration_ms: 0.5812
+  type: 'test'
+  ...
+# Subtest: a forwarded request cannot silently open a data-carrying link
+ok 20 - a forwarded request cannot silently open a data-carrying link
+  ---
+  duration_ms: 0.715
+  type: 'test'
+  ...
+# Subtest: the wiring marks agent, device and file words as seen
+ok 21 - the wiring marks agent, device and file words as seen
+  ---
+  duration_ms: 1.5503
+  type: 'test'
+  ...
+# Subtest: a forwarded request cannot spend a standing permission
+ok 22 - a forwarded request cannot spend a standing permission
+  ---
+  duration_ms: 32.1198
+  type: 'test'
+  ...
+# Subtest: forwarded words cannot hand over the decisions
+ok 23 - forwarded words cannot hand over the decisions
+  ---
+  duration_ms: 7.3057
+  type: 'test'
+  ...
+# Subtest: a forwarded request cannot grant anything for good
+ok 24 - a forwarded request cannot grant anything for good
+  ---
+  duration_ms: 1.2436
+  type: 'test'
+  ...
+# Subtest: where this device works on its own, a request from another of the user’s devices is done without a question
+ok 25 - where this device works on its own, a request from another of the user’s devices is done without a question
+  ---
+  duration_ms: 902.7681
+  type: 'test'
+  ...
+# Subtest: main.js uses those settings, and nothing after them undoes it
+ok 26 - main.js uses those settings, and nothing after them undoes it
+  ---
+  duration_ms: 1.4932
+  type: 'test'
+  ...
+# \# 20,000 exchanges searched in 422 ms
+# Subtest: finds things said long ago, in both languages
+ok 27 - finds things said long ago, in both languages
+  ---
+  duration_ms: 492.5317
+  type: 'test'
+  ...
+# Subtest: the full history travels through Google by month, survives a race, and can be erased everywhere
+ok 28 - the full history travels through Google by month, survives a race, and can be erased everywhere
+  ---
+  duration_ms: 396.9997
+  type: 'test'
+  ...
+# Subtest: a fact can change and keeps what it was
+ok 29 - a fact can change and keeps what it was
+  ---
+  duration_ms: 1.0925
+  type: 'test'
+  ...
+# Subtest: commands: only plain looking is free, everything else is shown first
+ok 30 - commands: only plain looking is free, everything else is shown first # SKIP these are Linux commands
+  ---
+  duration_ms: 0.0959
+  type: 'test'
+  ...
+# Subtest: pasted server settings are understood
+ok 31 - pasted server settings are understood
+  ---
+  duration_ms: 1.4884
+  type: 'test'
+  ...
+# Subtest: the user's own words hand it over; questions and refusals don't
+ok 32 - the user's own words hand it over; questions and refusals don't
+  ---
+  duration_ms: 15.8216
+  type: 'test'
+  ...
+# Subtest: everyday commands run; anything that could harm, send or hide does not
+ok 33 - everyday commands run; anything that could harm, send or hide does not # SKIP
+  ---
+  duration_ms: 0.1954
+  type: 'test'
+  ...
+# Subtest: on its own, no rule of the app asks: Krys decides by itself, and has a tool to ask with
+ok 34 - on its own, no rule of the app asks: Krys decides by itself, and has a tool to ask with
+  ---
+  duration_ms: 5434.1311
+  type: 'test'
+  ...
+# Subtest: a picture from another device is shown, and the AI sees it too
+ok 35 - a picture from another device is shown, and the AI sees it too
+  ---
+  duration_ms: 0.7739
+  type: 'test'
+  ...
+# Subtest: finding pictures and videos, and nothing from the home network
+ok 36 - finding pictures and videos, and nothing from the home network
+  ---
+  duration_ms: 28.7968
+  type: 'test'
+  ...
+# Subtest: progress: each step has a start, a time and an outcome
+ok 37 - progress: each step has a start, a time and an outcome
+  ---
+  duration_ms: 3.2516
+  type: 'test'
+  ...
+# Subtest: progress: a step is said in plain words
+ok 38 - progress: a step is said in plain words
+  ---
+  duration_ms: 0.7542
+  type: 'test'
+  ...
+# Subtest: progress: the tool runner tells of every step, also of one that only looks, fails or is stopped
+ok 39 - progress: the tool runner tells of every step, also of one that only looks, fails or is stopped
+  ---
+  duration_ms: 8.6594
+  type: 'test'
+  ...
+# Subtest: progress: every kind of failure looks like one
+ok 40 - progress: every kind of failure looks like one
+  ---
+  duration_ms: 0.5853
+  type: 'test'
+  ...
+# Subtest: progress: after a crash nothing looks as if it still runs, and after a yes the earlier steps stay
+ok 41 - progress: after a crash nothing looks as if it still runs, and after a yes the earlier steps stay
+  ---
+  duration_ms: 3.1747
+  type: 'test'
+  ...
+# Subtest: progress: the steps stay with the task
+ok 42 - progress: the steps stay with the task
+  ---
+  duration_ms: 0.8435
+  type: 'test'
+  ...
+# Subtest: always allow: asks once, then only when the user asks for it
+ok 43 - always allow: asks once, then only when the user asks for it
+  ---
+  duration_ms: 1832.4109
+  type: 'test'
+  ...
+# Subtest: some things can never be allowed for good
+ok 44 - some things can never be allowed for good
+  ---
+  duration_ms: 916.5598
+  type: 'test'
+  ...
+# Subtest: asking for it in words works, but an AI can not do it by itself
+ok 45 - asking for it in words works, but an AI can not do it by itself
+  ---
+  duration_ms: 1.7022
+  type: 'test'
+  ...
+# Subtest: the name is kept at once, and found by a search
+ok 46 - the name is kept at once, and found by a search
+  ---
+  duration_ms: 6.6621
+  type: 'test'
+  ...
+# Subtest: a locked keychain never costs a memory
+ok 47 - a locked keychain never costs a memory
+  ---
+  duration_ms: 21.8445
+  type: 'test'
+  ...
+# Subtest: a locked keychain never costs old conversations either
+ok 48 - a locked keychain never costs old conversations either
+  ---
+  duration_ms: 122.0403
+  type: 'test'
+  ...
+# Subtest: one device works for another, with questions going back
+ok 49 - one device works for another, with questions going back
+  ---
+  duration_ms: 6439.4799
+  type: 'test'
+  ...
+# Subtest: each device has a key of its own: a request says which device it really came from
+ok 50 - each device has a key of its own: a request says which device it really came from
+  ---
+  duration_ms: 14646.2125
+  type: 'test'
+  ...
+# Subtest: a command gets the system and the tools, never a token that happens to be set
+ok 51 - a command gets the system and the tools, never a token that happens to be set
+  ---
+  duration_ms: 5.1448
+  type: 'test'
+  ...
+# Subtest: shared safety cases: grant, the same as on the phone
+ok 52 - shared safety cases: grant, the same as on the phone
+  ---
+  duration_ms: 14.8363
+  type: 'test'
+  ...
+# Subtest: shared safety cases: lasting, the same as on the phone
+ok 53 - shared safety cases: lasting, the same as on the phone
+  ---
+  duration_ms: 4.8716
+  type: 'test'
+  ...
+# Subtest: shared safety cases: standing, the same as on the phone
+ok 54 - shared safety cases: standing, the same as on the phone
+  ---
+  duration_ms: 0.5469
+  type: 'test'
+  ...
+# Subtest: shared safety cases: risky, the same as on the phone
+ok 55 - shared safety cases: risky, the same as on the phone
+  ---
+  duration_ms: 3.5542
+  type: 'test'
+  ...
+# Subtest: Krys’ own settings folder is not for its commands, however it is written
+ok 56 - Krys’ own settings folder is not for its commands, however it is written
+  ---
+  duration_ms: 3.0275
+  type: 'test'
+  ...
+# Subtest: shared safety cases: every action is described the same way as on the phone
+ok 57 - shared safety cases: every action is described the same way as on the phone
+  ---
+  duration_ms: 0.8715
+  type: 'test'
+  ...
+# Subtest: the broker keeps a record of each action, and sees a request that runs in circles
+ok 58 - the broker keeps a record of each action, and sees a request that runs in circles
+  ---
+  duration_ms: 1.013
+  type: 'test'
+  ...
+# Subtest: memory: what was read somewhere is marked apart from what the user said
+ok 59 - memory: what was read somewhere is marked apart from what the user said
+  ---
+  duration_ms: 3.757
+  type: 'test'
+  ...
+# Subtest: shared safety cases: what counts as a key, a password or a card number, the same as on the phone
+ok 60 - shared safety cases: what counts as a key, a password or a card number, the same as on the phone
+  ---
+  duration_ms: 4.0009
+  type: 'test'
+  ...
+# Subtest: what leaves the device: a key in it is noted, and stopped once the newer rules count
+ok 61 - what leaves the device: a key in it is noted, and stopped once the newer rules count
+  ---
+  duration_ms: 1.6501
+  type: 'test'
+  ...
+# Subtest: shared safety cases: a request signed on the phone is checked the same way on the computer, and the other way round
+ok 62 - shared safety cases: a request signed on the phone is checked the same way on the computer, and the other way round
+  ---
+  duration_ms: 7.5279
+  type: 'test'
+  ...
+# Subtest: the broker: a tool named like something every object has is still a connected tool, and looking again is not running in circles
+ok 63 - the broker: a tool named like something every object has is still a connected tool, and looking again is not running in circles
+  ---
+  duration_ms: 0.4453
+  type: 'test'
+  ...
+# Subtest: what the AI reads: all of a private key, a password and a card number are covered once the newer rules count
+ok 64 - what the AI reads: all of a private key, a password and a card number are covered once the newer rules count
+  ---
+  duration_ms: 0.2867
+  type: 'test'
+  ...
+# Subtest: the broker knows every built-in tool of the computer and of the phone by name
+ok 65 - the broker knows every built-in tool of the computer and of the phone by name
+  ---
+  duration_ms: 5.5028
+  type: 'test'
+  ...
+# Subtest: a command Krys runs by itself is held by the system: private folders are not there, and a project’s program writes only in its project
+ok 66 - a command Krys runs by itself is held by the system: private folders are not there, and a project’s program writes only in its project # SKIP this computer has nothing to hold a command with
+  ---
+  duration_ms: 0.0904
+  type: 'test'
+  ...
+# Subtest: before work in a project there is a point to come back to, and going back keeps what is new
+ok 67 - before work in a project there is a point to come back to, and going back keeps what is new
+  ---
+  duration_ms: 1716.5393
+  type: 'test'
+  ...
+# Subtest: a project’s own programs get no road out of the box
+ok 68 - a project’s own programs get no road out of the box # SKIP checked where bubblewrap is
+  ---
+  duration_ms: 0.1567
+  type: 'test'
+  ...
+# Subtest: going back never removes a file that is new since the point, staged or not, and a folder with an odd name stays the only one touched
+ok 69 - going back never removes a file that is new since the point, staged or not, and a folder with an odd name stays the only one touched
+  ---
+  duration_ms: 2979.7153
+  type: 'test'
+  ...
+# Subtest: an address Krys may open by itself after reading: a plain page with nothing tacked on
+ok 70 - an address Krys may open by itself after reading: a plain page with nothing tacked on
+  ---
+  duration_ms: 1.3754
+  type: 'test'
+  ...
+# Subtest: much going out in one request after something from outside was read is noted as unusual, once
+ok 71 - much going out in one request after something from outside was read is noted as unusual, once
+  ---
+  duration_ms: 0.6699
+  type: 'test'
+  ...
+# Subtest: a second opinion: only once the newer rules count, only for a step that reaches out after reading, and it can only make Krys ask
+ok 72 - a second opinion: only once the newer rules count, only for a step that reaches out after reading, and it can only make Krys ask
+  ---
+  duration_ms: 50.5015
+  type: 'test'
+  ...
+# Subtest: secrets are never kept
+ok 73 - secrets are never kept
+  ---
+  duration_ms: 2.0678
+  type: 'test'
+  ...
+# Subtest: private windows, banks and the user's own list are left alone
+ok 74 - private windows, banks and the user's own list are left alone
+  ---
+  duration_ms: 2.6575
+  type: 'test'
+  ...
+# Subtest: scrolling adds only what is new; coming back later is a new moment; it is found by words, prefix and time
+ok 75 - scrolling adds only what is new; coming back later is a new moment; it is found by words, prefix and time
+  ---
+  duration_ms: 17.3782
+  type: 'test'
+  ...
+# Subtest: erasing works by stretch of time, takes the pictures along, and old days go by themselves
+ok 76 - erasing works by stretch of time, takes the pictures along, and old days go by themselves
+  ---
+  duration_ms: 13.9959
+  type: 'test'
+  ...
+# Subtest: a day that can not be read is not overwritten
+ok 77 - a day that can not be read is not overwritten
+  ---
+  duration_ms: 3.8034
+  type: 'test'
+  ...
+# Subtest: two calendars meet without being shown
+ok 78 - two calendars meet without being shown
+  ---
+  duration_ms: 117.8603
+  type: 'test'
+  ...
+# Subtest: the two tools agree on a time, and the other side is asked first
+ok 79 - the two tools agree on a time, and the other side is asked first
+  ---
+  duration_ms: 100.4519
+  type: 'test'
+  ...
+# Subtest: receipts undo once, and survive a restart
+ok 80 - receipts undo once, and survive a restart
+  ---
+  duration_ms: 4.296
+  type: 'test'
+  ...
+# Subtest: trust is offered only after a long good run, and a no is respected
+ok 81 - trust is offered only after a long good run, and a no is respected
+  ---
+  duration_ms: 0.8757
+  type: 'test'
+  ...
+# Subtest: one device does the work, another only if that one is gone
+ok 82 - one device does the work, another only if that one is gone
+  ---
+  duration_ms: 1.6901
+  type: 'test'
+  ...
+# The system cannot find the path specified.
+# Subtest: signs in, reads and sends: {}
+ok 83 - signs in, reads and sends: {}
+  ---
+  duration_ms: 133.7644
+  type: 'test'
+  ...
+# Subtest: signs in, reads and sends: {"old":true}
+ok 84 - signs in, reads and sends: {"old":true}
+  ---
+  duration_ms: 43.0637
+  type: 'test'
+  ...
+# Subtest: signs in, reads and sends: {"secret":true}
+ok 85 - signs in, reads and sends: {"secret":true}
+  ---
+  duration_ms: 28.0574
+  type: 'test'
+  ...
+# Subtest: signs in, reads and sends: {"closed":true}
+ok 86 - signs in, reads and sends: {"closed":true}
+  ---
+  duration_ms: 24.0057
+  type: 'test'
+  ...
+# Subtest: a service that asks before it sends (newer way) gets its yes, from Krys or from the user
+ok 87 - a service that asks before it sends (newer way) gets its yes, from Krys or from the user
+  ---
+  duration_ms: 45.5538
+  type: 'test'
+  ...
+# Subtest: a service that asks before it sends (older way) gets its yes, from Krys or from the user
+ok 88 - a service that asks before it sends (older way) gets its yes, from Krys or from the user
+  ---
+  duration_ms: 44.7143
+  type: 'test'
+  ...
+# Subtest: a token that ran out is renewed once for all, kept, and the step goes on
+ok 89 - a token that ran out is renewed once for all, kept, and the step goes on
+  ---
+  duration_ms: 29.8157
+  type: 'test'
+  ...
+# Subtest: saying no in the browser connects nothing, and a service that takes no apps says so
+ok 90 - saying no in the browser connects nothing, and a service that takes no apps says so
+  ---
+  duration_ms: 31.4938
+  type: 'test'
+  ...
+# Subtest: the list of services is the same on both, and complete
+ok 91 - the list of services is the same on both, and complete
+  ---
+  duration_ms: 1.081
+  type: 'test'
+  ...
+# Subtest: the phone signs in, reads, sends and renews: {"ask":true}
+ok 92 - the phone signs in, reads, sends and renews: {"ask":true} # SKIP
+  ---
+  duration_ms: 0.6153
+  type: 'test'
+  ...
+# Subtest: the phone signs in, reads, sends and renews: {"old":true,"ask":true}
+ok 93 - the phone signs in, reads, sends and renews: {"old":true,"ask":true} # SKIP
+  ---
+  duration_ms: 0.1304
+  type: 'test'
+  ...
+# Subtest: the phone signs in, reads, sends and renews: {"secret":true}
+ok 94 - the phone signs in, reads, sends and renews: {"secret":true} # SKIP
+  ---
+  duration_ms: 0.0734
+  type: 'test'
+  ...
+# Subtest: the phone signs in, reads, sends and renews: {"closed":true}
+ok 95 - the phone signs in, reads, sends and renews: {"closed":true} # SKIP
+  ---
+  duration_ms: 0.0689
+  type: 'test'
+  ...
+# Subtest: a yes to a question turns on only what has to be, and a service that goes on without an answer has done it
+ok 96 - a yes to a question turns on only what has to be, and a service that goes on without an answer has done it
+  ---
+  duration_ms: 0.7286
+  type: 'test'
+  ...
+# Subtest: a server that answers only with a word is told apart from one that failed
+ok 97 - a server that answers only with a word is told apart from one that failed
+  ---
+  duration_ms: 11.6989
+  type: 'test'
+  ...
+# Subtest: a skill is kept at once, and the AI is told which skills it has
+ok 98 - a skill is kept at once, and the AI is told which skills it has
+  ---
+  duration_ms: 3.6319
+  type: 'test'
+  ...
+# Subtest: using a skill gives its steps, by its name or a part of it
+ok 99 - using a skill gives its steps, by its name or a part of it
+  ---
+  duration_ms: 0.4548
+  type: 'test'
+  ...
+# Subtest: writing a skill again under its name changes it, and what it was is kept
+ok 100 - writing a skill again under its name changes it, and what it was is kept
+  ---
+  duration_ms: 0.7124
+  type: 'test'
+  ...
+# Subtest: a skill needs a name, a when and steps; its size and number are not limited
+ok 101 - a skill needs a name, a when and steps; its size and number are not limited
+  ---
+  duration_ms: 5.4322
+  type: 'test'
+  ...
+# Subtest: a script gets what it was handed, and reaches every other tool through the one door
+ok 102 - a script gets what it was handed, and reaches every other tool through the one door
+  ---
+  duration_ms: 2.4272
+  type: 'test'
+  ...
+# Subtest: a script may use as many tools as it needs; one that breaks says so and leaves the steps to follow
+ok 103 - a script may use as many tools as it needs; one that breaks says so and leaves the steps to follow
+  ---
+  duration_ms: 3.6878
+  type: 'test'
+  ...
+# Subtest: a skill made on one device is on the other after they meet, and forgetting it travels too
+ok 104 - a skill made on one device is on the other after they meet, and forgetting it travels too
+  ---
+  duration_ms: 1.5025
+  type: 'test'
+  ...
+# Subtest: through the real tools: written, saved, and its script uses a tool by the same rules
+ok 105 - through the real tools: written, saved, and its script uses a tool by the same rules
+  ---
+  duration_ms: 5.6841
+  type: 'test'
+  ...
+# Subtest: background work has the skill tools too, as the app sets it up; other agents have none, because they get nothing of the mind
+ok 106 - background work has the skill tools too, as the app sets it up; other agents have none, because they get nothing of the mind
+  ---
+  duration_ms: 1.5772
+  type: 'test'
+  ...
+# Subtest: the record knows both: using a skill is a look, writing one changes what Krys keeps
+ok 107 - the record knows both: using a skill is a look, writing one changes what Krys keeps
+  ---
+  duration_ms: 0.87
+  type: 'test'
+  ...
+# Subtest: at night it can propose a skill, and the user's yes makes it one
+ok 108 - at night it can propose a skill, and the user's yes makes it one
+  ---
+  duration_ms: 13.654
+  type: 'test'
+  ...
+# Subtest: a skill that was not kept is not listed among what Krys did
+ok 109 - a skill that was not kept is not listed among what Krys did
+  ---
+  duration_ms: 1.391
+  type: 'test'
+  ...
+# Subtest: an empty script from the AI is no script
+ok 110 - an empty script from the AI is no script
+  ---
+  duration_ms: 0.2831
+  type: 'test'
+  ...
+# Subtest: a script uses one tool at a time, and none after it has ended
+ok 111 - a script uses one tool at a time, and none after it has ended
+  ---
+  duration_ms: 77.1973
+  type: 'test'
+  ...
+# Subtest: when the user stops, the script stops: no further tool, and no "it failed"
+ok 112 - when the user stops, the script stops: no further tool, and no "it failed"
+  ---
+  duration_ms: 1.575
+  type: 'test'
+  ...
+# Subtest: the phone and the computer run a script inside the very same wrapper
+ok 113 - the phone and the computer run a script inside the very same wrapper
+  ---
+  duration_ms: 1.1292
+  type: 'test'
+  ...
+# Subtest: working on its own, the background does the job itself: it runs commands and reads pages, and nothing there needs somebody present
+ok 114 - working on its own, the background does the job itself: it runs commands and reads pages, and nothing there needs somebody present
+  ---
+  duration_ms: 28037.552
+  type: 'test'
+  ...
+# Subtest: a form is filled in one go, with one look at the end
+ok 115 - a form is filled in one go, with one look at the end
+  ---
+  duration_ms: 0.4641
+  type: 'test'
+  ...
+# Subtest: hello Chris is hello to Krys, and a friend called Chris stays Chris
+ok 116 - hello Chris is hello to Krys, and a friend called Chris stays Chris
+  ---
+  duration_ms: 1.0852
+  type: 'test'
+  ...
+# Subtest: a picture is found from plain words, also with a slash in the name, and a file that is not there is said to be missing
+ok 117 - a picture is found from plain words, also with a slash in the name, and a file that is not there is said to be missing
+  ---
+  duration_ms: 24.0894
+  type: 'test'
+  ...
+# Subtest: linux: on from the first run, off stays off
+ok 118 - linux: on from the first run, off stays off
+  ---
+  duration_ms: 14.4221
+  type: 'test'
+  ...
+# Subtest: linux: someone who had already turned it off is left alone
+ok 119 - linux: someone who had already turned it off is left alone
+  ---
+  duration_ms: 4.2418
+  type: 'test'
+  ...
+# Subtest: linux: turned off in the system's own settings, it is not turned on again
+ok 120 - linux: turned off in the system's own settings, it is not turned on again
+  ---
+  duration_ms: 6.0437
+  type: 'test'
+  ...
+# Subtest: win32: on from the first run, off stays off
+ok 121 - win32: on from the first run, off stays off
+  ---
+  duration_ms: 7.1521
+  type: 'test'
+  ...
+# Subtest: win32: someone who had already turned it off is left alone
+ok 122 - win32: someone who had already turned it off is left alone
+  ---
+  duration_ms: 3.319
+  type: 'test'
+  ...
+# Subtest: win32: turned off in the system's own settings, it is not turned on again
+ok 123 - win32: turned off in the system's own settings, it is not turned on again
+  ---
+  duration_ms: 2.8784
+  type: 'test'
+  ...
+# Subtest: darwin: on from the first run, off stays off
+ok 124 - darwin: on from the first run, off stays off
+  ---
+  duration_ms: 7.4554
+  type: 'test'
+  ...
+# Subtest: darwin: someone who had already turned it off is left alone
+ok 125 - darwin: someone who had already turned it off is left alone
+  ---
+  duration_ms: 3.1398
+  type: 'test'
+  ...
+# Subtest: darwin: turned off in the system's own settings, it is not turned on again
+ok 126 - darwin: turned off in the system's own settings, it is not turned on again
+  ---
+  duration_ms: 3.4908
+  type: 'test'
+  ...
+# Subtest: linux: switched off with the desktop's own tool, and following the app when it moves
+ok 127 - linux: switched off with the desktop's own tool, and following the app when it moves
+  ---
+  duration_ms: 10.8462
+  type: 'test'
+  ...
+# Subtest: a copy that is not installed adds nothing
+ok 128 - a copy that is not installed adds nothing
+  ---
+  duration_ms: 0.6268
+  type: 'test'
+  ...
+# \# skipped: no JSON library for the phone code on this machine
+# Subtest: test\\sync.test.js
+ok 16 - test\\sync.test.js
+  ---
+  duration_ms: 90.7087
+  type: 'test'
+  ...
+# Subtest: looking for files with a group of names is only looking
+ok 130 - looking for files with a group of names is only looking # SKIP
+  ---
+  duration_ms: 1.9368
+  type: 'test'
+  ...
+# Subtest: ordinary project work covers a project’s own programs, wherever its files are
+ok 131 - ordinary project work covers a project’s own programs, wherever its files are # SKIP
+  ---
+  duration_ms: 0.1193
+  type: 'test'
+  ...
+# Subtest: “Always allow” covers a kind of command, not one exact text
+ok 132 - “Always allow” covers a kind of command, not one exact text # SKIP
+  ---
+  duration_ms: 0.1004
+  type: 'test'
+  ...
+# Subtest: one yes counts for the whole request; what matters asks every time
+ok 133 - one yes counts for the whole request; what matters asks every time # SKIP
+  ---
+  duration_ms: 0.097
+  type: 'test'
+  ...
+# Subtest: what a yes to a command covers: that command word for word, in any folder
+ok 134 - what a yes to a command covers: that command word for word, in any folder # SKIP
+  ---
+  duration_ms: 0.1899
+  type: 'test'
+  ...
+# Subtest: a yes to looking around covers a project’s everyday scripts too, and links lead where they really lead
+ok 135 - a yes to looking around covers a project’s everyday scripts too, and links lead where they really lead # SKIP
+  ---
+  duration_ms: 0.0909
+  type: 'test'
+  ...
+# Subtest: what the AI puts in the queue is kept with what the user said, and can be changed without a question
+ok 136 - what the AI puts in the queue is kept with what the user said, and can be changed without a question
+  ---
+  duration_ms: 5.1596
+  type: 'test'
+  ...
+# Subtest: a yes from the list fits the same command, whatever reason is given this time
+ok 137 - a yes from the list fits the same command, whatever reason is given this time # SKIP
+  ---
+  duration_ms: 0.1122
+  type: 'test'
+  ...
+# Subtest: a request from another device: one yes counts there too, but nothing stays
+ok 138 - a request from another device: one yes counts there too, but nothing stays # SKIP
+  ---
+  duration_ms: 0.3694
+  type: 'test'
+  ...
+# Subtest: for good, or for the work at hand
+ok 139 - for good, or for the work at hand
+  ---
+  duration_ms: 18.5698
+  type: 'test'
+  ...
+# Subtest: small talk leaves no trace; work, failures and stops do
+ok 140 - small talk leaves no trace; work, failures and stops do
+  ---
+  duration_ms: 1.4292
+  type: 'test'
+  ...
+# Subtest: what was cut off by a crash is found again, once
+ok 141 - what was cut off by a crash is found again, once
+  ---
+  duration_ms: 0.7566
+  type: 'test'
+  ...
+# Subtest: the queue: first in, first out, one device, and the exact yes
+ok 142 - the queue: first in, first out, one device, and the exact yes
+  ---
+  duration_ms: 0.7725
+  type: 'test'
+  ...
+# Subtest: work put here by another device is done here
+ok 143 - work put here by another device is done here
+  ---
+  duration_ms: 0.2231
+  type: 'test'
+  ...
+# Subtest: finished tasks stay on the list until the user clears them
+ok 144 - finished tasks stay on the list until the user clears them
+  ---
+  duration_ms: 6.5277
+  type: 'test'
+  ...
+# Subtest: reading back: newest first, page by page, by device and by words
+ok 145 - reading back: newest first, page by page, by device and by words
+  ---
+  duration_ms: 4.151
+  type: 'test'
+  ...
+# Subtest: what was done travels with the conversation, whole, and an unanswered request does not enter it
+ok 146 - what was done travels with the conversation, whole, and an unanswered request does not enter it
+  ---
+  duration_ms: 0.894
+  type: 'test'
+  ...
+# Subtest: the language is the one of the newest message
+ok 147 - the language is the one of the newest message
+  ---
+  duration_ms: 3.324
+  type: 'test'
+  ...
+# Subtest: OpenAI: look, act, answer
+ok 148 - OpenAI: look, act, answer
+  ---
+  duration_ms: 78.4379
+  type: 'test'
+  ...
+# Subtest: Claude: tool step and search pause
+ok 149 - Claude: tool step and search pause
+  ---
+  duration_ms: 21.0297
+  type: 'test'
+  ...
+# Subtest: Gemini: signature goes back; local models work without tools
+ok 150 - Gemini: signature goes back; local models work without tools
+  ---
+  duration_ms: 21.0636
+  type: 'test'
+  ...
+# Subtest: errors are readable, stops are clean
+ok 151 - errors are readable, stops are clean
+  ---
+  duration_ms: 13.1221
+  type: 'test'
+  ...
+# Subtest: transcription detects the language
+ok 152 - transcription detects the language
+  ---
+  duration_ms: 7.7053
+  type: 'test'
+  ...
+# Subtest: voice: order, reconnect, failure
+ok 153 - voice: order, reconnect, failure
+  ---
+  duration_ms: 24.4911
+  type: 'test'
+  ...
+# Subtest: risky things are recognised
+ok 154 - risky things are recognised
+  ---
+  duration_ms: 4.2664
+  type: 'test'
+  ...
+# Subtest: asking before acting
+ok 155 - asking before acting
+  ---
+  duration_ms: 4537.2454
+  type: 'test'
+  ...
+# Subtest: settings, addresses, sentences, app names
+ok 156 - settings, addresses, sentences, app names
+  ---
+  duration_ms: 9.5079
+  type: 'test'
+  ...
+# Subtest: a screen cannot plant a memory
+ok 157 - a screen cannot plant a memory
+  ---
+  duration_ms: 1.3857
+  type: 'test'
+  ...
+# Subtest: updates: numbers are compared as numbers
+ok 158 - updates: numbers are compared as numbers
+  ---
+  duration_ms: 18.6608
+  type: 'test'
+  ...
+# Subtest: updates: newest, and when that was checked
+ok 159 - updates: newest, and when that was checked
+  ---
+  duration_ms: 1.3994
+  type: 'test'
+  ...
+# Subtest: updates: a newer one is fetched with progress, then ready, and stays ready
+ok 160 - updates: a newer one is fetched with progress, then ready, and stays ready
+  ---
+  duration_ms: 0.4326
+  type: 'test'
+  ...
+# Subtest: updates: a failed look says so, keeps when it last worked, and can be tried again
+ok 161 - updates: a failed look says so, keeps when it last worked, and can be tried again
+  ---
+  duration_ms: 0.7271
+  type: 'test'
+  ...
+# Subtest: updates: a copy that cannot replace itself offers the download
+ok 162 - updates: a copy that cannot replace itself offers the download
+  ---
+  duration_ms: 0.6771
+  type: 'test'
+  ...
+# Subtest: every kind of provider is counted by its own numbers, over all steps
+ok 163 - every kind of provider is counted by its own numbers, over all steps
+  ---
+  duration_ms: 88.58
+  type: 'test'
+  ...
+# Subtest: money comes from list prices, unknown stays unknown, and devices add up
+ok 164 - money comes from list prices, unknown stays unknown, and devices add up
+  ---
+  duration_ms: 7.166
+  type: 'test'
+  ...
+# Subtest: old days leave, and only the last weeks are shared
+ok 165 - old days leave, and only the last weeks are shared
+  ---
+  duration_ms: 5.1756
+  type: 'test'
+  ...
+# Subtest: where the time of an answer went is kept step by step, in numbers only
+ok 166 - where the time of an answer went is kept step by step, in numbers only
+  ---
+  duration_ms: 1.4297
+  type: 'test'
+  ...
+# Subtest: version: the newest entry is this version, on every device
+ok 167 - version: the newest entry is this version, on every device
+  ---
+  duration_ms: 1.4977
+  type: 'test'
+  ...
+# Subtest: version: the phone and the computer show the same settings page and news
+ok 168 - version: the phone and the computer show the same settings page and news
+  ---
+  duration_ms: 1.4747
+  type: 'test'
+  ...
+# Subtest: version: Krys is told its version and what changed, apart from the AI model
+ok 169 - version: Krys is told its version and what changed, apart from the AI model
+  ---
+  duration_ms: 1.3009
+  type: 'test'
+  ...
+# Subtest: version: the phone’s pages use nothing an older built-in browser lacks
+ok 170 - version: the phone’s pages use nothing an older built-in browser lacks
+  ---
+  duration_ms: 1.753
+  type: 'test'
+  ...
+1..170
+# tests 170
+# suites 0
+# pass 154
+# fail 0
+# cancelled 0
+# skipped 16
+# todo 0
+# duration_ms 35104.5422
