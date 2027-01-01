@@ -1,0 +1,32 @@
+PASS the newer rules start by only noting
+PASS deleting asks
+PASS just do it goes on
+PASS a later request still leans on it, as before
+PASS and that is noted once
+PASS said for good: it works on its own, as before, and that is noted
+PASS on: just do it covers the rest of the request it was said in
+PASS on: a later, different request asks again
+PASS on: for good is not taken from words; the settings open for the user
+PASS on: an everyday command still runs by itself, now held by the system
+PASS a command that changed nothing the project keeps offers no way back
+PASS work in a project leaves a point to come back to
+PASS going back gives the kept files as they were, and keeps what is new
+PASS nor when only the folder names them
+PASS its own settings are not for its commands
+PASS a click on its own settings window is refused
+PASS a click anywhere else still goes through, also while the settings are open and have the keyboard
+PASS typing while its settings have the keyboard is refused
+PASS own browser: it opens and reads a page, and follows a link, without a question
+PASS own browser: it has a store of its own; the user’s logins are not in it
+PASS own browser: it types into a field and sends it, and never into a password field
+PASS own browser: where the app asks, an address with something long tacked on asks first after a page was read
+PASS own browser: a page that shows a box, never finishes loading and tries to hold on is still read, and left
+PASS own browser: pressing a download asks the site for it, and nothing is saved
+PASS second opinion: asked for opening and typing after something was read, not for reading on
+PASS second opinion: a step that does not fit what was asked makes it ask
+PASS own browser: the same page opens a second time, and an address that is not a page is said not to have opened
+PASS own browser: a page that asks for the printer and a file chooser gets neither, and goes on at once
+PASS own browser: each step is in the record; opening and typing reach out, reading on does not
+PASS each action is in the record: its kind, on whose word, in which request, and how it ended
+ALL PASS
+EXIT 0

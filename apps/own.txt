@@ -1,0 +1,24 @@
+PASS everyday commands run without a single question
+PASS reading a project and running its tests asks nothing
+PASS on its own, no rule of the app asks before a command
+PASS Krys itself can put a question to the user
+PASS in its own words
+PASS a yes lets it go on
+PASS and no is a no
+PASS a question of its own is open
+PASS anything else is a new request
+PASS a picture opens next to the crystal
+PASS and the AI sees it too
+PASS a screenshot of this computer
+PASS and it closes
+PASS four files are attached
+PASS the AI gets the PDF, the Word file, the text and the picture
+PASS a kind it cannot read is said so
+PASS one press takes a file off
+PASS a new chat starts without files
+PASS scanned pages go as pictures, and a long file says there is more
+PASS searching finds what was beyond the start
+PASS it can read on
+PASS and look at one page
+ALL PASS
+EXIT 0

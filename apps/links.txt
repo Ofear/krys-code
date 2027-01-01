@@ -1,0 +1,20 @@
+PASS a server pasted in Settings connects
+PASS and a broken one says why
+PASS server settings are not stored in the open
+PASS named: filesystem
+PASS asks before the service changes anything: Use filesystem: Write File? {"path":"/tmp/box-ZlSQAJ/note.txt","content":"חלב"}
+PASS the file is really there
+PASS a looking command just runs
+PASS any other command is shown in full first
+PASS and then really runs
+PASS finds an old conversation after a new chat
+PASS an outside agent gets an answer, and Krys tells it nothing private
+PASS its request for an action comes to the user
+PASS and the exact step is asked too
+PASS then it is really done
+PASS no means no for agents too
+PASS learns a fact by itself, from the user's words only
+PASS and says that it worked it out
+PASS nothing is left running after quitting
+all good
+EXIT 0

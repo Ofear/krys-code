@@ -1,0 +1,40 @@
+PASS opening the text box does not stop the work, and says what happens
+PASS what is written meanwhile goes into the queue
+PASS and it says so
+PASS then it is done by itself
+PASS and the user is told
+PASS the message is kept, and counts as seen
+PASS a task that ends leaves what the user is writing alone
+PASS a question comes before what is being written
+PASS and what was written comes back with the box
+PASS running a program asks once
+PASS and offers its whole kind
+PASS the second one needs no question
+PASS a question nobody answers stays on the list
+PASS a yes from the list lets exactly that go ahead
+PASS while the user is away the message stays unread, for the phone to bring
+PASS and a spark circles the crystal
+PASS until it is read
+PASS quiet: it only leaves a message
+PASS a tap on the crystal shows the waiting message, and does not start to listen
+PASS and the page with all messages opens
+PASS “from now on” is kept as the setting, and said
+PASS it is in the list of what was done
+PASS and can be undone
+PASS a Hebrew question asks for a Hebrew answer
+PASS an English one after it asks for English
+PASS the copy button copies the answer
+PASS and shows it; the text can be marked too
+PASS a request that fails is kept
+PASS after a crash the request is still there
+PASS and its words were not left readable in the settings
+PASS a timer that ended while it was closed is still told
+PASS and it says so
+PASS one press does it again
+PASS the Tasks page shows them
+PASS the History page lists what was said
+PASS with what failed and what was done
+PASS long words stay inside the page
+PASS searching finds it, and the cursor stays in the box
+ALL PASS
+EXIT 0

@@ -1,0 +1,12 @@
+PASS the list shows the version: About Krys 4.16.0
+PASS the page shows it, and that nothing was checked
+PASS says that it is looking
+PASS the newest version
+PASS a failed look is not called newest
+PASS and can be tried again
+PASS a newer version is offered
+PASS a device that stayed behind: Your devices This computer 4.16.0, 99.1.0 is available Phone 4.7, 99.1.0 is available. Update it there What’s new 4.16.0 1 January 2
+PASS pressing it opens the download where Krys cannot replace itself
+PASS details can be copied
+ALL PASS
+EXIT 0

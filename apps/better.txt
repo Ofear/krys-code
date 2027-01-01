@@ -1,0 +1,15 @@
+PASS after a job, the proof is one press away
+PASS the pictures show the board before and after
+PASS and both open side by side
+PASS the list of what it did has the proof too
+PASS what it could not do, and being put right, are both noted
+PASS one night: two ideas found, compared and defended
+PASS while it studies, it can only look things up
+PASS in the morning it offers the best one
+PASS a spoken yes takes it up
+PASS and from then on it works that way
+PASS where the app asks, it can not say yes to its own idea without the user's words
+PASS everything is on one page
+PASS a feature becomes a finished request
+ALL PASS
+EXIT 0

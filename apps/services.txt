@@ -1,0 +1,15 @@
+PASS the list is there
+PASS one press and a sign-in connect Notion
+PASS Gmail first tells about the one-time setup
+PASS and then connects like the others
+PASS with the words Google wants
+PASS the setup can be changed later
+PASS both are still connected after a restart
+PASS without signing in again
+PASS a sign-in that ended is said
+PASS and one press brings it back
+PASS a service that refuses after the sign-in says why, and can be tried again
+PASS without a new sign-in
+PASS and it can be disconnected
+ALL PASS
+EXIT 0

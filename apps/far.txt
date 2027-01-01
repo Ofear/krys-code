@@ -1,0 +1,33 @@
+PASS the first computer is connected
+PASS the second joins
+PASS nothing can be asked of it until its own switch is on
+PASS then it shows up on the other: Linux PC (attic)
+PASS a name said on one reaches the other
+PASS and is in what the AI is told there
+PASS the question comes to the device in your hand: On your Linux PC (attic): Run this? touch /tmp/far-made-1798810077155 (makes the file) A y
+PASS nothing happens before the answer
+PASS with no standing choice from afar
+PASS and the outcome comes back: It is done on the attic PC.
+PASS it really happened
+PASS and no standing permission is left behind
+PASS the second time it asks again
+PASS and does it after a yes
+PASS and once more
+PASS and no means no
+PASS watch: no button when nothing is going on
+PASS watch: a button on the device that asked: Watch it on Linux PC (attic)
+PASS watch: nothing is sent before it is pressed
+PASS watch: the other screen is shown, even while a question waits: {"w":1100,"p":[248,118,20,255],"s":"Live"}
+PASS watch: marked as live
+PASS watch: and the other device says so
+PASS watch: it follows what changes there, after 829 ms
+PASS watch: the task itself goes on as always
+PASS watch: and the picture says when it is over
+PASS watch: then the button and the notice are gone
+PASS watch: closing the window ends it at once
+PASS watch: and it can be opened again
+PASS stopping here stops it there
+PASS a computer that is off is reported as such
+PASS Google sees none of it
+all good
+EXIT 0

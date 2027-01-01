@@ -1,0 +1,13 @@
+PASS a goal is taken on by asking
+PASS it works on it by itself, and asks when it can't go on
+PASS while it works it has the tools for the job, and leaves the screen to you
+PASS the question comes when you are back
+PASS answered on the page, it goes on
+PASS what matters is kept
+PASS reached only after a second look
+PASS and it noticed something
+PASS told on the screen
+PASS not helpful is remembered
+PASS and all of it is known when you ask
+ALL PASS
+EXIT 0

@@ -1,0 +1,8 @@
+PASS on after the first run
+PASS the switch shows it
+PASS one press turns it off
+PASS and it stays off
+PASS started by the system, no window opens, even before it is set up
+PASS but the crystal is there
+ALL PASS
+EXIT 0

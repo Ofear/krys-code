@@ -1,0 +1,29 @@
+PASS an answer is read aloud
+PASS the text window is off
+PASS the button says Mute
+PASS mute stops the sound in the middle of a sentence
+PASS the text appears instead
+PASS the button says Unmute, and it is remembered
+PASS the answer goes on as text and finishes
+PASS and nothing more is said
+PASS the AI is told which version Krys is, and what is new
+PASS unmute speaks from there on, in the chosen voice: ["Quiet part. Loud part here."]
+PASS and the button is back
+PASS muting the last sentence ends the answer
+PASS a half-typed question is kept
+PASS a live conversation opens
+PASS it knows its version there too
+PASS muted, it answers in text only
+PASS and keeps listening
+PASS unmuted, it is heard
+PASS mute cuts it off at once
+PASS and the conversation goes on
+PASS a call without the text window is only heard
+PASS muting it shows what is being said
+PASS after a muted timer, a question is not said aloud either
+PASS a timer is only shown while muted
+PASS and said when not
+PASS the menu has it too
+PASS the switch in the settings moves the button and the menu
+ALL PASS
+EXIT 0

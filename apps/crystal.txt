@@ -1,0 +1,7 @@
+PASS it is there: 20% of its window
+  just after the chip dropped it: 0%
+PASS back when the chip is: 21%
+PASS back by itself when the chip gives no sign: 20%
+PASS and the app goes on
+ALL PASS
+EXIT 0

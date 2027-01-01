@@ -1,0 +1,9 @@
+PASS three items are there
+PASS Delete asks first
+PASS Cancel keeps it
+PASS and a yes deletes it
+PASS the right one
+PASS and Krys no longer has it in the conversation
+PASS after a restart it is still gone, and the others are there
+ALL PASS
+EXIT 0

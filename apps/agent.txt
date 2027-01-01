@@ -1,0 +1,10 @@
+PASS where Krys works on its own, another agent gets it done with no question at all
+PASS the whole request arrives, however long
+PASS it is in the list of tasks, with its steps
+PASS and Krys has all its abilities for it
+PASS done again, it is still the agent that asked, not a device
+PASS and the history says who asked
+PASS where the user wants to be asked, it still asks
+PASS and a no is a no
+ALL PASS
+EXIT 0

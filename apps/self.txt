@@ -1,0 +1,53 @@
+PASS a promise said in passing is kept
+PASS too early, so it stays quiet
+PASS before it is due, the draft is ready and shown
+PASS it says so once, not every minute
+PASS in the background it has no tool that changes anything: web_search, recall, run_command, write_skill, use_skill, my_usage
+PASS a standing task is kept
+PASS it looks, and remembers what it saw
+PASS and waits its time before looking again
+PASS when it happens it says so and stops
+PASS while the user is there, the night work waits
+PASS alone at night, it does the work
+PASS it does not talk to an empty room
+PASS the first time they are back: the result and one question
+PASS the reason is there when asked
+PASS future me answers from real decisions
+PASS what it did is on the receipt
+PASS undo puts back what was there
+PASS and it works by just saying “undo that”
+PASS it watches when asked to learn
+PASS a click ends it, and it shows what it learned
+PASS it saw each step once: 6 pictures
+PASS kept only after a yes
+PASS next time its name is enough
+  see {"type":"function_call_output","call_id":"c0.708325729680191","output":[{"type":"input_text","text":"Screenshot, 1280 x 860 pixels. In front: krys Board."},{"type":"input_image","detail":"high","image
+  click {"type":"function_call_output","call_id":"c0.15189592815095643","output":"The user said no. Don't try another way round."}
+PASS it guesses quietly and keeps score
+  see {"type":"function_call_output","call_id":"c0.20034189568765437","output":[{"type":"input_text","text":"Screenshot, 1280 x 860 pixels. In front: krys Board."},{"type":"input_image","detail":"high","ima
+  click {"type":"function_call_output","call_id":"c0.8337835971503922","output":[{"type":"input_text","text":"Sent. The screen now. Nothing on the screen visibly changed, so it probably did not work. Screensh
+PASS two right guesses are not enough to offer anything
+PASS and a guess never becomes a permission by itself
+PASS after enough right guesses it offers to stop asking
+  card: I've been guessing your answers about sending in Board, and got 3 of the last 3 right. Should I stop asking about it?
+You can take it back under Abilities.
+PASS only the yes makes it so, and it is listed where it can be taken back
+PASS one switch adds Krys to the Claude app, and touches nothing else
+PASS the key is readable only by this user
+PASS the official MCP client connects and finds ask_krys
+PASS Claude asks, Krys answers
+PASS looking at the screen for Claude needs a yes
+  card: Claude, another agent, asks:
+Look at the screen
+Should I do it?
+PASS and no means no
+PASS the switch off takes it all away
+PASS and Claude is told plainly
+[13569:0101/133325.034024:ERROR:dbus/bus.cc:406] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+[13569:0101/133325.049573:ERROR:dbus/object_proxy.cc:589] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: 
+[13569:0101/133325.054548:ERROR:dbus/bus.cc:406] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+[13569:0101/133325.088865:ERROR:dbus/object_proxy.cc:589] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: 
+PASS the AppImage way works too, without a screen
+PASS and leaves nothing running
+ALL PASS
+EXIT 0

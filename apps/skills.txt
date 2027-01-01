@@ -1,0 +1,21 @@
+PASS a script gets what it was handed and gives back its result
+PASS a result that is not text comes back as JSON
+PASS the one door: a tool of Krys, asked for by name
+PASS it runs in a worker: nothing of the app is in reach
+PASS a script can use fetch
+PASS it may use a tool as often as it needs
+PASS and work as long as it needs
+PASS when the user stops, a script stops at once, also one that never ends
+PASS and the next one runs as if nothing happened
+PASS a result that can not be put into words is reported at once
+PASS a mistake in a script is reported, not thrown at the app
+PASS and so is a script that is not a script
+PASS every page is gone after its run
+PASS a skill is kept at once, without a question
+PASS next time it uses the skill, and its script runs without a question
+PASS the AI is told which skills it has
+PASS the skill is on the Getting better page
+PASS and the user can forget it there
+PASS a script that ends well leaves no "page ended" in the log of problems
+ALL PASS
+EXIT 0

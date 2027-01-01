@@ -1,0 +1,10 @@
+  Screenshot, 1280 x 860 pixels. In front: Google-chrome Shop. 
+PASS looks to the right in a row: 600 px 
+PASS is told when the row ends
+PASS and looks back to the left
+PASS looks further down: 600 px
+PASS reaches the bottom, and is told that it is the end
+PASS and looks back up
+PASS and it is told to look before it says that something is not there
+ALL PASS
+EXIT 0

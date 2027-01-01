@@ -1,0 +1,22 @@
+PASS before the first step the box says it is thinking
+PASS and how long it takes so far
+PASS the line says which step it is at, in plain words
+PASS and so does the text above it
+PASS a press opens the steps
+PASS the step at work has a running clock
+PASS the steps add up
+PASS done and failed ones look different
+PASS and what comes next in the queue
+PASS the Tasks page has the same steps while it works
+PASS and shows them
+PASS a finished task keeps its steps
+PASS what is open to read stays open while the list changes
+PASS afterwards the line says how it ended, and is closed again
+PASS open steps keep the box there
+PASS closing the box puts them away
+PASS the menu offers it while it works
+PASS a stop is shown as one
+PASS a plain answer has no steps to show, and does not keep the box open
+PASS with the text box off, the menu still shows it
+ALL PASS
+EXIT 0

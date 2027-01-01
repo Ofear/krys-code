@@ -1,0 +1,10 @@
+PASS first computer: one press and it is connected
+PASS an AI is connected without pasting a key
+PASS second computer: waits, showing a number
+PASS the first one asks about "Linux PC" with the same number
+PASS after a yes it is connected
+PASS and has the memory and a working AI, with nothing typed
+PASS it says it is ready
+PASS the key is not on disk in the open
+all good
+EXIT 0

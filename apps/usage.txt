@@ -1,0 +1,10 @@
+PASS a question is counted: both requests, its size and its step
+PASS and what it was made of adds up
+PASS the page says how full the context was
+PASS with costs, and no broken numbers
+PASS thirty days, with what stands out
+PASS Krys can read its own numbers
+PASS at the monthly limit it stops working by itself
+PASS but still answers you
+ALL PASS
+EXIT 0

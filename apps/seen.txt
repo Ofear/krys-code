@@ -1,0 +1,25 @@
+PASS off until it is turned on
+PASS the page has one switch, and it is off
+PASS turned on by hand
+  first look 1295 ms {"x":{"id":"d0418626","t":1798810346855,"e":1798810346855,"a":"Google-chrome","w":"Mail from Galil Water - Google Chrome","x":"v @ Mail from Galil Water x + = א ם\n0 ® about:blank + 0\nYour invoice from Galil Water 8\nThe invoice number is 20417. The total of 348.50 is due on January 14. \\\nהפגישה עם דנה נקבעה ליום שלישי בשעה עשר"},"why":""}
+PASS reads another program's window
+PASS and its Hebrew
+PASS but not the card number
+PASS and knows which window it was
+PASS the same screen is not kept twice
+  second look 187 ms
+  another page 588 ms
+PASS a new page is a new moment
+PASS paused stays paused, also after a look that failed
+PASS a bank is left alone
+PASS one file for the day
+PASS the answer comes from what was on the screen
+PASS and is given
+PASS no pictures by default
+PASS with pictures on, one is kept
+PASS and can be shown
+PASS turning pictures off erases them
+PASS paused means paused
+PASS erasing leaves nothing
+ALL PASS
+EXIT 0

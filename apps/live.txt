@@ -1,0 +1,24 @@
+PASS one click opens a live line
+PASS right model and a male voice: meridian
+PASS it knows who it is and what it remembers
+PASS the microphone is flowing
+PASS while Krys talks for 2.6 s, it keeps hearing: 2.6 s of microphone sound arrived
+PASS and that sound is real, not silence: peak 32767
+PASS small talk is remembered without any task
+PASS the last word of a question arrives late, and the answer stays whole
+PASS and the question is kept whole
+PASS the chosen AI does the task with its tools, and the result is spoken
+PASS on the right task
+PASS it got the exact words the user said
+PASS a risky step is asked aloud
+PASS other words are not taken as a yes
+PASS a spoken no stops it
+PASS saying stop ends a running task at once
+PASS a click hangs up
+PASS and the microphone is off
+PASS a withdrawn voice is replaced, not fatal
+PASS a quiet line hangs up by itself: I hung up, because it was quiet. Click me to talk.
+PASS without access it says so and takes turns: The line dropped: connect ECONNREFUSED 127.0.0.1:33023. Click me and I'll take turns instead.
+PASS and the next click does
+ALL PASS
+EXIT 0
