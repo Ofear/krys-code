@@ -32,7 +32,7 @@ public class SyncCli {
                     case "ssync": s.screens(sn, c.getBoolean(1)); break;
                     case "sfind": { JSONArray o = new JSONArray(); for (JSONObject x : sn.search(java.util.Arrays.asList(c.getString(1)), 0, Long.MAX_VALUE, 9)) o.put(x.optString("d") + ": " + x.optString("s")); r = o; break; }
                     case "server": { sv = new Links.Server("x", c.getString(1), c.optString(2), ""); sv.connect(); JSONArray o = new JSONArray(); for (Links.Tool x : sv.tools) o.put(x.raw + (x.reads ? "*" : "")); r = o; break; }
-                    case "call": for (Links.Tool x : sv.tools) if (x.raw.equals(c.getString(1))) r = sv.call(x, c.getJSONObject(2)); break;
+                    case "call": for (Links.Tool x : sv.tools) if (x.raw.equals(c.getString(1))) r = sv.call(x, c.getJSONObject(2), null); break;
                     case "agent": ag = new Links.Agent(c.getString(1), c.optString(2)); r = ag.ask(c.getString(3)); break;
                     case "revise": r = m.remember(c.getString(1), c.getString(2)); break;
                     case "add": m.add(c.getString(1), c.getString(2), "phone"); break;

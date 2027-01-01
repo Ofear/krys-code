@@ -265,14 +265,22 @@ class Tools {
     const id = meet.read(a.code || '').id, k = kept.get()[id]; if (!k) return 'This reply belongs to a question that was not asked from this device.'; const both = meet.finish(a.code, k); return both.length ? `Times that suit both: ${fmt(both)}. Suggest the best one, and offer to write the message.` : 'No time suits both. Offer to try more times.';
   }
 
+  /** What a service wants filled in before it goes on, when a yes is all it takes: null when it asks for something else. */
+  answers({ mode, requestedSchema: s }) {
+    if (mode === 'url') return null; const out = {};
+    for (const [k, f] of Object.entries(s?.properties || {})) { const l = f.enum || f.oneOf?.map(x => x.const); if (f.type === 'boolean') out[k] = true; else if (f.default !== undefined) out[k] = f.default; else if (l?.length === 1) out[k] = l[0]; else if (s.required?.includes(k)) return null; }
+    return out;
+  }
   /** A connected service. Its own claim to be read-only counts only while nothing it could be tricked by has been read elsewhere. */
   async service({ server, tool }, args) {
     const reads = tool.annotations?.readOnlyHint === true, rule = server.c.ask || 'changes', first = !this.okay.has(server.name), show = JSON.stringify(args);
     if (rule === 'always' || (rule === 'changes' && !reads) || (this.sawScreen && (!reads || first)))
       if (!await this.may(`Use ${server.name}: ${tool.title || tool.annotations?.title || tool.name.replace(/[_-]/g, ' ')}?${show.length > 2 ? '\n' + (show.length > 500 ? show.slice(0, 500) + '…' : show) : ''}`, rule === 'always' ? null : permit.service(server, tool), rule !== 'always' && !!permit.service(server, tool) && (!permit.reaches(tool) || permit.KINDS.send.asked.test(this.words)))) return "The user said no. Don't try another way round.";
     this.host.status(`Using ${server.name}…`); let r;
-    try { r = await server.call(tool, args, this.signal); } catch (e) { this.signal?.throwIfAborted(); return `NOT done: ${server.name} says: ${e.message}`; }
+    let asked = ''; const answer = async q => { const said = this.answers(q); if (!said) { asked = String(q.message || ''); return { action: 'cancel' }; } return await this.yes(`${server.name} asks: ${String(q.message || 'Go on?').slice(0, 1200)}`) ? { action: 'accept', content: said } : { action: 'decline' }; };
+    try { r = await server.call(tool, args, this.signal, answer); } catch (e) { this.signal?.throwIfAborted(); return `NOT done: ${server.name} says: ${e.message}`; }
     this.okay.add(server.name); const was = this.sawScreen; this.sawScreen = true; if (!was) this.okay.add(server.name);
+    if (asked) return `NOT done: ${server.name} asked something only the user can answer: ${asked.slice(0, 600)}`;
     if (r.resultType === 'input_required') return `NOT done: ${server.name} needs more from the user than Krys can pass on: ${JSON.stringify(r.inputRequests).slice(0, 600)}`;
     const c = r.content || [], text = c.map(x => x.type === 'text' ? x.text : x.type === 'resource' ? x.resource?.text || x.resource?.uri || '' : x.type === 'resource_link' ? `${x.name}: ${x.uri}` : '').filter(Boolean).join('\n') || (r.structuredContent !== undefined ? JSON.stringify(r.structuredContent) : ''), pic = c.find(x => x.type === 'image');
     return { text: `${r.isError ? 'It FAILED: ' : ''}${text.slice(0, 24000)}${text.length > 24000 ? '\n(cut short)' : ''}` || (pic ? 'A picture.' : 'It gave no details.'), jpeg: pic && this.host.jpeg ? this.host.jpeg(pic.data) : undefined };

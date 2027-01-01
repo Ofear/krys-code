@@ -149,7 +149,8 @@ final class PhoneTools implements ChatClient.Tools {
     private static Links links;
     static synchronized Links links(Context c) {
         if (links == null) {
-            final Links l = links = Links.from(new Prefs(c).secret("links"));
+            final Links l = links = Links.from(new Prefs(c).secret("links")); final Context a = c.getApplicationContext();
+            l.saved = () -> { try { new Prefs(a).setSecret("links", l.json()); } catch (Exception e) { throw new IllegalStateException(e); } };
             new Thread(new Runnable() { public void run() { l.warm(); } }).start();
         }
         return links;
@@ -179,6 +180,15 @@ final class PhoneTools implements ChatClient.Tools {
     private static String first(String s, int n) { return s.length() > n ? s.substring(0, n) + "…" : s; }
 
     /** A connected service. Its own claim to be read-only counts only while nothing it could be tricked by has been read elsewhere. */
+    /** What a service wants filled in before it goes on, when a yes is all it takes: null when it asks for something else. */
+    static JSONObject answers(JSONObject q) throws JSONException {
+        JSONObject out = new JSONObject(), s = q == null ? null : q.optJSONObject("requestedSchema"), p = s == null ? null : s.optJSONObject("properties"); if (q != null && q.optString("mode").equals("url")) return null;
+        if (p != null) for (Iterator<String> i = p.keys(); i.hasNext(); ) {
+            String k = i.next(); JSONObject f = p.getJSONObject(k); JSONArray l = f.optJSONArray("enum"), must = s.optJSONArray("required"); if (f.optString("type").equals("boolean")) out.put(k, true); else if (f.has("default")) out.put(k, f.get("default")); else if (l != null && l.length() == 1) out.put(k, l.get(0));
+            else if (must != null) for (int n = 0; n < must.length(); n++) if (must.getString(n).equals(k)) return null;
+        }
+        return out;
+    }
     private ChatClient.Result service(Links.Tool t, JSONObject args) throws JSONException {
         Links.Server s = t.server;
         String show = args.toString();
@@ -186,9 +196,14 @@ final class PhoneTools implements ChatClient.Tools {
             if (!may("Use " + s.name + ": " + t.title + "?" + (show.length() > 2 ? "\n" + first(show, 500) : ""), s.ask.equals("always") ? null : Permits.service(s.name, t.raw, t.title, t.destroys), !s.ask.equals("always") && Permits.service(s.name, t.raw, t.title, t.destroys) != null && !Permits.reaches(t.raw, t.title, words))) return say("The user said no. Don't try another way round.");
         host.status("Using " + s.name + "…");
         JSONObject r;
-        try { r = s.call(t, args); } catch (java.io.IOException e) { return say("NOT done: " + s.name + " says: " + e.getMessage()); }
+        final String[] stuck = {""};
+        try { r = s.call(t, args, q -> {
+            JSONObject said = answers(q); String m = q == null ? "" : q.optString("message"); if (said == null) { stuck[0] = m; return new JSONObject().put("action", "cancel"); }
+            return yes(s.name + " asks: " + first(m.isEmpty() ? "Go on?" : m, 1200)) ? new JSONObject().put("action", "accept").put("content", said) : new JSONObject().put("action", "decline");
+        }); } catch (java.io.IOException e) { return say("NOT done: " + s.name + " says: " + e.getMessage()); }
         okay.add(s.name);
         sawScreen = true;
+        if (!stuck[0].isEmpty()) return say("NOT done: " + s.name + " asked something only the user can answer: " + first(stuck[0], 600));
         if (r.optString("resultType").equals("input_required")) return say("NOT done: " + s.name + " needs more from the user than Krys can pass on: " + first(String.valueOf(r.opt("inputRequests")), 600));
         StringBuilder b = new StringBuilder();
         String pic = null;

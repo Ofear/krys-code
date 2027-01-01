@@ -473,7 +473,7 @@ async function selfCheck() {
 
 // ---- connected services and other agents ----
 
-const mcp = new Mcp(); let agents = [], door = null, doorError = '', learning = null;
+const SERVICES = require(test && process.env.COMPANION_TEST_SERVICES || '../ui/services.json'), service_ = n => SERVICES.flatMap(g => g.list).find(s => s.name === n), mcp = new Mcp(() => keep('mcp', mcp.config())); let agents = [], door = null, doorError = '', learning = null;
 const secret = k => { try { return JSON.parse(store.key(k)); } catch { return null; } }, keep = (k, v) => store.setKey(k, JSON.stringify(v));
 function loadConnections() { mcp.load(secret('mcp') || {}); mcp.warm().then(push); agents = (secret('agents') || []).map(a => { try { return { ...a, link: new Agent(a) }; } catch { return null; } }).filter(Boolean); }
 const lanAddress = () => Object.values(require('node:os').networkInterfaces()).flat().find(i => i.family === 'IPv4' && !i.internal)?.address || '';
@@ -651,7 +651,7 @@ function view() {
     seen: store.get('seen'), seenPics: store.get('seenPics'), seenNot: store.get('seenNot'), seenDays: store.get('seenDays'), seenWhy: seenWhy(), seenAt: seen?.view(),
     voices: store.voices(), voice: store.voice(), liveVoices: store.liveVoices(), liveVoice: store.liveVoice(), hands: portal || !!divePath(), portal, checked: store.get('checked'), shortcutOk, wayland, os: process.platform,
     ...Object.fromEntries(['about', 'gender', 'style', 'size', 'captions', 'speak', 'follow', 'talk', 'search', 'actions', 'control', 'ask', 'shortcut', 'cli', 'learn', 'door', 'doorLan', 'doorKnows', 'helper', 'night', 'guess', 'reach', 'improve', 'proof'].map(k => [k, store.get(k)])),
-    known: Object.entries(store.d.pins || {}).map(([id, p]) => ({ id, name: p.name, ok: !!p.ok })), servers: mcp.view(), agents: agents.map(a => ({ name: a.name, url: a.url, about: a.about, ask: a.ask || 'ask' })), doorUrl: door?.url || '', doorError, joining, update: updates?.ready || '', updates: updates?.view(), versions: brain.mind.items('app').filter(x => x.dev !== store.d.me).map(x => ({ name: x.name, v: x.v })), system: `${mac ? 'macOS' : linux ? 'Linux' : 'Windows'} ${process.getSystemVersion()}, ${process.arch}`, permits: permits.list(), devices: reach?.devices.map(d => ({ id: d.id, name: d.name, t: d.t })) || [], myName: reach?.me.name || '', mac, macNeeds: macNeeds(),
+    known: Object.entries(store.d.pins || {}).map(([id, p]) => ({ id, name: p.name, ok: !!p.ok })), services: SERVICES, googleReady: !!googleClient(), servers: mcp.view(), agents: agents.map(a => ({ name: a.name, url: a.url, about: a.about, ask: a.ask || 'ask' })), doorUrl: door?.url || '', doorError, joining, update: updates?.ready || '', updates: updates?.view(), versions: brain.mind.items('app').filter(x => x.dev !== store.d.me).map(x => ({ name: x.name, v: x.v })), system: `${mac ? 'macOS' : linux ? 'Linux' : 'Windows'} ${process.getSystemVersion()}, ${process.arch}`, permits: permits.list(), devices: reach?.devices.map(d => ({ id: d.id, name: d.name, t: d.t })) || [], myName: reach?.me.name || '', mac, macNeeds: macNeeds(),
     life: Object.fromEntries(['promise', 'watch', 'night', 'routine', 'skill', 'decision', 'idea', 'slip', 'goal', 'aim', 'hint', 'risk'].map(k => [k, brain.mind.items(k).sort((a, b) => k === 'promise' ? (a.due || 9e15) - (b.due || 9e15) : b.at - a.at).slice(0, 60)])), receipts: (receipts?.view() || []).map(r => ({ ...r, proof: !!r.run && proofs.has(r.run) })), judged: judge?.view() || [], news: [...brain.mind.items('note').map(n => ({ id: n.id, t: n.at, title: n.title, text: n.text, copy: n.copy, from: n.dev === store.d.me ? '' : n.name, fresh: !n.seen })), ...(store.d.news || [])].sort((a, b) => b.t - a.t), tasks: (tasks?.list() || []).map(t => running?.id === t.id && progress ? { ...t, log: progress.log() } : t), me: store.d.me, tellMe: store.get('tellMe') };
 }
 function push() { emit(settings, 'state', view()); }
@@ -814,6 +814,16 @@ async function teach(name) {
   } catch (e) { if (mine === turn) fail(e.message); }
 }
 
+const googleClient = () => secret('gclient') || (APP.agent?.client ? { id: APP.agent.client, secret: APP.agent.secret } : null);
+async function signInTo(url, { client, scope }) {
+  const google = client === 'google', me = signIn = {}; if (google && !googleClient()) throw new Error('Google needs its one-time setup first.');
+  try {
+    return await require('./signin').signIn(url, { client: google ? googleClient() : null, scope, extra: google ? { access_type: 'offline', prompt: 'consent', resource: '' } : {},
+      browser: make => loopback(p => `http://127.0.0.1:${p}/callback`, async back => { const u = await make(back); return test ? openTest(u) : shell.openExternal(u); }, () => signIn !== me) });
+  } finally { if (signIn === me) signIn = null; if (settings && !settings.isDestroyed() && !test) { settings.show(); settings.focus(); } }
+}
+async function joinService(name, c) { const going = mcp.put(name, c); keep('mcp', mcp.config()); await going; push(); }
+
 const calls = {
   state: view,
   set(k, v) {
@@ -857,6 +867,15 @@ const calls = {
     store.setKey('openrouter', j.key); if (!store.model(byId('openrouter'))) store.set('model_openrouter', 'openrouter/auto'); store.set('provider', 'openrouter'); if (settings && !settings.isDestroyed()) { settings.show(); settings.focus(); } brain.pull(); return view();
   },
   async addServer(text) { const c = parseConfig(text), all = secret('mcp') || {}; for (const [n, v] of Object.entries(c)) { let k = n; for (let i = 2; all[k]; i++) k = `${n} ${i}`; all[k] = v; } keep('mcp', all); mcp.load(all); await mcp.warm(); return view(); },
+  /** One press and a sign-in in the browser. key: for a service that gives its users a key instead. */
+  async connectService(name, key) {
+    const s = service_(name); if (!s) throw new Error('There is no such service.'); const c = { url: s.url, service: s.name, ...(mcp.servers.get(name)?.c.ask ? { ask: mcp.servers.get(name).c.ask } : {}) };
+    if (s.key) { if (!String(key || '').trim()) throw new Error('Paste the key first.'); c.headers = { authorization: 'Bearer ' + String(key).trim() }; } else if (!s.open) c.auth = await signInTo(s.url, s);
+    await joinService(name, c); return view();
+  },
+  /** The same for a service the user added by its address. */
+  async signInServer(name) { const c = mcp.servers.get(name)?.c; if (!c?.url) return view(); const { headers, ...rest } = c; await joinService(name, { ...rest, auth: await signInTo(c.url, service_(c.service) || {}) }); return view(); },
+  googleClient(id, secret) { id = String(id || '').trim(); secret = String(secret || '').trim(); if (!/\.apps\.googleusercontent\.com$/.test(id) || !secret) throw new Error('Paste both: the client ID ends with .apps.googleusercontent.com.'); keep('gclient', { id, secret }); return view(); },
   async retryServers() { await mcp.warm(); return view(); },
   serverRule(n, ask) { const all = secret('mcp') || {}; if (all[n] && ['always', 'changes', 'never'].includes(ask)) { all[n].ask = ask; keep('mcp', all); const s = mcp.servers.get(n); if (s) s.c.ask = ask; } return view(); },
   removeServer(n) { const all = secret('mcp') || {}; delete all[n]; keep('mcp', all); mcp.servers.get(n)?.close(); mcp.servers.delete(n); return view(); },
@@ -992,5 +1011,5 @@ app.whenReady().then(() => {
   menu(); bind();
   if (store.missing(store.provider()) && !startup.quiet() || process.argv.includes('--settings')) openSettings();
 });
-if (test) global.companion = { progress: () => progress?.view(), seeProgress, seeing: () => seeing, menuLabels: () => menu().items.map(i => i.label), usage: () => usage, ahead: () => ahead, seen: () => seen, glance, seenWhy, seenFailed: v => { seenTrouble = v; }, better: () => better, skillbox: () => skillbox, proof: () => lastProof, proofs: () => proofs, ask_: q => confirm(q, turn), viewer: () => view_, eye: () => eye_, frame, watching: () => watching_, watchedBy: () => watchedBy, trusted: () => onOwn(), tasks: () => tasks, nextTask, running: () => !!running, tongue, tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, broker: () => broker, room: () => room, judge: () => judge, quietly, teach, ask: q => ask(q), calls, timerDone, menu, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, type, hide: () => hideCaption(), files: () => files, take: l => take(l), set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
+if (test) global.companion = { mcp: () => mcp, progress: () => progress?.view(), seeProgress, seeing: () => seeing, menuLabels: () => menu().items.map(i => i.label), usage: () => usage, ahead: () => ahead, seen: () => seen, glance, seenWhy, seenFailed: v => { seenTrouble = v; }, better: () => better, skillbox: () => skillbox, proof: () => lastProof, proofs: () => proofs, ask_: q => confirm(q, turn), viewer: () => view_, eye: () => eye_, frame, watching: () => watching_, watchedBy: () => watchedBy, trusted: () => onOwn(), tasks: () => tasks, nextTask, running: () => !!running, tongue, tap, asking: () => !!asking, keeper: () => keeper, tell, receipts: () => receipts, broker: () => broker, room: () => room, judge: () => judge, quietly, teach, ask: q => ask(q), calls, timerDone, menu, view: () => view(), setLetIn: f => { letIn = f; }, doorToken: () => store.key('door'), state: () => state, openSettings, confirm: v => asking?.(v), show, type, hide: () => hideCaption(), files: () => files, take: l => take(l), set, check: () => selfCheck(), store: () => store, brain: () => brain, windows: () => ({ crystal, caption, settings }) };
 }

@@ -169,10 +169,18 @@ public final class SettingsActivity extends Activity {
                 Links l = PhoneTools.links(SettingsActivity.this);
                 for (int i = 2; named(l, k) != null; i++) k = n + " " + i;
                 Links.Server s = new Links.Server(k, u, a.optString(1).trim(), "");
-                s.connect();
-                l.servers.add(s);
+                try { s.connect(); } catch (java.io.IOException e) { if (!s.signin) throw e; }
+                l.add(s);
                 prefs.setSecret("links", l.json());
             } }); return;
+            case "connectService": later(id, new Job() { public void run() throws Exception {
+                JSONObject s = service(a.getString(0)); if (s == null) throw new Exception("There is no such service."); String key = a.optString(1).trim(); if (s.has("key") && key.isEmpty()) throw new Exception("Paste the key first.");
+                join(s.getString("name"), s.getString("url"), s.getString("name"), key, s.has("key") || s.optBoolean("open") ? null : signInTo(s.getString("url"), s));
+            } }); return;
+            case "signInServer": later(id, new Job() { public void run() throws Exception {
+                Links.Server s = named(PhoneTools.links(SettingsActivity.this), a.getString(0)); if (s == null) return; JSONObject known = service(s.service); join(s.name, s.url, s.service, "", signInTo(s.url, known == null ? new JSONObject() : known));
+            } }); return;
+            case "googleClient": { String g = a.optString(0).trim(), k = a.optString(1).trim(); if (!g.endsWith(".apps.googleusercontent.com") || k.isEmpty()) throw new Exception("Paste both: the client ID ends with .apps.googleusercontent.com."); prefs.setSecret("gclient", new JSONObject().put("id", g).put("secret", k).toString()); reply(id, state(), null); return; }
             case "retryServers": later(id, new Job() { public void run() throws Exception { PhoneTools.links(SettingsActivity.this).warm(); } }); return;
             case "addAgent": later(id, new Job() { public void run() throws Exception {
                 Links.Agent g = new Links.Agent(a.getString(0).trim(), a.optString(1).trim());
@@ -243,6 +251,22 @@ public final class SettingsActivity extends Activity {
         for (JSONObject n : brain.mind.items("note")) l.add(new JSONObject().put("id", n.optString("id")).put("t", n.optLong("at")).put("title", n.optString("title")).put("text", n.optString("text")).put("copy", n.optString("copy")).put("from", n.optString("dev").equals(me) ? "" : n.optString("name")).put("fresh", n.optLong("seen") == 0));
         JSONArray old = CompanionService.news(prefs.sp), o = new JSONArray(); for (int i = 0; i < old.length(); i++) l.add(old.getJSONObject(i));
         Collections.sort(l, (x, y) -> Long.compare(y.optLong("t"), x.optLong("t"))); for (JSONObject n : l) o.put(n); return o;
+    }
+    private JSONArray services() { try (java.io.InputStream in = getAssets().open("ui/services.json")) { java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] b = new byte[8192]; for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n); return new JSONArray(o.toString("UTF-8")); } catch (java.io.IOException | JSONException e) { return new JSONArray(); } }
+    private JSONObject service(String name) throws JSONException { JSONArray g = services(); for (int i = 0; i < g.length(); i++) { JSONArray l = g.getJSONObject(i).getJSONArray("list"); for (int k = 0; k < l.length(); k++) if (l.getJSONObject(k).getString("name").equals(name)) return l.getJSONObject(k); } return null; }
+    /** The sign-in in the browser; a new one puts an end to one that was left open. */
+    private JSONObject signInTo(String url, JSONObject s) throws Exception {
+        boolean google = s.optString("client").equals("google"); String client = prefs.secret("gclient"); if (google && (client == null || client.isEmpty())) throw new Exception("Google needs its one-time setup first.");
+        final Object me = signing = new Object(); java.util.Map<String, String> extra = new java.util.LinkedHashMap<>(); if (google) { extra.put("access_type", "offline"); extra.put("prompt", "consent"); extra.put("resource", ""); }
+        try { return SignIn.signIn(url, google ? new JSONObject(client) : null, s.optString("scope"), extra, new SignIn.Browser() {
+            public void open(String at) { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(at))); }
+            public boolean stopped() { return signing != me; }
+        }); } finally { runOnUiThread(() -> startActivity(new Intent(this, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP))); }
+    }
+    private volatile Object signing;
+    /** Puts it in the place of an older one with the same name, and keeps the user's choice of when to ask. */
+    private void join(String name, String url, String service, String key, JSONObject auth) throws Exception {
+        Links l = PhoneTools.links(this); Links.Server was = named(l, name), s = new Links.Server(name, url, key, was == null ? "" : was.ask); s.service = service; s.auth = auth; if (was != null) l.servers.remove(was); l.add(s); prefs.setSecret("links", l.json()); s.connect();
     }
     private static Links.Server named(Links l, String n) { for (Links.Server s : new ArrayList<>(l.servers)) if (s.name.equals(n)) return s; return null; }
 
@@ -376,9 +400,9 @@ public final class SettingsActivity extends Activity {
                 .put("hold", until > System.currentTimeMillis() ? new JSONObject().put("until", until).put("n", Notices.count()).put("list", Notices.list()) : JSONObject.NULL);
         JSONArray sv = new JSONArray(), ag = new JSONArray();
         Links l = PhoneTools.links(this);
-        for (Links.Server x : new ArrayList<>(l.servers)) sv.put(new JSONObject().put("name", x.name).put("where", x.url).put("ask", x.ask).put("tools", x.tools.size()).put("error", x.error).put("on", x.ready));
+        for (Links.Server x : new ArrayList<>(l.servers)) sv.put(new JSONObject().put("name", x.name).put("where", x.url).put("ask", x.ask).put("tools", x.tools.size()).put("error", x.error).put("signin", x.signin).put("service", x.service).put("on", x.ready));
         for (Links.Agent x : new ArrayList<>(l.agents)) ag.put(new JSONObject().put("name", x.name).put("url", x.url).put("about", x.about).put("ask", x.ask));
-        s.put("permits", PhoneTools.permits(this).list()).put("reach", prefs.sp.getBoolean("reach", false)).put("myName", CompanionService.myName()).put("devices", devices()).put("known", known()).put("servers", sv).put("agents", ag).put("joining", joining).put("update", Updates.ready == null || !Updates.state.equals("ready") ? "" : Updates.ready.optString("version")).put("updates", Updates.view()).put("versions", brain.versions()).put("system", "Android " + Build.VERSION.RELEASE + ", " + Build.MANUFACTURER + " " + Build.MODEL).put("version", BuildConfig.VERSION_NAME).put("changes", News.all(this));
+        s.put("permits", PhoneTools.permits(this).list()).put("reach", prefs.sp.getBoolean("reach", false)).put("myName", CompanionService.myName()).put("devices", devices()).put("known", known()).put("servers", sv).put("services", services()).put("googleReady", prefs.secret("gclient") != null && !prefs.secret("gclient").isEmpty()).put("agents", ag).put("joining", joining).put("update", Updates.ready == null || !Updates.state.equals("ready") ? "" : Updates.ready.optString("version")).put("updates", Updates.view()).put("versions", brain.versions()).put("system", "Android " + Build.VERSION.RELEASE + ", " + Build.MANUFACTURER + " " + Build.MODEL).put("version", BuildConfig.VERSION_NAME).put("changes", News.all(this));
         for (String k : BOOLS) s.put(k, prefs.on(k, !k.equals("follow")));
         return s;
     }

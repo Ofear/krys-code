@@ -1,8 +1,8 @@
 'use strict';
 /** A client for the user's MCP servers. Speaks the stateless 2026-07-28 revision first and falls back to the older handshake. */
-const { spawn, execFile } = require('node:child_process'), readline = require('node:readline'), os = require('node:os');
+const { spawn, execFile } = require('node:child_process'), readline = require('node:readline'), os = require('node:os'), signin = require('./signin');
 const NOW = '2026-07-28', OLD = '2025-11-25', P = 'io.modelcontextprotocol/', INFO = { name: 'Krys', version: '2.2.0' }, WIN = process.platform === 'win32';
-const META = { [P + 'protocolVersion']: NOW, [P + 'clientInfo']: INFO, [P + 'clientCapabilities']: {} };
+const CAN = { elicitation: { form: {} } }, META = { [P + 'protocolVersion']: NOW, [P + 'clientInfo']: INFO, [P + 'clientCapabilities']: CAN };
 const modern = e => e && e.code <= -32020 && e.code >= -32099, header = v => { v = String(v); return /^[\x21-\x7e]([\x20-\x7e]*[\x21-\x7e])?$/.test(v) && !/^=\?base64\?.*\?=$/.test(v) ? v : `=?base64?${Buffer.from(v).toString('base64')}?=`; };
 
 /** Programs started from an icon don't get the PATH a terminal has, and npx or uvx would not be found. */
@@ -37,51 +37,66 @@ class Stdio {
 }
 
 class Http {
-  constructor(c) { this.c = c; this.n = 0; const u = new URL(c.url); if (u.protocol !== 'https:' && !/^(localhost|127\.|\[::1\]|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(u.hostname)) throw new Error('Use https for servers outside your own network.'); }
+  constructor(c, saved = () => {}) { this.c = c; this.saved = saved; this.n = 0; const u = new URL(c.url); if (u.protocol !== 'https:' && !/^(localhost|127\.|\[::1\]|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(u.hostname)) throw new Error('Use https for servers outside your own network.'); }
   async open() {}
+  /** One new token at a time, also when several steps find the old one over. */
+  renew() { return this.fresh ||= signin.renew(this.c.auth).then(a => { this.c.auth = a; this.saved(); }).finally(() => { this.fresh = null; }); }
   async post(body, extra, ms, signal) {
-    const h = { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...this.c.headers, 'mcp-protocol-version': this.version || NOW, ...(this.session ? { 'mcp-session-id': this.session } : {}), ...extra };
+    const a = this.c.auth; if (a?.until && a.until < Date.now() + 60000) await this.renew();
+    const used = this.c.auth?.token, r = await this.once(body, extra, ms, signal); if (r.status !== 401 || !used) return r;
+    if (this.c.auth.token === used) await this.renew(); return this.once(body, extra, ms, signal);
+  }
+  async once(body, extra, ms, signal) {
+    const h = { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...this.c.headers, ...(this.c.auth ? { authorization: 'Bearer ' + this.c.auth.token } : {}), 'mcp-protocol-version': this.version || NOW, ...(this.session ? { 'mcp-session-id': this.session } : {}), ...extra };
     let r; try { r = await fetch(this.c.url, { method: 'POST', headers: h, redirect: 'error', body: JSON.stringify(body), signal: AbortSignal.any([AbortSignal.timeout(ms), ...(signal ? [signal] : [])]) }); } catch (e) { throw new Error(e.name === 'TimeoutError' ? 'It did not answer in time.' : "It can't be reached."); }
     return r;
   }
-  async send(method, params, { ms = 60000, signal, extra = {} } = {}) {
+  async send(method, params, { ms = 60000, signal, extra = {}, answer } = {}) {
     const id = ++this.n, r = await this.post({ jsonrpc: '2.0', id, method, params }, { ...(this.old ? {} : { 'mcp-method': method, ...(params?.name ? { 'mcp-name': header(params.name) } : {}) }), ...extra }, ms, signal);
     if (method === 'initialize') this.session = r.headers.get('mcp-session-id') || '';
     let m = null; const type = r.headers.get('content-type') || '';
     if (type.includes('event-stream')) { const dec = new TextDecoder(); let buf = '';
-      read: for await (const c of r.body) { buf += dec.decode(c, { stream: true }).replace(/\r/g, ''); for (let i; (i = buf.indexOf('\n\n')) >= 0; buf = buf.slice(i + 2)) { const d = buf.slice(0, i).split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).trim()).join('\n'); if (!d) continue; const x = JSON.parse(d); if (x.id === id && (x.result || x.error)) { m = x; break read; } } }
+      read: for await (const c of r.body) { buf += dec.decode(c, { stream: true }).replace(/\r/g, ''); for (let i; (i = buf.indexOf('\n\n')) >= 0; buf = buf.slice(i + 2)) { const d = buf.slice(0, i).split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).trim()).join('\n'); if (!d) continue; const x = JSON.parse(d); if (x.id === id && (x.result || x.error)) { m = x; break read; }
+        if (x.method === 'elicitation/create' && x.id !== undefined) await this.post({ jsonrpc: '2.0', id: x.id, result: answer ? await answer(x.params || {}) : { action: 'cancel' } }, {}, 20000, signal); } }
     } else m = await r.json().catch(() => null);
     if (m?.error) throw Object.assign(new Error(m.error.message), { rpc: m.error, status: r.status });
-    if (!r.ok || !m) throw Object.assign(new Error(r.status === 401 || r.status === 403 ? 'It wants you to sign in. Add its key as a header, or run it through "npx mcp-remote".' : `It returned error ${r.status}.`), { status: r.status });
+    if (!r.ok || !m) throw Object.assign(new Error(r.status === 401 || r.status === 403 ? 'It wants you to sign in.' : `It returned error ${r.status}.`), { status: r.status });
     return m.result;
   }
   async note(method) { await this.post({ jsonrpc: '2.0', method }, {}, 10000).catch(() => {}); }
-  close() { if (this.session) fetch(this.c.url, { method: 'DELETE', headers: { ...this.c.headers, 'mcp-session-id': this.session } }).catch(() => {}); }
+  close() { if (this.session) fetch(this.c.url, { method: 'DELETE', headers: { ...this.c.headers, ...(this.c.auth ? { authorization: 'Bearer ' + this.c.auth.token } : {}), 'mcp-session-id': this.session } }).catch(() => {}); }
 }
 
 /** One server: connects when first needed. */
 class Server {
-  constructor(name, c) { this.name = name; this.c = c; this.tools = []; this.error = ''; this.ready = null; }
-  connect() { return this.ready ||= this.start().then(() => { this.error = ''; }, e => { this.error = e.message; this.ready = null; this.link?.close(); throw e; }); }
+  constructor(name, c, saved) { this.name = name; this.c = c; this.saved = saved; this.tools = []; this.error = ''; this.ready = null; }
+  connect() { return this.ready ||= this.start().then(() => { this.error = ''; this.wants = false; }, e => { this.error = e.message; this.wants = !!this.c.url && (e.ended || e.status === 401 || e.status === 403 && !this.c.auth); this.ready = null; this.link?.close(); throw e; }); }
   async start() {
-    const make = async () => { const l = this.link = this.c.url ? new Http(this.c) : new Stdio(this.c); await l.open(); return l; };
+    const make = async () => { const l = this.link = this.c.url ? new Http(this.c, this.saved) : new Stdio(this.c); await l.open(); return l; };
     let l = await make(), r; this.old = false;
     try { r = await l.send('server/discover', { _meta: META }, { ms: this.c.url ? 15000 : 8000 }); if (r.supportedVersions && !r.supportedVersions.includes(NOW)) this.old = true; }
-    catch (e) { if (modern(e.rpc) && !(e.rpc.data?.supported || []).some(v => v < NOW)) throw e; if (e.status === 401 || e.status === 403 || /installed|reached/.test(e.message)) throw e; this.old = true; }
+    catch (e) { if (modern(e.rpc) && !(e.rpc.data?.supported || []).some(v => v < NOW)) throw e; if (e.ended || e.status === 401 || e.status === 403 || /installed|reached/.test(e.message)) throw e; this.old = true; }
     if (this.old) {
       if (this.c.url) l.old = true; else if (!l.p) l = await make(); // some older programs quit at a message they don't know
       if (this.c.url) l.version = OLD;
-      r = await l.send('initialize', { protocolVersion: OLD, capabilities: {}, clientInfo: INFO }, { ms: 60000 }); if (this.c.url) l.version = r.protocolVersion; await l.note('notifications/initialized');
+      r = await l.send('initialize', { protocolVersion: OLD, capabilities: this.c.url ? CAN : {}, clientInfo: INFO }, { ms: 60000 }); if (this.c.url) l.version = r.protocolVersion; await l.note('notifications/initialized');
     }
     const tools = []; let cursor;
     do { const p = await l.send('tools/list', { ...(cursor ? { cursor } : {}), ...this.meta() }); tools.push(...p.tools); cursor = p.nextCursor; } while (cursor && tools.length < 500);
     this.tools = tools.filter(t => !this.c.url || this.old || heads(t.inputSchema));
   }
   meta() { return this.old ? {} : { _meta: META }; }
-  async call(t, args, signal) {
+  /** answer(question): what to tell a service that asks something before it goes on. */
+  async call(t, args, signal, answer) {
     await this.connect(); const extra = {}; if (this.c.url && !this.old) for (const [k, path] of heads(t.inputSchema)) { const v = path.reduce((o, p) => o?.[p], args); if (v !== undefined && v !== null) extra['mcp-param-' + k] = header(v); }
-    try { return await this.link.send('tools/call', { name: t.name, arguments: args, ...this.meta() }, { ms: 180000, signal, extra }); }
-    catch (e) { if (!e.rpc && !signal?.aborted && (this.c.url ? e.status === 404 : !this.link.p)) this.ready = null; throw e; }
+    try {
+      let r = await this.link.send('tools/call', { name: t.name, arguments: args, ...this.meta() }, { ms: 180000, signal, extra, answer });
+      for (let i = 0; answer && r.resultType === 'input_required' && i < 5; i++) {
+        const inputResponses = {}; for (const [k, q] of Object.entries(r.inputRequests || {})) inputResponses[k] = q.method === 'elicitation/create' ? await answer(q.params || {}) : { action: 'cancel' };
+        r = await this.link.send('tools/call', { name: t.name, arguments: args, inputResponses, ...(r.requestState !== undefined ? { requestState: r.requestState } : {}), ...this.meta() }, { ms: 180000, signal, extra, answer });
+      }
+      return r;
+    } catch (e) { if (e.ended || e.status === 401) { this.ready = null; this.error = e.message; this.wants = true; } if (!e.rpc && !signal?.aborted && (this.c.url ? e.status === 404 : !this.link.p)) this.ready = null; throw e; }
   }
   close() { this.link?.close(); this.ready = null; }
 }
@@ -89,14 +104,18 @@ class Server {
 function heads(s, path = [], out = []) { for (const [k, v] of Object.entries(s?.properties || {})) { const h = v?.['x-mcp-header']; if (h !== undefined) { if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(h) || !['string', 'integer', 'boolean'].includes(v.type) || out.some(o => o[0] === h.toLowerCase())) return null; out.push([h.toLowerCase(), [...path, k]]); } if (v?.properties && !heads(v, [...path, k], out)) return null; } return out; }
 
 class Mcp {
-  constructor() { this.servers = new Map(); }
-  /** config: { name: { command, args, env } or { url, headers }, ask } */
-  load(config) { for (const s of this.servers.values()) s.close(); this.servers = new Map(Object.entries(config || {}).map(([n, c]) => [n, new Server(n, c)])); this.warm(); }
+  /** saved(): a sign-in was renewed, and has to be kept. */
+  constructor(saved = () => {}) { this.servers = new Map(); this.saved = saved; }
+  /** config: { name: { command, args, env } or { url, headers, auth }, ask } */
+  load(config) { for (const s of this.servers.values()) s.close(); this.servers = new Map(Object.entries(config || {}).map(([n, c]) => [n, new Server(n, c, this.saved)])); this.warm(); }
+  /** Adds one, or puts a new one in the place of an old one, and leaves the others as they are. */
+  put(name, c) { this.servers.get(name)?.close(); const s = new Server(name, c, this.saved); this.servers.set(name, s); return s.connect(); }
+  config() { return Object.fromEntries([...this.servers.values()].map(s => [s.name, s.c])); }
   warm() { return Promise.allSettled([...this.servers.values()].map(s => s.connect())); }
   specs() {
     const out = []; for (const s of this.servers.values()) for (const t of s.tools) { let name = `${s.name}__${t.name}`.replace(/[^\w-]/g, '_').slice(0, 60); while (out.some(o => o.name === name)) name += '_'; out.push({ name, server: s, tool: t, description: `[${s.name}] ${String(t.description || t.title || t.name).slice(0, 900)}`, parameters: t.inputSchema?.type ? t.inputSchema : { type: 'object', properties: {} } }); } return out;
   }
-  view() { return [...this.servers.values()].map(s => ({ name: s.name, where: s.c.url || [s.c.command, ...(s.c.args || [])].join(' '), ask: s.c.ask || 'changes', tools: s.tools.length, error: s.error, on: !!s.ready && !s.error && s.tools.length > 0 })); }
+  view() { return [...this.servers.values()].map(s => ({ name: s.name, where: s.c.url || [s.c.command, ...(s.c.args || [])].join(' '), ask: s.c.ask || 'changes', tools: s.tools.length, error: s.error, signin: !!s.wants, service: s.c.service || '', on: !!s.ready && !s.error && s.tools.length > 0 })); }
   close() { for (const s of this.servers.values()) s.close(); }
 }
 /** Reads what people paste from a server's instructions: the whole file, just the servers, a link, or a command line. */
