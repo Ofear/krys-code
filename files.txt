@@ -1,0 +1,10 @@
+-rw-r--r--   1 runner  staff       2996 Jan  1 13:26 builder-debug.yml
+-rw-r--r--@  1 runner  staff  143420133 Jan  1 13:23 Krys-mac-arm64.dmg
+-rw-r--r--   1 runner  staff     151355 Jan  1 13:24 Krys-mac-arm64.dmg.blockmap
+-rw-r--r--   1 runner  staff  138798275 Jan  1 13:24 Krys-mac-arm64.zip
+-rw-r--r--   1 runner  staff     146269 Jan  1 13:24 Krys-mac-arm64.zip.blockmap
+-rw-r--r--@  1 runner  staff  149858696 Jan  1 13:25 Krys-mac-x64.dmg
+-rw-r--r--   1 runner  staff     158612 Jan  1 13:25 Krys-mac-x64.dmg.blockmap
+-rw-r--r--   1 runner  staff  145223822 Jan  1 13:26 Krys-mac-x64.zip
+-rw-r--r--   1 runner  staff     152890 Jan  1 13:26 Krys-mac-x64.zip.blockmap
+-rw-r--r--   1 runner  staff        775 Jan  1 13:26 latest-mac.yml

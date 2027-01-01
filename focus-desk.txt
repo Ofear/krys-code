@@ -1,0 +1,8 @@
+PASS the other app has the keyboard :: ["o","Other app; crystal shown, box hidden"]
+PASS a click in the box brings the keyboard to it :: ["two","oo","Krys; crystal shown, box shown, has the keyboard, can take it"]
+PASS an answer appearing never takes the keyboard :: ["ooox","Other app; crystal shown, box shown"]
+PASS the keyboard button works :: ["three","ooox","Krys; crystal shown, box shown, can take it"]
+PASS closing gives the keyboard back :: ["oooxback","Other app; crystal shown, box hidden"]
+PASS after pressing Yes, what is typed goes to the app in front, not to Krys :: ["oooxbackafter","Other app; crystal shown, box shown","true"]
+PASS after a question is sent, what is typed goes to the app in front, not to Krys :: ["oooxbackafterosent","Other app; crystal shown, box shown","hey"]
+ALL PASS
