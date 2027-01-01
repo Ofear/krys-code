@@ -1,0 +1,63 @@
+Android API 36
+PASS the crystal is running
+PASS a task from the list is done on the phone itself
+PASS and the user is told
+PASS it knows that it needs no computer
+PASS the list of tasks has every step while it works
+PASS a tap on the line opens the steps
+PASS and a finished task keeps them
+PASS Hebrew in, Hebrew out
+PASS English in, English out
+PASS the answer can be copied and pasted elsewhere
+PASS what is written while it works goes into the queue
+PASS and is done next
+PASS it works while the screen is off
+PASS and a notification tells the user, without the app being open
+PASS Do not disturb: a notification, which Android then holds back
+PASS quiet: only a silent message is left
+PASS they wait to be read
+PASS reading them clears the notifications
+PASS the phone works on a goal by itself
+PASS Android closed it, and it came back by itself
+PASS with the request still on the list
+PASS one press does it again
+PASS the History page lists what was said
+PASS long words stay inside the page
+PASS and can be searched
+PASS newer rules: they start by only noting
+PASS newer rules: the page shows them while it asks first
+PASS newer rules: the request reached the AI
+PASS newer rules: only noting, said for good still counts, and is noted
+PASS newer rules: the settings are not in front before
+PASS newer rules: the request reached the AI
+PASS newer rules: on, for good is not taken from words
+PASS newer rules: on, the settings open for the user instead
+PASS ask me first: before every step can be chosen on the phone
+PASS ask me first: the page shows all four
+PASS ask me first: with before every step, a press waits for a yes
+PASS ask me first: after the yes it goes on
+PASS ask me first: with once per request, the first step waits
+PASS ask me first: and after one yes the next step in that request does not ask again
+PASS ask me first: back to only what matters
+PASS second opinion: while the rules only note, nobody is asked
+PASS second opinion: with the rules on, the step is put to the AI in plain words
+PASS second opinion: a "does not fit" makes the phone wait for the user
+PASS second opinion: and a no is a no
+PASS skills: a skill is kept at once, without a question
+PASS skills: its script runs on the phone and gives back its result
+PASS skills: the AI is told which skills it has
+PASS skills: writing it again under its name changes it
+PASS skills: a script runs in a worker and can use fetch
+PASS skills: a third version is kept
+PASS skills: a script may use a tool of Krys as often as it needs
+PASS skills: a script with a result that is not text can be kept
+PASS skills: and its mistake is reported at once
+PASS skills: the first version comes back
+PASS skills: and it runs as before
+PASS skills: the Getting better page lists it
+PASS skills: and the user can forget it there
+PASS the new item is in the history
+PASS Delete takes it out
+PASS and it is still gone after a new start, with the others there
+PASS nothing crashed
+ALL PASS

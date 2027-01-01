@@ -1,0 +1,248 @@
+PASS streams text and Hebrew
+PASS search and pause_turn: Checking. It is sunny.
+PASS paused turn sent back intact
+PASS follow-ups carry history
+PASS bad key: Claude didn't accept that API key. Check it in the app.
+PASS API message shown
+PASS dropped stream reported
+PASS refusal
+PASS failed turns not remembered
+PASS new question works right after a stop
+PASS stopped answer not remembered
+PASS OpenAI: answer, search, auth
+PASS OpenAI: failure message
+PASS Gemini: answer, no unsupported search
+PASS Gemini: list-shaped error
+PASS OpenRouter: keep-alives, search
+PASS OpenRouter: error mid-answer
+PASS Custom: works without a key
+PASS model list
+PASS address checks
+PASS transcription: Hebrew detected, upload well formed
+PASS transcription: uncertain language
+PASS question ends after a pause, room noise 30: 5.2 s
+PASS question ends after a pause, room noise 250: 5.2 s
+PASS question ends after a pause, room noise 700: 5.2 s
+PASS silence is ignored
+PASS OpenAI: three steps with a screenshot
+PASS screens aren't kept in the conversation
+PASS Claude: tool step with a screenshot: Looking. A cat.
+PASS Gemini: split call, two at once, signature returned
+PASS small models still answer without tools
+PASS risky buttons and apps are recognised
+PASS only safe kinds of link
+PASS sentence cutting
+PASS markdown and Hebrew detection
+PASS sentences spoken in order, large split messages: [a60001/37, end, a60001/74, end]
+PASS signs in, answers pings
+PASS voice and Hebrew text sent
+PASS failure hands the rest to the phone: [a60001/37, end, fail no quota [B, C]]
+PASS reconnects after a dropped line: [a60001/37, end, a60001/74, end]
+PASS refused key: [fail bad key [A]]
+PASS stop is immediate and silent: false [a60001/37]
+PASS never sends a key unencrypted
+PASS futuristic effect keeps its loudness: 79%
+PASS progress: before the first step it is thinking
+PASS progress: the line says the step and the time
+PASS progress: and what is done
+PASS progress: all steps, a line each
+PASS progress: the first end counts, and what was open was stopped
+PASS progress: a plain answer has nothing to show
+PASS progress: a step is said in plain words
+PASS Kept [6a9f73]. It will be prepared before Fri, Jan 1, 17:21.
+PASS too early, quiet
+PASS draft before due: [You promised Dana: send the numbers | Due Fri, Jan 1, 17:21.
+PASS only once
+PASS the other device has it
+PASS done there is done here
+PASS looked
+PASS told: It happened | It is green.
+PASS other notifications never reach the AI
+PASS the awaited one does
+PASS waits while in use
+PASS works at night
+PASS not to an empty room
+PASS Good morning | 1. compare hotels / Hotel B /  / One question: Parking?
+PASS one morning, once
+PASS why is kept
+PASS future me knows it
+PASS brief: [You promised Dana: call, Dana has a son named Noam]
+PASS undo after restart: volume30
+PASS trust after twelve
+PASS a no is respected
+PASS handed over: It's OK, just do it
+PASS handed over: don't ask me again
+PASS handed over: yes, it's ok
+PASS handed over: I trust you
+PASS handed over: work on your own from now on
+PASS handed over: תעבוד מעכשיו בעצמך
+PASS handed over: זה בסדר, תעשה לבד
+PASS handed over: אל תשאל אותי
+PASS not handed over: אל תעבוד מעכשיו בעצמך
+PASS not handed over: תעבוד מעכשיו בעצמך?
+PASS not handed over: Is it ok?
+PASS not handed over: It's not ok
+PASS not handed over: I don't approve
+PASS not handed over: What is on my calendar
+PASS not handed over: Write that the food was fine
+PASS shared safety cases: grant, the same as on the computer
+PASS shared safety cases: lasting, the same as on the computer
+PASS shared safety cases: standing, the same as on the computer
+PASS shared safety cases: risky, the same as on the computer
+PASS shared safety cases: every action is described the same way as on the computer
+PASS shared safety cases: how an action ended
+PASS broker: while the newer rules only note, a request in circles is noted and not stopped
+PASS broker: once they count it is stopped, and another request starts from nothing
+PASS broker: each action leaves one line in the record
+PASS shared safety cases: what counts as a key, a password or a card number
+PASS what leaves the phone: a key in it is noted, and what stays here is not checked
+PASS what leaves the phone: stopped once the newer rules count
+PASS what the AI reads: a key in it is covered once the newer rules count: API_KEY=[kept from you] / fine line / [a key, kept from you]
+PASS shared safety cases: a request signed on the computer is checked the same way on the phone, and the other way round
+PASS device keys: an answer is signed and checked, and a changed one fails
+PASS device keys: an old version that signs nothing is seen
+PASS device keys: a device seen for the first time is remembered, and goes on once the rules count
+PASS device keys: another device with the same name and another key is not it
+PASS device keys: once the rules count, a new device waits for the user's yes
+PASS device keys: a request changed on the way is not accepted as signed
+PASS what the AI reads: all of a private key, a password and a card number are covered
+PASS broker: looking again and again is not running in circles
+PASS broker: much going out in one request after something from outside was read is noted as unusual, once: [unusual]
+PASS ask me first: the same four levels as on the computer, and the switch for working alone comes first
+PASS ask me first: once per request asks once, before every step asks each time, the other two leave it to the risky steps
+PASS second opinion: only once the newer rules count, and only for a step that reaches out after reading
+PASS second opinion: only a clear no holds a step back
+PASS memory: what was read somewhere is marked apart from what the user said
+PASS newer rules: what they would have changed is noted, and counted for a week
+PASS tasks: small talk leaves no trace
+PASS tasks: work shows
+PASS tasks: the first end counts
+PASS tasks: a question without an answer is kept
+PASS tasks: what a crash cut off is found once
+PASS tasks: first in, first out
+PASS tasks: the exact yes
+PASS tasks: what needs the screen waits while the phone is locked
+PASS tasks: not this device's
+PASS tasks: another device's work is done here
+PASS tasks: what the AI queues is kept with what the user said
+PASS tasks: what another device asked for is done like any other
+PASS tasks: a second start knows what was done
+PASS history: newest first, page by page
+PASS history: by words and by device
+PASS history: what was done is kept with it
+PASS language of: מה השעה?
+PASS language of: תפתח את WhatsApp Web
+PASS language of: open WhatsApp and tell Dana
+PASS language of: ok
+PASS language of: 42
+PASS language of: כן
+PASS language: what the AI is told
+PASS language: its own sentences, never the text below them
+PASS for good: work on your own from now on
+PASS for good: don't ask me again
+PASS for good: תעבוד מעכשיו בעצמך
+PASS for good: אל תשאל אותי יותר
+PASS for good: בסדר, תעבוד מעכשיו לבד
+PASS for good: from now on just do it yourself
+PASS for good: מעכשיו תעבוד לבד
+PASS for good: stop asking me!
+PASS for good: never ask me
+PASS for good: never ask me again
+PASS for good: תפסיק לשאול
+PASS for good: מעכשיו אל תשאל אותי
+PASS for good: תעשה הכל לבד מעכשיו
+PASS not for good: just do it
+PASS not for good: תעבוד בעצמך
+PASS not for good: always ask me
+PASS not for good: אל תעבוד מעכשיו בעצמך
+PASS not for good: Dana always works
+PASS not for good: It's fine, he always sends late
+PASS not for good: please don't work on your own from now on
+PASS not for good: just do it like I always do
+PASS not for good: Just do it, and always use the blue theme
+PASS not for good: don't ask me again about this file
+PASS a no: please don't work on your own
+PASS a no: I don't want you to work on your own
+PASS a no: אני לא רוצה שתעבוד לבד
+PASS a no: אל תעשה לבד
+PASS a no: Don't delete anything without asking
+PASS a no: Never send a message without asking me
+PASS a no: do not buy anything without asking first
+PASS a no: Don't push without asking
+PASS a no: Don't delete, move or send anything without asking
+PASS a no: אל תמחק כלום בלי לשאול
+PASS a no: לא לשלוח הודעות בלי לשאול
+PASS a no: you should not do it on your own
+PASS a yes: don't ask me, do it yourself
+PASS a yes: אל תשאל, תעשה לבד
+PASS a yes: לא צריך לשאול
+PASS a yes: It does not work, fix it without asking
+PASS a yes: I can't do this now, just do it
+PASS a yes: don't worry, do it without asking
+PASS a yes: fix it without asking
+PASS a yes: תעשה את זה לבד
+PASS a yes: לא עובד, תעשה את זה לבד
+PASS a yes: אל תדאג, תעשה בלי לשאול
+PASS goals: not on a weak battery
+PASS goals: the phone takes a step by itself and tells in the evening
+PASS goals: and then waits
+PASS goals: a question stops it
+PASS goals: and reaches the user
+PASS goals: a claim is checked
+PASS goals: and then it is reached
+PASS goals: another device's goal is left to it
+PASS goals: until that one is off
+PASS slips: hears No, the other one
+PASS slips: hears you missed the last line
+PASS slips: hears לא, השני
+PASS slips: hears זה לא מה שביקשתי
+PASS slips: ignores No thanks
+PASS slips: ignores Notes for today
+PASS slips: ignores לא תודה
+PASS slips: ignores What is new
+PASS slips: the same one is counted, not repeated
+PASS slips: an idea is not used before the yes
+PASS slips: and is after it
+PASS slips: a routine repairs itself
+PASS seen: secrets are dropped: Your order is on its way / The meeting is at ten
+PASS seen: banks, private tabs and the user's own list stay out
+PASS seen: found, and kept once
+PASS seen: Hebrew too
+PASS seen: by time
+PASS seen: encrypted on disk
+PASS seen: still there after a restart
+PASS seen: erasing a stretch of time
+PASS seen: old days go
+PASS ahead: a goal is taken on and known
+PASS ahead: its question too
+PASS ahead: answered, it goes on
+PASS ahead: what matters and what was noticed are known
+PASS ahead: a no puts it away
+PASS usage: money from list prices: 1.31
+PASS usage: devices add up
+PASS usage: in words
+PASS usage: kept and shared
+PASS usage: names
+PASS usage: Claude's counts [ask anthropic [1, 100, 90, 7, 0, 100, 100, 0] false]
+PASS usage: OpenAI's counts [other openai [1, 100, 60, 9, 4, 100, 100, 0] false]
+PASS usage: a server that can't count still answers [other custom [1, 0, 0, 0, 0, 0, 0, 0] false]
+PASS usage: Gemini's counts [other gemini [1, 50, 0, 5, 0, 50, 50, 0] false]
+PASS usage: a failed answer counts as failed [other openai [0, 0, 0, 0, 0, 0, 0, 0] true]
+PASS files: a scan goes as a picture, a long file says there is more
+PASS files: searching finds the end
+PASS files: reads on
+PASS files: looks at a page
+PASS skills: a skill is kept at once
+PASS skills: the AI is told which skills it has, not their steps
+PASS skills: found by a part of its name, and without a box the steps are left to follow
+PASS skills: a script reaches every other tool through the one door: return input.length;|hello|did copy_text|did tap|A script can't use use_skill: put that skill's steps into this one.
+PASS skills: a script may use as many tools as it needs
+PASS skills: a broken script says so and leaves the steps
+PASS skills: written again under its name, it changes, and what it was is kept
+PASS skills: a skill needs a name, a when and steps; its size is not limited
+PASS skills: an empty script from the AI is no script
+PASS skills: after a sync the other device has them
+PASS skills: an idea for a skill becomes one on the user's yes
+PASS skills: the record knows what each one is
+PASS skills: the script and what it is handed go into the page as text, not as code of the page
+ALL PASS

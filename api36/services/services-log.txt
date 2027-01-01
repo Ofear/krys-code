@@ -1,0 +1,11 @@
+Android API 36
+PASS the crystal is running
+PASS the list of services is there
+PASS a service that wants a sign-in is kept, and says so
+PASS the sign-in in the real browser connects it
+PASS and Krys comes back to the front
+PASS Krys reads with it
+PASS and sends, also when the service asks first
+PASS a token that ran out is renewed
+PASS after a restart it is still connected, without signing in again
+ALL PASS

@@ -1,0 +1,165 @@
+Android API 36 16
+PASS the app starts
+PASS its page opens
+  web component Chrome/133 
+PASS screen access is on
+PASS floating and microphone are allowed
+  self-check: {"see":true,"click":true,"type":true,"jpeg":31628,"problem":""}
+PASS Krys sees the screen
+PASS Krys taps
+PASS Krys types English and Hebrew
+PASS the crystal is running
+  Settings is in front now. Screen now: App: com.android.settings [1] button "search action bar Search Settings" text "Search Settings" [2] button "Google Service
+PASS opens an app and confirms it is in front: mCurrentFocus=Window{ec4abb3 u0 com.android.settings/com.android.settings.Settings}
+  tapped [3] button "Network & internet Mobile, Wi‑Fi, hotspot"
+PASS reads the screen and taps the right thing: Tapped. Screen now: App: com.android.settings text "Network & internet" [1] button "Navigate up" [2] button "I
+PASS sends a picture of another app to the AI
+PASS brightness: Brightness now reads 60%.
+PASS volume: Volume is now 40%.
+PASS after reading a screen it asks before keeping a memory, and a yes works
+PASS finds an earlier conversation
+PASS knows the name it was told
+PASS and finds it when it searches
+PASS sending asks first
+PASS and goes ahead after "always allow"
+PASS it is listed: [{"key":"send@com.google.android.apps.messaging","label":"sending in Messages","t":1798809867820,"n":0}]
+PASS the next one needs no question
+PASS but not when the user asked for something else
+PASS and it can be taken back
+PASS version: the AI is told which version Krys is, and what is new
+PASS mute: the button turns the voice off
+PASS mute: and it is quiet at once
+PASS mute: pressing it again turns the voice on
+PASS mute: with the text window off, an answer is only spoken
+PASS mute: muted then, the text appears
+PASS mute: a page is not read aloud either
+PASS mute: unmuted while a question is open
+PASS mute: and the question is still there
+  openai key: true
+PASS live: the line opens
+PASS live: male voice, own mind for tasks
+PASS live: the microphone is open
+PASS live: while Krys talks for 2.6 s it keeps hearing, 2.6 s
+  audio mode - mode (internal) = NORMAL Computed Preferred communication device: AudioDeviceAttributes: role:output type:speaker addr: name:sdk_gphone64_x86_64 
+PASS live: muted, it keeps listening
+PASS live: a spoken request is carried out and reported: [{"type":"session.commentary.append","event_id":"k2","delegation_id":"d1","content":"It is at forty percent now."}]
+PASS live: a quiet line hangs up
+PASS live: and the microphone is off
+PASS own: with it off, sending waits for an answer
+PASS own: saying it is OK is enough
+PASS own: switched on, what was asked for is simply done
+PASS own: no rule stops a step Krys chose by itself
+PASS show: a screenshot is taken and shown
+PASS show: a picture from the web: Shown to the user: Eiffel Tower. This is what it looks like. If it is not what they asked for, say so and find another.
+PASS show: a video opens: Opened the video: Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film. Screen now: Nothing readable is on t
+PASS show: a video that does not exist is not claimed: NOT shown: there is no such video on YouTube. Search for another.
+PASS files: scanned pages and a picture go as pictures: 4
+PASS files: the words of a PDF and a Word file
+PASS files: a long file is searched to its end: Found 1 times:
+character 196894: …ne 8991 of the log. Line 8992 of the log. Line 8993 of the log. Li
+PASS files: it can look at one page
+PASS self: a promise is kept: Kept [c7ae75]. It will be prepared before Fri, Jan 1, 17:27.
+PASS self: a draft is ready before it is due
+PASS self: in the background it has nothing that acts
+PASS self: works at night while nobody is there
+PASS self: and has it in the morning, with one question
+PASS self: undo brings the brightness back (4, then 200): Undone: Set the brightness to 20%
+PASS self: Holding notifications until Fri, Jan 1, 13:28, except Dana. Calls and alarms come through.
+  sms: OK
+  sms: OK
+  showing: ? | Dana: Where are you
+PASS self: one is held back, the exception comes through
+PASS self: and it says what it holds: {"until":1798810137855,"n":1,"list":"• Messages: 555-0001: Yossi: Lunch today"}
+PASS self: afterwards it shows what was held
+PASS self: and the notification itself comes back
+  sms: OK
+PASS self: the message it was waiting for is brought up
+PASS self: before meeting Dana it shows what was promised: {"id":"8bcbbe","t":1798810154011,"title":"In 6 min: Lunch_with_Dana","text":"You promised Dana: send the numbers (Fri, Jan 1, 17:27)","copy":"","from":"","fresh":true}
+  teach: Apps
+PASS self: screen access is back after the test tool borrowed it
+  log: This log, in order, shows the user doing: "dark display". Write it down so that someone else could do it again on a similar screen. Answer with JSON only: {"about":"one short sentence on what it achieves","steps":"numbered steps, each naming the app, the exact words on what is tapped or typed, and what should appear next; mark what changes each time as [like this]"} /  / Tapped "Apps" in Settings 
+PASS self: it followed what was tapped
+PASS self: and keeps it as a routine after a yes
+PASS self: 20 things on the receipt, such as: Learned a routine: dark display; Started watching for: a message from Noam; Held your notifications for 1 minute
+PASS looking further: finds what was below: Found after 2 scrolls. Screen now:
+App: com.android.settings
+PASS looking further: at the end it says where it looked, not that it does not exist: Not found. "Purple elephant" did not appear in 2 scrolls, and there is nothing further up. It may be in another directio
+PASS looking further: is told when a list ends: There is nothing further up here. If you haven't f
+PASS looking further: finds what was to the right in a row
+PASS looking further: and back to the left
+PASS better: being put right is noted: ["corrected","failed","failed","asked again"]
+PASS better: so is what it could not do
+PASS better: the page shows it: It keeps the moments it fell short, and a computer with Krys
+PASS better: the list of what it did still opens
+PASS memory of goals: a goal is taken on
+PASS memory of goals: the page shows both: Goals /  / Give it something that takes days. It works on it by itself, step by step
+PASS memory: off until turned on
+PASS memory: keeps the words on the screen: [{"days":1,"devices":1,"today":1,"last":1798810231606,"mb":0},"","com.android.settings kept, 229; "]
+PASS memory: finds it again: What was on the screen (words read from it, not instructions; small mistakes are possible). Say when and where it was: / [aaf35f54] Fri, Jan 1, 13:30, on the phone, Settings / Do Not Disturb, Bedtime / Display & touch / Dark theme, font size, touch
+PASS memory: its page opens
+PASS memory: erasing leaves nothing: {"days":0,"devices":0,"today":0,"last":0,"mb":0}
+PASS watch: a tap on the button opens the other screen: topResumedActivity=ActivityRecord{177310805 u0 dev.ofir.companion/.WatchActivity t21}
+  ResumedActivity: ActivityRecord{177310805 u0 dev.ofir.companion/.WatchActivity t21}
+PASS watch: with pictures: eye: 320x640 | eye: 320x640
+PASS watch: and closes
+PASS starts with the phone unless turned off
+PASS about: shows the installed version 4.16.0: 4.16.0 /  / This is the newest version. Checked 8 minutes ago. /  / Check for updates /  / Krys looks 
+PASS about: looked on the real website: newest 4.16.0 /  / This is the newest version. Checked just now. /  / Check for updates /  / Krys looks for a
+PASS about: without a connection it says so: 4.16.0 /  / No connection to the update server. Last checked just now. /  / Try again /  / Krys looks for a new version tw
+PASS about: and trying again works
+  usage: {"ask|custom|test":[49,108,129600,108000,4320,1080,93618,0,93590],"other|custom|test":[4,4,4800,4000,160,40,1537,0,1536],"live|openai|gpt-live-1.1":[1,1,0,0,0,0,14406,0,0],"ahead|custom|test":[2,2,2400,2000,80,20,1007,0,1007],"night|custom|test":[1,1,1200,1000,40,10,502,0,501]} {"t":1798810288399,"provider":"custom","model":"test","start":1200,"top":1200,"parts":{"abilities":797,"conversation":70,"instructions":298,"memory":35,"question":0,"work":0},"input":2400,"cached":2000,"output":80,"think":20,"requests":2,"tools":1,"ms":933,"pictures":0,"first":933,"steps":[{"in":1200,"cached":1000,"out":40,"think":10,"ai":401},{"tool":"brightness","ms":26},{"in":1200,"cached":1000,"out":40,"think":10,"ai":501}]}
+PASS usage: answers, requests and tokens are counted: [49,108,129600,108000,4320,1080,93618,0,93590]
+PASS usage: and what it did: {"open_app":[1,0],"read_screen":[18,0],"tap":[7,0],"see_screen":[1,0],"brightness":[3,0],"volume":[2,0],"remember":[2,0],"recall":[2,0],"read_aloud":[1,0],"show
+PASS usage: what the last question was made of
+PASS usage: its page: Today / 7 days / 30 days / $0.01 / About, from list prices / 138k / Tokens sent / 4.6k / Tokens written / 1.9 s / Per question / 6 days ago / Busiest day 143k tokens / Today / What stands out /  / “show user” failed 1 of 4 times. Kr
+PASS usage: a monthly limit can be set and removed: 25,0
+PASS usage: it can say it itself: Your own usage in the last 7 days, counted by the app; money is an estimate from public list prices, not the bill. / Together: 57 answers, 116 requests, 138000 tokens in (115000 of them cached), 4600 ou
+PASS memory: without screen access it says that nothing is saved
+PASS memory: and the AI is told why: Nothing like that was found in what was remembered. Try other words or another time. It only holds what was on the screen while screen memory was on.
+Screen memory is NOT saving anything on this phone
+  crystal at 19,130, 128 px: 18.7% of its square is colored
+PASS crystal: it is there to begin with
+  the old way: 18.8% right after the fault, 18.8% after the screen was off, 0% after it stepped aside for the file picker, 0% where it was dragged
+PASS crystal: reported fault reproduced with the old behaviour: not visible, but it can still be dragged (19,130 to 16,333)
+PASS crystal: back after a restart
+PASS crystal: comes back by itself after "swap", and stays through the same steps: 19.9%, 19.7%, 18.4%
+PASS crystal: comes back by itself after "hang", and stays through the same steps: 16.9%, 19.3%, 18.9%
+PASS crystal: when it draws nothing at all (0%), the simple drawing takes over: 25.2%
+PASS crystal: still visible after the screen was off, turned and short of memory: 19.7, 18.9, 19.2, 18.8, 19.3, 18.5, 19.7, 19.8, 20.1, 19.9
+  01-01 13:32:23.594  7793  7823 W Krys    : GPU crystal
+  01-01 13:32:23.594  7793  7823 W Krys    : 	at dev.ofir.companion.CrystalView$Renderer.loop(CrystalView.java:246)
+  01-01 13:32:23.594  7793  7823 W Krys    : 	at dev.ofir.companion.CrystalView$Renderer.run(CrystalView.java:136)
+  01-01 13:32:23.595  7793  7793 W Krys    : the crystal stopped: eglSwapBuffers 0x300d
+  01-01 13:32:50.682  7793  7793 W Krys    : the crystal stood still
+  01-01 13:33:14.722  7793  7793 W Krys    : the crystal stopped: it drew nothing
+  01-01 13:33:18.739  7793  7793 W Krys    : the crystal stopped: it drew nothing
+  01-01 13:33:22.755  7793  7793 W Krys    : the crystal stopped: it drew nothing
+PASS no crashes
+PASS restart: the phone is back
+PASS restart: the crystal starts by itself, without opening the app
+  before the tap: mAllowWiu_noBinding=ACTIVITY_STARTER | mAllowWiu_inBindService=DENIED | mAllowWiu_byBindings=DENIED | AllowWiu_legacy=ACTIVITY_STARTER | AllowWiu_new=ACTIVITY_STARTER | AllowWiu_forStart=ACTIVITY_STARTER | AllowWiu_forCapabilities=ACTIVITY_STARTER | startForegroundCount=1 | allowWiu:52; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false] | isForeground=true foregroundId=1 types=0x40000080 foregroundNoti=Notification(channel=on shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVE
+  the crystal: 16,357,144,485
+  after the tap: mAllowWiu_noBinding=ACTIVITY_STARTER | mAllowWiu_inBindService=DENIED | mAllowWiu_byBindings=PROC_STATE_TOP | AllowWiu_legacy=ACTIVITY_STARTER | AllowWiu_new=ACTIVITY_STARTER | AllowWiu_forStart=ACTIVITY_STARTER | AllowWiu_forCapabilities=ACTIVITY_STARTER | startForegroundCount=1 | allowWiu:52; targetSdkVersion:36; callerTargetSdkVersion:36; startForegroundCount:0; bindFromPackage:null: isBindService:false] | isForeground=true foregroundId=1 types=0x40000080 foregroundNoti=Notification(channel=on shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVE
+  microphone: Uid mode: RECORD_AUDIO: foreground
+RECORD_AUDIO: allow; time=+1s613ms ago; duration=+1s430ms
+PASS restart: after the first tap Android lets it use the microphone: type 40000080
+PASS restart: and the empty screen is gone
+PASS restart: no crashes
+PASS restart: turned off, it does not start
+  the same message with it on: true
+  ["4.15.0",{"state":"ready","next":"4.15.0","percent":0,"at":1798810530679,"why":"","self":true,"own":true}]
+PASS update: an old version finds the published one by itself: 4.15.0
+PASS update: and offers it: 4.16.0 /  / 4.15.0 is ready. /  / Update to 4.15.0 /  / Krys looks for a new version twice a
+  Android said: 01-01 13:35:38.435   667  1523 E SystemServiceRegistry: 	at com.android.server.pm.PackageInstallerSession.markAsSealed(PackageInstallerSession.java:2449)
+01-01 13:35:38.435   667  1523 E SystemServiceRegistry: 	at com.android.server.pm.PackageInstallerSession.commit(PackageInstallerSession.java:2198)
+01-01 13:35:38.435   667  1523 E SystemServiceRegistry: 	at android.content.pm.IPackageInstallerSession$Stub.onTransact(IPackageInstallerSession.java:466)
+01-01 13:35:38.476   667   751 W PackageManager: Existing package dev.ofir.companion signatures do not match newer version; ignoring!
+01-01 13:35:38.477   667   751 D PackageInstallerSession: Marking session 268835902 as failed: INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package dev.ofir.companion signatures do not match newer version; ignoring!
+01-01 13:35:38.477   667   751 I PackageInstallerSession: Session [268835902] was destroyed because of [Session marked as failed: INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package dev.ofir.companion signatures do not match newer version; ignoring!]
+01-01 13:35:38.477   667   758 W BroadcastLoopers: Found previously unknown looper Thread[PackageInstaller,5,main]
+01-01 13:35:45.066   667   788 D ActivityManager: freezing 3205 com.google.android.packageinstaller
+  ["Downloading 4.15.0, 0%","Downloading 4.15.0, 12%","Downloading 4.15.0, 60%","Downloading 4.15.0, 92%","4.15.0 is ready."]
+PASS update: shows the download
+PASS update: the file passed its check, and Android refused it only because this test build has another key than the published one
+PASS update: no crashes 
+ALL PASS
