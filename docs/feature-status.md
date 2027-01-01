@@ -1,6 +1,6 @@
 # Krys features: Android and workstation
 
-State of version 4.15.0 (2026-12-31).
+State of version 4.16.0 (2027-01-01).
 
 **Where the list comes from**
 
