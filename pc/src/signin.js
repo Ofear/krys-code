@@ -12,7 +12,8 @@ async function look(url) {
   const said = k => new RegExp(`${k}="?([^",]+)`).exec(r.head)?.[1]?.trim(), res = await first([said('resource_metadata'), known(url, 'oauth-protected-resource'), new URL(url).origin + '/.well-known/oauth-protected-resource'].filter(Boolean));
   const at = res?.authorization_servers?.[0] || new URL(url).origin, as = await first([known(at, 'oauth-authorization-server'), known(at, 'openid-configuration'), at.replace(/\/$/, '') + '/.well-known/openid-configuration']);
   if (!as?.authorization_endpoint || !as.token_endpoint) throw new Error('This service has no sign-in that an app can use.');
-  return { as, resource: res?.resource || url, scope: said('scope') || (res?.scopes_supported || []).join(' ') };
+  const scope = said('scope') || (res?.scopes_supported || []).join(' '), stay = (as.scopes_supported || []).includes('offline_access') && !scope.split(' ').includes('offline_access') ? ' offline_access' : ''; // without it some give no way to renew
+  return { as, resource: res?.resource || url, scope: (scope + stay).trim() };
 }
 
 const form = (c, o) => { const h = { 'content-type': 'application/x-www-form-urlencoded' }, b = { ...o, client_id: c.id }; if (c.secret && c.how === 'client_secret_basic') h.authorization = 'Basic ' + Buffer.from(`${encodeURIComponent(c.id)}:${encodeURIComponent(c.secret)}`).toString('base64'); else if (c.secret) b.client_secret = c.secret; return { method: 'POST', headers: h, body: new URLSearchParams(b) }; };
@@ -24,7 +25,7 @@ async function signIn(url, { browser, client = null, scope = '', extra = {} }) {
   const { query, redirect } = await browser(async back => {
     if (!c) {
       if (!l.as.registration_endpoint) throw new Error('This service takes only apps that were registered with it by hand.');
-      const ways = l.as.token_endpoint_auth_methods_supported || [], r = await ask(l.as.registration_endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client_name: 'Krys', redirect_uris: [back], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: !ways.length || ways.includes('none') ? 'none' : ways[0], ...(want ? { scope: want } : {}) }) });
+      const ways = l.as.token_endpoint_auth_methods_supported || [], r = await ask(l.as.registration_endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client_name: 'Krys', application_type: 'native', redirect_uris: [back], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: !ways.length || ways.includes('none') ? 'none' : ways[0], ...(want ? { scope: want } : {}) }) });
       if (!r.j?.client_id) throw new Error('This service does not take Krys.'); c = { id: r.j.client_id, secret: r.j.client_secret || '', how: r.j.token_endpoint_auth_method || 'client_secret_post' };
     }
     const u = new URL(l.as.authorization_endpoint); for (const [k, v] of Object.entries({ response_type: 'code', client_id: c.id, redirect_uri: back, code_challenge: crypto.createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256', state, resource: l.resource, ...(want ? { scope: want } : {}), ...extra })) if (v) u.searchParams.set(k, v); return u.href;
@@ -38,6 +39,6 @@ async function signIn(url, { browser, client = null, scope = '', extra = {} }) {
 async function renew(a) {
   const over = () => Object.assign(new Error('The sign-in has ended. Press Sign in.'), { ended: true }); if (!a.refresh) throw over();
   const r = await ask(a.at, form(a.client, { grant_type: 'refresh_token', refresh_token: a.refresh, ...(a.resource ? { resource: a.resource } : {}) })); if (r.j?.access_token) return kept(r.j, a);
-  if (r.status >= 400 && r.status < 500 && r.status !== 429) throw over(); throw new Error('The service did not answer.');
+  if (r.status === 400 || r.status === 401) throw over(); throw new Error('The service did not answer.');
 }
 module.exports = { signIn, renew, look };

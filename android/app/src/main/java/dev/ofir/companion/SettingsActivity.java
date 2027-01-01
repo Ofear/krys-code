@@ -175,12 +175,14 @@ public final class SettingsActivity extends Activity {
             } }); return;
             case "connectService": later(id, new Job() { public void run() throws Exception {
                 JSONObject s = service(a.getString(0)); if (s == null) throw new Exception("There is no such service."); String key = a.optString(1).trim(); if (s.has("key") && key.isEmpty()) throw new Exception("Paste the key first.");
-                join(s.getString("name"), s.getString("url"), s.getString("name"), key, s.has("key") || s.optBoolean("open") ? null : signInTo(s.getString("url"), s));
+                String n = s.getString("name"), at = n; Links l = PhoneTools.links(SettingsActivity.this); for (int i = 2; named(l, at) != null && !named(l, at).service.equals(n); i++) at = n + " " + i;
+                JSONObject auth = null; if (!s.has("key") && !s.optBoolean("open") && (auth = signInTo(s.getString("url"), s)) == null) return;
+                join(at, s.getString("url"), n, key, auth);
             } }); return;
             case "signInServer": later(id, new Job() { public void run() throws Exception {
-                Links.Server s = named(PhoneTools.links(SettingsActivity.this), a.getString(0)); if (s == null) return; JSONObject known = service(s.service); join(s.name, s.url, s.service, "", signInTo(s.url, known == null ? new JSONObject() : known));
+                Links.Server s = named(PhoneTools.links(SettingsActivity.this), a.getString(0)); if (s == null) return; JSONObject known = service(s.service), auth = signInTo(s.url, known == null ? new JSONObject() : known); if (auth != null && named(PhoneTools.links(SettingsActivity.this), s.name) == s) join(s.name, s.url, s.service, "", auth);
             } }); return;
-            case "googleClient": { String g = a.optString(0).trim(), k = a.optString(1).trim(); if (!g.endsWith(".apps.googleusercontent.com") || k.isEmpty()) throw new Exception("Paste both: the client ID ends with .apps.googleusercontent.com."); prefs.setSecret("gclient", new JSONObject().put("id", g).put("secret", k).toString()); reply(id, state(), null); return; }
+            case "googleClient": { String g = a.optString(0).trim(), k = a.optString(1).trim(); if (g.isEmpty() || k.isEmpty()) throw new Exception("Paste both, the client ID and the secret."); prefs.setSecret("gclient", new JSONObject().put("id", g).put("secret", k).toString()); reply(id, state(), null); return; }
             case "retryServers": later(id, new Job() { public void run() throws Exception { PhoneTools.links(SettingsActivity.this).warm(); } }); return;
             case "addAgent": later(id, new Job() { public void run() throws Exception {
                 Links.Agent g = new Links.Agent(a.getString(0).trim(), a.optString(1).trim());
@@ -257,16 +259,20 @@ public final class SettingsActivity extends Activity {
     /** The sign-in in the browser; a new one puts an end to one that was left open. */
     private JSONObject signInTo(String url, JSONObject s) throws Exception {
         boolean google = s.optString("client").equals("google"); String client = prefs.secret("gclient"); if (google && (client == null || client.isEmpty())) throw new Exception("Google needs its one-time setup first.");
-        final Object me = signing = new Object(); java.util.Map<String, String> extra = new java.util.LinkedHashMap<>(); if (google) { extra.put("access_type", "offline"); extra.put("prompt", "consent"); extra.put("resource", ""); }
+        final Object me = signing = new Object(); java.util.Map<String, String> extra = new java.util.LinkedHashMap<>(); JSONObject more = s.optJSONObject("extra"); if (more != null) for (java.util.Iterator<String> i = more.keys(); i.hasNext(); ) { String k = i.next(); extra.put(k, more.getString(k)); }
+        if (!joining.isEmpty()) { going = null; joining = ""; push(); } // it takes the place of a sign-in that was left open
+        if (google) { extra.put("access_type", "offline"); extra.put("prompt", "consent"); extra.put("resource", ""); }
         try { return SignIn.signIn(url, google ? new JSONObject(client) : null, s.optString("scope"), extra, new SignIn.Browser() {
             public void open(String at) { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(at))); }
             public boolean stopped() { return signing != me; }
-        }); } finally { runOnUiThread(() -> startActivity(new Intent(this, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP))); }
+        }); } catch (java.io.IOException e) { if (signing != me) return null; throw e; } // another one took its place
+        finally { if (signing == me) runOnUiThread(() -> startActivity(new Intent(this, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP))); }
     }
     private volatile Object signing;
     /** Puts it in the place of an older one with the same name, and keeps the user's choice of when to ask. */
     private void join(String name, String url, String service, String key, JSONObject auth) throws Exception {
-        Links l = PhoneTools.links(this); Links.Server was = named(l, name), s = new Links.Server(name, url, key, was == null ? "" : was.ask); s.service = service; s.auth = auth; if (was != null) l.servers.remove(was); l.add(s); prefs.setSecret("links", l.json()); s.connect();
+        Links l = PhoneTools.links(this); Links.Server was = named(l, name), s = new Links.Server(name, url, key, was == null ? "" : was.ask); s.service = service; s.auth = auth; if (was != null) l.servers.remove(was); l.add(s); l.saved.run();
+        try { s.connect(); } catch (java.io.IOException | JSONException e) { /* its row says why, and it is tried again like any other */ }
     }
     private static Links.Server named(Links l, String n) { for (Links.Server s : new ArrayList<>(l.servers)) if (s.name.equals(n)) return s; return null; }
 

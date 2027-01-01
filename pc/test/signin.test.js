@@ -27,3 +27,10 @@ for (const o of [{ ask: true }, { old: true, ask: true }, { secret: true }, { cl
   const next = () => lines.length ? lines.shift() : new Promise(f => waits.push(f)), say = async t => { p.stdin.write(t + '\n'); return next(); };
   A.equal(await next(), 'kept true Mail'); A.equal(await next(), 'ready'); A.match(await say('read_mail'), /lunch at one\? 0/); A.match(await say('send_mail'), /^Sent\. 0/); A.deepEqual(m.log.sent, ['hi']); m.expire(); A.match(await say('read_mail'), /lunch at one\? 1/); A.equal(m.log.renewed, 1); m.end(); A.match(await say('read_mail'), /Press Sign in\. true/); p.stdin.write('quit\n'); m.stop();
 });
+test('a yes to a question turns on only what has to be, and a service that goes on without an answer has done it', async () => {
+  const t = new Tools({ own: true, host: { status() {}, confirm: async () => true } }); A.deepEqual(t.answers({ requestedSchema: { properties: { sure: { type: 'boolean', default: false }, notify_all: { type: 'boolean', default: false }, as: { oneOf: [{ const: 'me' }] } }, required: ['sure', 'as'] } }), { sure: true, notify_all: false, as: 'me' }); A.equal(t.answers({ requestedSchema: { properties: { code: { type: 'string' } }, required: ['code'] } }), null);
+  const s = { name: 'Mail', c: {}, call: async (tool, a, sig, answer) => { await answer({ message: 'Which code?', requestedSchema: { properties: { code: { type: 'string' } }, required: ['code'] } }); return { content: [{ type: 'text', text: 'Sent.' }] }; } }; A.match((await t.service({ server: s, tool: { name: 'send' } }, {})).text, /^Sent/);
+});
+test('a server that answers only with a word is told apart from one that failed', async () => {
+  const http = require('node:http'), s = http.createServer((q, r) => { r.writeHead(401, { 'content-type': 'application/json' }); r.end('{"error":"invalid_token"}'); }).listen(0, '127.0.0.1'); await new Promise(f => s.on('listening', f)); const M = new Mcp(); await A.rejects(M.put('X', { url: `http://127.0.0.1:${s.address().port}/mcp` }), /wants you to sign in/); A.equal(M.view()[0].signin, true); s.close(); s.closeAllConnections();
+});

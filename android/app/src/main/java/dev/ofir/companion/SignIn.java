@@ -48,15 +48,17 @@ final class SignIn {
         if (l.as == null || l.as.optString("authorization_endpoint").isEmpty() || l.as.optString("token_endpoint").isEmpty()) throw new IOException("This service has no sign-in that an app can use.");
         l.resource = res.optString("resource", url); l.scope = said(a.head, "scope");
         JSONArray sc = res.optJSONArray("scopes_supported"); if (l.scope.isEmpty() && sc != null) { StringBuilder b = new StringBuilder(); for (int i = 0; i < sc.length(); i++) b.append(i > 0 ? " " : "").append(sc.getString(i)); l.scope = b.toString(); }
+        JSONArray can = l.as.optJSONArray("scopes_supported"); if (can != null && can.toString().contains("\"offline_access\"") && !(" " + l.scope + " ").contains(" offline_access ")) l.scope = (l.scope + " offline_access").trim(); // without it some give no way to renew
         return l;
     }
+    private static String text(JSONObject o, String k) { return o.isNull(k) ? "" : o.optString(k); }
     private static Answer token(String at, JSONObject client, Map<String, String> o) throws IOException {
         Map<String, String> m = new LinkedHashMap<>(o); String id = client.optString("id"), secret = client.optString("secret"); boolean basic = !secret.isEmpty() && client.optString("how").equals("client_secret_basic");
         m.put("client_id", id); if (!basic) m.put("client_secret", secret);
         return ask(at, "application/x-www-form-urlencoded", form(m), basic ? enc(id) + ":" + enc(secret) : "");
     }
     private static JSONObject kept(JSONObject j, JSONObject was) throws JSONException {
-        return new JSONObject(was.toString()).put("token", j.getString("access_token")).put("refresh", j.optString("refresh_token", was.optString("refresh"))).put("until", j.optLong("expires_in") > 0 ? System.currentTimeMillis() + j.optLong("expires_in") * 1000 : 0);
+        return new JSONObject(was.toString()).put("token", j.getString("access_token")).put("refresh", text(j, "refresh_token").isEmpty() ? was.optString("refresh") : text(j, "refresh_token")).put("until", j.optLong("expires_in") > 0 ? System.currentTimeMillis() + j.optLong("expires_in") * 1000 : 0);
     }
 
     /** client: { id, secret } for a service that does not let apps register themselves, or null. extra: more words for the address; resource "" leaves that one out. */
@@ -67,9 +69,9 @@ final class SignIn {
             if (c == null) {
                 if (l.as.optString("registration_endpoint").isEmpty()) throw new IOException("This service takes only apps that were registered with it by hand.");
                 JSONArray ways = l.as.optJSONArray("token_endpoint_auth_methods_supported"); String how = ways == null || ways.length() == 0 || ways.toString().contains("\"none\"") ? "none" : ways.getString(0);
-                JSONObject me = new JSONObject().put("client_name", "Krys").put("redirect_uris", new JSONArray().put(back)).put("grant_types", new JSONArray().put("authorization_code").put("refresh_token")).put("response_types", new JSONArray().put("code")).put("token_endpoint_auth_method", how); if (!want.isEmpty()) me.put("scope", want);
+                JSONObject me = new JSONObject().put("client_name", "Krys").put("application_type", "native").put("redirect_uris", new JSONArray().put(back)).put("grant_types", new JSONArray().put("authorization_code").put("refresh_token")).put("response_types", new JSONArray().put("code")).put("token_endpoint_auth_method", how); if (!want.isEmpty()) me.put("scope", want);
                 Answer r = ask(l.as.getString("registration_endpoint"), "application/json", me.toString(), ""); if (r.body == null || r.body.optString("client_id").isEmpty()) throw new IOException("This service does not take Krys.");
-                c = new JSONObject().put("id", r.body.getString("client_id")).put("secret", r.body.optString("client_secret")).put("how", r.body.optString("token_endpoint_auth_method", "client_secret_post"));
+                c = new JSONObject().put("id", r.body.getString("client_id")).put("secret", text(r.body, "client_secret")).put("how", text(r.body, "token_endpoint_auth_method").isEmpty() ? "client_secret_post" : text(r.body, "token_endpoint_auth_method"));
             }
             Map<String, String> q = new LinkedHashMap<>(); q.put("response_type", "code"); q.put("client_id", c.getString("id")); q.put("redirect_uri", back); q.put("code_challenge", Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII)))); q.put("code_challenge_method", "S256"); q.put("state", state); q.put("scope", want); q.putAll(extra); q.put("resource", resource);
             String a = l.as.getString("authorization_endpoint"); browser.open(a + (a.contains("?") ? "&" : "?") + form(q));
@@ -100,7 +102,7 @@ final class SignIn {
     static JSONObject renew(JSONObject a) throws IOException, JSONException {
         if (a.optString("refresh").isEmpty()) throw new Ended(); Map<String, String> t = new LinkedHashMap<>(); t.put("grant_type", "refresh_token"); t.put("refresh_token", a.getString("refresh")); t.put("resource", a.optString("resource"));
         Answer r = token(a.getString("at"), a.getJSONObject("client"), t); if (r.body != null && !r.body.optString("access_token").isEmpty()) return kept(r.body, a);
-        if (r.status / 100 == 4 && r.status != 429) throw new Ended(); throw new IOException("The service did not answer.");
+        if (r.status == 400 || r.status == 401) throw new Ended(); throw new IOException("The service did not answer.");
     }
     private SignIn() { }
 }

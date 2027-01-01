@@ -475,7 +475,8 @@ async function selfCheck() {
 
 const SERVICES = require(test && process.env.COMPANION_TEST_SERVICES || '../ui/services.json'), service_ = n => SERVICES.flatMap(g => g.list).find(s => s.name === n), mcp = new Mcp(() => keep('mcp', mcp.config())); let agents = [], door = null, doorError = '', learning = null;
 const secret = k => { try { return JSON.parse(store.key(k)); } catch { return null; } }, keep = (k, v) => store.setKey(k, JSON.stringify(v));
-function loadConnections() { mcp.load(secret('mcp') || {}); mcp.warm().then(push); agents = (secret('agents') || []).map(a => { try { return { ...a, link: new Agent(a) }; } catch { return null; } }).filter(Boolean); }
+function loadConnections() { mcp.load(secret('mcp') || {}); mcp.warm().then(push); loadAgents(); }
+function loadAgents() { agents = (secret('agents') || []).map(a => { try { return { ...a, link: new Agent(a) }; } catch { return null; } }).filter(Boolean); }
 const lanAddress = () => Object.values(require('node:os').networkInterfaces()).flat().find(i => i.family === 'IPv4' && !i.internal)?.address || '';
 async function openDoor() {
   door?.close(); door = null; doorError = ''; const note_ = path.join(app.getPath('userData'), 'door.json'); fs.rmSync(note_, { force: true }); if (!store.get('door') && !store.get('helper')) return push();
@@ -815,14 +816,17 @@ async function teach(name) {
 }
 
 const googleClient = () => secret('gclient') || (APP.agent?.client ? { id: APP.agent.client, secret: APP.agent.secret } : null);
-async function signInTo(url, { client, scope }) {
-  const google = client === 'google', me = signIn = {}; if (google && !googleClient()) throw new Error('Google needs its one-time setup first.');
+async function signInTo(url, { client, scope, extra = {} }) {
+  const google = client === 'google', me = signIn = {}; if (joining) { joining = ''; push(); } // it takes the place of a sign-in that was left open
+  if (google && !googleClient()) throw new Error('Google needs its one-time setup first.');
   try {
-    return await require('./signin').signIn(url, { client: google ? googleClient() : null, scope, extra: google ? { access_type: 'offline', prompt: 'consent', resource: '' } : {},
+    return await require('./signin').signIn(url, { client: google ? googleClient() : null, scope, extra: google ? { access_type: 'offline', prompt: 'consent', resource: '' } : extra,
       browser: make => loopback(p => `http://127.0.0.1:${p}/callback`, async back => { const u = await make(back); return test ? openTest(u) : shell.openExternal(u); }, () => signIn !== me) });
   } finally { if (signIn === me) signIn = null; if (settings && !settings.isDestroyed() && !test) { settings.show(); settings.focus(); } }
 }
-async function joinService(name, c) { const going = mcp.put(name, c); keep('mcp', mcp.config()); await going; push(); }
+/** When it can't be reached yet, its row says why, and it is tried again like any other. */
+async function joinService(name, c) { const ask = mcp.servers.get(name)?.c.ask, going = mcp.put(name, { ...c, ...(ask ? { ask } : {}) }); keep('mcp', mcp.config()); await going.catch(() => {}); return view(); }
+const left = e => { if (e.message !== 'Signing in was cancelled.') throw e; return null; };
 
 const calls = {
   state: view,
@@ -866,20 +870,20 @@ const calls = {
     const r = await fetch(base + '/api/v1/auth/keys', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: query.get('code'), code_verifier: verifier, code_challenge_method: 'S256' }), signal: AbortSignal.timeout(20000) }).catch(() => null), j = await r?.json().catch(() => null); if (!r?.ok || !j?.key) throw new Error('OpenRouter did not hand over a key. Try again.');
     store.setKey('openrouter', j.key); if (!store.model(byId('openrouter'))) store.set('model_openrouter', 'openrouter/auto'); store.set('provider', 'openrouter'); if (settings && !settings.isDestroyed()) { settings.show(); settings.focus(); } brain.pull(); return view();
   },
-  async addServer(text) { const c = parseConfig(text), all = secret('mcp') || {}; for (const [n, v] of Object.entries(c)) { let k = n; for (let i = 2; all[k]; i++) k = `${n} ${i}`; all[k] = v; } keep('mcp', all); mcp.load(all); await mcp.warm(); return view(); },
+  async addServer(text) { const going = []; for (const [n, v] of Object.entries(parseConfig(text))) { let k = n; for (let i = 2; mcp.servers.get(k); i++) k = `${n} ${i}`; going.push(mcp.put(k, v)); } keep('mcp', mcp.config()); await Promise.allSettled(going); return view(); },
   /** One press and a sign-in in the browser. key: for a service that gives its users a key instead. */
   async connectService(name, key) {
-    const s = service_(name); if (!s) throw new Error('There is no such service.'); const c = { url: s.url, service: s.name, ...(mcp.servers.get(name)?.c.ask ? { ask: mcp.servers.get(name).c.ask } : {}) };
-    if (s.key) { if (!String(key || '').trim()) throw new Error('Paste the key first.'); c.headers = { authorization: 'Bearer ' + String(key).trim() }; } else if (!s.open) c.auth = await signInTo(s.url, s);
-    await joinService(name, c); return view();
+    const s = service_(name); if (!s) throw new Error('There is no such service.'); const c = { url: s.url, service: s.name }; let at = name; for (let i = 2; mcp.servers.get(at) && mcp.servers.get(at).c.service !== name; i++) at = `${name} ${i}`;
+    if (s.key) { if (!String(key || '').trim()) throw new Error('Paste the key first.'); c.headers = { authorization: 'Bearer ' + String(key).trim() }; } else if (!s.open && !(c.auth = await signInTo(s.url, s).catch(left))) return view();
+    return joinService(at, c);
   },
   /** The same for a service the user added by its address. */
-  async signInServer(name) { const c = mcp.servers.get(name)?.c; if (!c?.url) return view(); const { headers, ...rest } = c; await joinService(name, { ...rest, auth: await signInTo(c.url, service_(c.service) || {}) }); return view(); },
-  googleClient(id, secret) { id = String(id || '').trim(); secret = String(secret || '').trim(); if (!/\.apps\.googleusercontent\.com$/.test(id) || !secret) throw new Error('Paste both: the client ID ends with .apps.googleusercontent.com.'); keep('gclient', { id, secret }); return view(); },
+  async signInServer(name) { const c = mcp.servers.get(name)?.c; if (!c?.url) return view(); const { headers, ...rest } = c, auth = await signInTo(c.url, service_(c.service) || {}).catch(left); return auth && mcp.servers.get(name)?.c === c ? joinService(name, { ...rest, auth }) : view(); },
+  googleClient(id, secret) { id = String(id || '').trim(); secret = String(secret || '').trim(); if (!id || !secret) throw new Error('Paste both, the client ID and the secret.'); keep('gclient', { id, secret }); return view(); },
   async retryServers() { await mcp.warm(); return view(); },
   serverRule(n, ask) { const all = secret('mcp') || {}; if (all[n] && ['always', 'changes', 'never'].includes(ask)) { all[n].ask = ask; keep('mcp', all); const s = mcp.servers.get(n); if (s) s.c.ask = ask; } return view(); },
   removeServer(n) { const all = secret('mcp') || {}; delete all[n]; keep('mcp', all); mcp.servers.get(n)?.close(); mcp.servers.delete(n); return view(); },
-  async addAgent(url, token) { const a = new Agent({ url: String(url).trim(), token: String(token || '').trim() }), c = await a.meet(), all = (secret('agents') || []).filter(x => x.name !== c.name); all.push({ name: String(c.name).slice(0, 60), about: String(c.description || '').slice(0, 300), url: a.url, token: a.token }); keep('agents', all); loadConnections(); return view(); },
+  async addAgent(url, token) { const a = new Agent({ url: String(url).trim(), token: String(token || '').trim() }), c = await a.meet(), all = (secret('agents') || []).filter(x => x.name !== c.name); all.push({ name: String(c.name).slice(0, 60), about: String(c.description || '').slice(0, 300), url: a.url, token: a.token }); keep('agents', all); loadAgents(); return view(); },
   agentRule(n, ask) { keep('agents', (secret('agents') || []).map(a => a.name === n ? { ...a, ask } : a)); const a = agents.find(x => x.name === n); if (a) a.ask = ask; return view(); },
   /** The user's word on another device: it may ask this one, or it is forgotten here. */
   allowDevice(id) { const p = store.d.pins?.[String(id)]; if (p) { store.d.pins = { ...store.d.pins, [String(id)]: { ...p, ok: true } }; store.save(); } return view(); },

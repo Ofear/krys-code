@@ -150,7 +150,7 @@ final class PhoneTools implements ChatClient.Tools {
     static synchronized Links links(Context c) {
         if (links == null) {
             final Links l = links = Links.from(new Prefs(c).secret("links")); final Context a = c.getApplicationContext();
-            l.saved = () -> { try { new Prefs(a).setSecret("links", l.json()); } catch (Exception e) { throw new IllegalStateException(e); } };
+            l.saved = () -> { synchronized (l) { try { new Prefs(a).setSecret("links", l.json()); } catch (Exception e) { throw new IllegalStateException(e); } } };
             new Thread(new Runnable() { public void run() { l.warm(); } }).start();
         }
         return links;
@@ -184,8 +184,10 @@ final class PhoneTools implements ChatClient.Tools {
     static JSONObject answers(JSONObject q) throws JSONException {
         JSONObject out = new JSONObject(), s = q == null ? null : q.optJSONObject("requestedSchema"), p = s == null ? null : s.optJSONObject("properties"); if (q != null && q.optString("mode").equals("url")) return null;
         if (p != null) for (Iterator<String> i = p.keys(); i.hasNext(); ) {
-            String k = i.next(); JSONObject f = p.getJSONObject(k); JSONArray l = f.optJSONArray("enum"), must = s.optJSONArray("required"); if (f.optString("type").equals("boolean")) out.put(k, true); else if (f.has("default")) out.put(k, f.get("default")); else if (l != null && l.length() == 1) out.put(k, l.get(0));
-            else if (must != null) for (int n = 0; n < must.length(); n++) if (must.getString(n).equals(k)) return null;
+            String k = i.next(); JSONObject f = p.getJSONObject(k); JSONArray l = f.optJSONArray("enum"), one = f.optJSONArray("oneOf"), req = s.optJSONArray("required"); boolean must = false; for (int n = 0; req != null && n < req.length(); n++) must |= req.getString(n).equals(k);
+            if (l == null && one != null) { l = new JSONArray(); for (int n = 0; n < one.length(); n++) l.put(one.getJSONObject(n).opt("const")); }
+            if (f.optString("type").equals("boolean") && (must || !f.has("default"))) out.put(k, true); else if (f.has("default")) out.put(k, f.get("default")); else if (l != null && l.length() == 1) out.put(k, l.get(0));
+            else if (must) return null;
         }
         return out;
     }
@@ -199,11 +201,11 @@ final class PhoneTools implements ChatClient.Tools {
         final String[] stuck = {""};
         try { r = s.call(t, args, q -> {
             JSONObject said = answers(q); String m = q == null ? "" : q.optString("message"); if (said == null) { stuck[0] = m; return new JSONObject().put("action", "cancel"); }
-            return yes(s.name + " asks: " + first(m.isEmpty() ? "Go on?" : m, 1200)) ? new JSONObject().put("action", "accept").put("content", said) : new JSONObject().put("action", "decline");
+            return yes(s.name + " asks: " + (m.isEmpty() ? "Go on?" : m)) ? new JSONObject().put("action", "accept").put("content", said) : new JSONObject().put("action", "decline");
         }); } catch (java.io.IOException e) { return say("NOT done: " + s.name + " says: " + e.getMessage()); }
         okay.add(s.name);
         sawScreen = true;
-        if (!stuck[0].isEmpty()) return say("NOT done: " + s.name + " asked something only the user can answer: " + first(stuck[0], 600));
+        if (!stuck[0].isEmpty() && (r.optBoolean("isError") || r.optString("resultType").equals("input_required"))) return say("NOT done: " + s.name + " asked something only the user can answer: " + stuck[0]); // it can also have gone on without the answer
         if (r.optString("resultType").equals("input_required")) return say("NOT done: " + s.name + " needs more from the user than Krys can pass on: " + first(String.valueOf(r.opt("inputRequests")), 600));
         StringBuilder b = new StringBuilder();
         String pic = null;

@@ -59,8 +59,8 @@ class Http {
       read: for await (const c of r.body) { buf += dec.decode(c, { stream: true }).replace(/\r/g, ''); for (let i; (i = buf.indexOf('\n\n')) >= 0; buf = buf.slice(i + 2)) { const d = buf.slice(0, i).split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).trim()).join('\n'); if (!d) continue; const x = JSON.parse(d); if (x.id === id && (x.result || x.error)) { m = x; break read; }
         if (x.method === 'elicitation/create' && x.id !== undefined) await this.post({ jsonrpc: '2.0', id: x.id, result: answer ? await answer(x.params || {}) : { action: 'cancel' } }, {}, 20000, signal); } }
     } else m = await r.json().catch(() => null);
-    if (m?.error) throw Object.assign(new Error(m.error.message), { rpc: m.error, status: r.status });
-    if (!r.ok || !m) throw Object.assign(new Error(r.status === 401 || r.status === 403 ? 'It wants you to sign in.' : `It returned error ${r.status}.`), { status: r.status });
+    if (m?.error?.message) throw Object.assign(new Error(m.error.message), { rpc: m.error, status: r.status }); // an error that is only a word belongs to the sign-in
+    if (!r.ok || !m || m.error) throw Object.assign(new Error(r.status === 401 || r.status === 403 && !this.c.auth ? 'It wants you to sign in.' : `It returned error ${r.status}${m?.error_description ? `: ${m.error_description}` : ''}.`), { status: r.status });
     return m.result;
   }
   async note(method) { await this.post({ jsonrpc: '2.0', method }, {}, 10000).catch(() => {}); }
@@ -91,7 +91,7 @@ class Server {
     await this.connect(); const extra = {}; if (this.c.url && !this.old) for (const [k, path] of heads(t.inputSchema)) { const v = path.reduce((o, p) => o?.[p], args); if (v !== undefined && v !== null) extra['mcp-param-' + k] = header(v); }
     try {
       let r = await this.link.send('tools/call', { name: t.name, arguments: args, ...this.meta() }, { ms: 180000, signal, extra, answer });
-      for (let i = 0; answer && r.resultType === 'input_required' && i < 5; i++) {
+      while (answer && r.resultType === 'input_required') {
         const inputResponses = {}; for (const [k, q] of Object.entries(r.inputRequests || {})) inputResponses[k] = q.method === 'elicitation/create' ? await answer(q.params || {}) : { action: 'cancel' };
         r = await this.link.send('tools/call', { name: t.name, arguments: args, inputResponses, ...(r.requestState !== undefined ? { requestState: r.requestState } : {}), ...this.meta() }, { ms: 180000, signal, extra, answer });
       }

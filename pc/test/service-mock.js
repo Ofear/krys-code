@@ -16,6 +16,7 @@ exports.open = async ({ old = false, secret = false, closed = false, ask = false
     }
     if (u.pathname !== '/mcp') return json({}, 404);
     if (!live.has(String(q.headers.authorization || '').replace('Bearer ', ''))) return json({}, 401, { 'www-authenticate': `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource/mcp"` });
+    if (log.off) return json({ error: { code: 403, message: 'Mail is switched off in your project.' } }, 403);
     if (q.method !== 'POST') return json({}, 405); const m = JSON.parse(b), good = result => json({ jsonrpc: '2.0', id: m.id, result }), bad = code => json({ jsonrpc: '2.0', id: m.id, error: { code, message: 'no' } });
     if (!m.method) { waits.get(m.id)?.(m.result); r.writeHead(202); return r.end(); } if (m.id === undefined) { r.writeHead(202); return r.end(); }
     const question = { message: 'Send this mail to Dana?', requestedSchema: { type: 'object', properties: { sure: { type: 'boolean' } }, required: ['sure'] } };

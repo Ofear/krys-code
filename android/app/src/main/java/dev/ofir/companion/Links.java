@@ -110,7 +110,7 @@ public final class Links {
             if (note) return null;
             if (method.equals("initialize")) session = r.session;
             if (r.body != null && r.body.optJSONObject("error") != null) throw new Said(r.body.getJSONObject("error").optInt("code"), r.status, r.body.getJSONObject("error").optString("message", "error"));
-            if (r.status == 401 || r.status == 403) throw new Said(0, r.status, "It wants you to sign in.");
+            if (r.status == 401 || r.status == 403 && auth == null) throw new Said(0, r.status, "It wants you to sign in.");
             if (r.status / 100 != 2 || r.body == null) throw new Said(0, r.status, "It returned error " + r.status + ".");
             return r.body.getJSONObject("result");
         }
@@ -188,7 +188,7 @@ public final class Links {
             }
             try {
                 JSONObject r = send("tools/call", new JSONObject().put("name", t.raw).put("arguments", args), 120000, extra, false, asked);
-                for (int i = 0; asked != null && r.optString("resultType").equals("input_required") && i < 5; i++) {
+                while (asked != null && r.optString("resultType").equals("input_required")) {
                     JSONObject q = r.optJSONObject("inputRequests"), said = new JSONObject();
                     if (q != null) for (Iterator<String> k = q.keys(); k.hasNext(); ) { String n = k.next(); JSONObject one = q.getJSONObject(n); said.put(n, one.optString("method").equals("elicitation/create") ? asked.answer(one.optJSONObject("params")) : new JSONObject().put("action", "cancel")); }
                     JSONObject p = new JSONObject().put("name", t.raw).put("arguments", args).put("inputResponses", said); if (r.has("requestState")) p.put("requestState", r.get("requestState"));
