@@ -1,0 +1,23 @@
+✔ signs in, reads and sends: {} (69.881472ms)
+✔ signs in, reads and sends: {"old":true} (24.228502ms)
+✔ signs in, reads and sends: {"secret":true} (14.017319ms)
+✔ signs in, reads and sends: {"closed":true} (12.398044ms)
+✔ a service that asks before it sends (newer way) gets its yes, from Krys or from the user (19.772826ms)
+✔ a service that asks before it sends (older way) gets its yes, from Krys or from the user (20.395415ms)
+✔ a token that ran out is renewed once for all, kept, and the step goes on (19.497771ms)
+✔ saying no in the browser connects nothing, and a service that takes no apps says so (8.641093ms)
+✔ the list of services is the same on both, and complete (0.428747ms)
+✔ the phone signs in, reads, sends and renews: {"ask":true} (1197.854627ms)
+✔ the phone signs in, reads, sends and renews: {"old":true,"ask":true} (1156.986322ms)
+✔ the phone signs in, reads, sends and renews: {"secret":true} (1163.313582ms)
+✔ the phone signs in, reads, sends and renews: {"closed":true} (1205.293995ms)
+✔ a yes to a question turns on only what has to be, and a service that goes on without an answer has done it (0.694408ms)
+✔ a server that answers only with a word is told apart from one that failed (2.084597ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5031.356008
