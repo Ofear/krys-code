@@ -198,6 +198,8 @@ These were in the skills work of today. They are gone now:
 12. An unsigned answer from a device is "UNSURE", not "NOT done".
 13. `read`, `press` and `close` in the own browser do not count as "going out".
 
+**Asked for on 2027-01-01:** Delete in the History asks "Yes, delete" first. The owner wanted this one.
+
 ## How this list was made
 
 - A reader went through every changed part of 59 files between `v4.10.1` and the code now.
